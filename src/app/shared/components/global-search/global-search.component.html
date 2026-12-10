@@ -480,7 +480,7 @@
              TEACHER QUICK VIEW
         ========================================================= -->
 
-    @if (quickViewTeacher || isTeacherQuickViewLoading) {
+  @if (quickViewTeacher || isTeacherQuickViewLoading || teacherQuickViewUnavailable) {
 
     <div class="teacher-quick-view-layer">
 
@@ -490,359 +490,191 @@
       <aside class="global-search-teacher-panel" role="dialog" aria-modal="true"
         aria-labelledby="teacher-quick-view-title" (click)="$event.stopPropagation()">
 
-        <!-- HEADER -->
         <header class="teacher-panel-header">
-
           <div class="teacher-panel-identity">
-
-            <div class="teacher-panel-avatar">
-              {{ quickViewTeacher?.name?.charAt(0)?.toUpperCase() || 'T' }}
+            <div class="teacher-panel-avatar" aria-hidden="true">
+              {{ (quickViewTeacher?.name || quickViewTeacherName || 'T').charAt(0).toUpperCase() }}
             </div>
-
             <div class="teacher-panel-heading">
-
-              <div class="teacher-panel-eyebrow">
-                Teacher Quick View
-              </div>
-
+              <div class="teacher-panel-eyebrow">Teacher profile</div>
               <h2 id="teacher-quick-view-title" class="teacher-panel-title">
-                {{ quickViewTeacher?.name || 'Teacher' }}
+                {{ quickViewTeacher?.name || quickViewTeacherName || 'Teacher' }}
               </h2>
-
+              <div class="teacher-header-meta">
+                @if (quickViewTeacher?.teacherNumber) {
+                <span class="teacher-number-chip">Teacher No. {{ quickViewTeacher?.teacherNumber }}</span>
+                }
+                @if (quickViewTeacher && quickViewTeacher.isActive !== undefined) {
+                <span class="teacher-panel-status" [class.active]="quickViewTeacher.isActive"
+                  [class.inactive]="!quickViewTeacher.isActive">
+                  <span class="teacher-panel-status-dot"></span>
+                  {{ quickViewTeacher.isActive ? 'Active' : 'Inactive' }}
+                </span>
+                }
+              </div>
             </div>
-
           </div>
-
-          <button type="button" class="teacher-panel-close" aria-label="Close teacher quick view"
-            (click)="closeTeacherQuickView()">
-            ×
-          </button>
-
+          <button type="button" class="teacher-panel-close" aria-label="Close teacher profile"
+            (click)="closeTeacherQuickView()">×</button>
         </header>
 
-
-        <!-- LOADING -->
         @if (isTeacherQuickViewLoading) {
-
-        <div class="teacher-panel-loading">
-
-          <div class="teacher-panel-spinner"></div>
-
-          <span>
-            Loading teacher details...
-          </span>
-
+        <div class="teacher-panel-loading" role="status" aria-live="polite">
+          <span class="teacher-panel-spinner" aria-hidden="true"></span>
+          <span>Loading teacher information…</span>
         </div>
-
         }
 
+        @if (!isTeacherQuickViewLoading && teacherQuickViewUnavailable) {
+        <div class="teacher-panel-unavailable" role="status">
+          <span class="teacher-unavailable-icon" aria-hidden="true">!</span>
+          <h3>Teacher details unavailable</h3>
+          <p>This information may have been removed or may not be available to your account.</p>
+          <button type="button" class="teacher-panel-button secondary" (click)="closeTeacherQuickView()">Close</button>
+        </div>
+        }
 
-        <!-- CONTENT -->
         @if (!isTeacherQuickViewLoading && quickViewTeacher) {
-
         <div class="teacher-panel-content">
-
-          <!-- STATUS -->
-          <div class="teacher-panel-status-row">
-
-            <span class="teacher-panel-status" [class.active]="quickViewTeacher.isActive"
-              [class.inactive]="!quickViewTeacher.isActive">
-
-              <span class="teacher-panel-status-dot"></span>
-
-              {{ quickViewTeacher.isActive ? 'Active' : 'Inactive' }}
-
-            </span>
-
+          <div class="teacher-summary-grid" aria-label="Teacher summary">
+            <article class="teacher-summary-card role-summary">
+              <span class="teacher-summary-label">Teacher role</span>
+              <strong>{{ quickViewTeacher.role?.name || 'No role assigned' }}</strong>
+            </article>
+            <article class="teacher-summary-card scope-summary">
+              <span class="teacher-summary-label">Role scopes</span>
+              <strong>{{ quickViewTeacher.assignments.length }}</strong>
+              <small>{{ quickViewTeacher.assignments.length === 1 ? 'assigned scope' : 'assigned scopes' }}</small>
+            </article>
           </div>
 
-
-          <!-- TEACHER INFORMATION -->
-          <section class="teacher-panel-section">
-
-            <h3 class="teacher-panel-section-title">
-              Teacher Information
-            </h3>
-
-            <div class="teacher-info-card">
-
-              <div class="teacher-info-row">
-
-                <span class="teacher-info-label">
-                  Teacher Number
+          <div class="teacher-profile-grid">
+            <section class="teacher-panel-section">
+              <h3 class="teacher-panel-section-title">
+                <span class="profile-section-mark contact-mark" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z" />
+                    <path d="m5 7 7 5 7-5" />
+                  </svg>
                 </span>
-
-                <span class="teacher-info-value">
-                  {{ quickViewTeacher.teacherNumber || '—' }}
-                </span>
-
-              </div>
-
-
-              <div class="teacher-info-row">
-
-                <span class="teacher-info-label">
-                  Email
-                </span>
-
-                <span class="teacher-info-value">
-                  {{ quickViewTeacher.email || '—' }}
-                </span>
-
-              </div>
-
-
-              <div class="teacher-info-row">
-
-                <span class="teacher-info-label">
-                  Phone
-                </span>
-
-                <span class="teacher-info-value">
-                  {{ quickViewTeacher.phone || '—' }}
-                </span>
-
-              </div>
-
-            </div>
-
-          </section>
-
-
-          <!-- ROLE -->
-          <section class="teacher-panel-section">
-
-            <h3 class="teacher-panel-section-title">
-              Role & Assignment
-            </h3>
-
-            @if (quickViewTeacher.role) {
-
-            <div class="teacher-role-card">
-
-              <div class="teacher-role-content">
-
-                <div class="teacher-role-name">
-                  {{ quickViewTeacher.role.name }}
+                Contact information
+              </h3>
+              <div class="teacher-info-grid">
+                @if (quickViewTeacher.email) {
+                <div class="teacher-info-item">
+                  <span class="teacher-info-label">Email</span>
+                  <span class="teacher-info-value">{{ quickViewTeacher.email }}</span>
                 </div>
-
-                @if (quickViewTeacher.role.description) {
-
-                <div class="teacher-role-description">
-                  {{ quickViewTeacher.role.description }}
-                </div>
-
                 }
+                @if (quickViewTeacher.phone) {
+                <div class="teacher-info-item">
+                  <span class="teacher-info-label">Phone</span>
+                  <span class="teacher-info-value">{{ quickViewTeacher.phone }}</span>
+                </div>
+                }
+                @if (!quickViewTeacher.email && !quickViewTeacher.phone) {
+                <div class="teacher-empty-state">No contact details are available.</div>
+                }
+              </div>
+            </section>
 
+            <section class="teacher-panel-section">
+              <h3 class="teacher-panel-section-title">
+                <span class="profile-section-mark role-mark" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="8" r="3.5" />
+                    <path d="M5 20a7 7 0 0 1 14 0" />
+                  </svg>
+                </span>
+                Role and permissions
+              </h3>
+              @if (quickViewTeacher.role) {
+              <div class="teacher-role-card">
+                <div class="teacher-role-content">
+                  <div class="teacher-role-name">{{ quickViewTeacher.role.name }}</div>
+                  @if (quickViewTeacher.role.description) {
+                  <p class="teacher-role-description">{{ quickViewTeacher.role.description }}</p>
+                  }
+                </div>
+                @if (quickViewTeacher.role.isActive !== undefined) {
+                <span class="teacher-role-status" [class.inactive]="!quickViewTeacher.role.isActive">
+                  {{ quickViewTeacher.role.isActive ? 'Active' : 'Inactive' }}
+                </span>
+                }
               </div>
 
-              @if (quickViewTeacher.role.isActive !== undefined) {
+              @if (quickViewTeacher.permissions.length) {
+              <div class="teacher-permission-list" aria-label="Role permissions">
+                @for (permission of quickViewTeacher.permissions; track permission.id) {
+                <div class="teacher-permission-item">
+                  <span class="teacher-permission-name">{{ permission.name }}</span>
+                  <span class="teacher-permission-code">{{ permission.code }}</span>
+                </div>
+                }
+              </div>
+              } @else {
+              <div class="teacher-empty-state compact-empty">No permissions are assigned to this role.</div>
+              }
+              } @else {
+              <div class="teacher-empty-state">
+                <strong>No role assigned</strong>
+                <span>This teacher has no additional role assignment.</span>
+              </div>
+              }
+            </section>
+          </div>
 
-              <span class="teacher-role-status" [class.inactive]="!quickViewTeacher.role.isActive">
-                {{ quickViewTeacher.role.isActive ? 'Active' : 'Inactive' }}
+          <section class="teacher-panel-section teacher-scopes-section">
+            <h3 class="teacher-panel-section-title">
+              <span class="profile-section-mark scope-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z" />
+                  <path d="M8 8h8M8 12h8M8 16h4" />
+                </svg>
               </span>
-
-              }
-
-            </div>
-
-            } @else {
-
-            <div class="teacher-empty-state">
-              <div class="teacher-empty-title">
-                No role assignment
-              </div>
-
-              <div class="teacher-empty-text">
-                No role assignment is currently assigned.
-              </div>
-            </div>
-
-            }
-
-          </section>
-
-
-          <!-- ASSIGNMENT SCOPES -->
-          @if (quickViewTeacher.assignments.length) {
-
-          <section class="teacher-panel-section">
-
-            <h3 class="teacher-panel-section-title">
-              Assignment Scope
+              Assigned academic scopes
             </h3>
-
+            @if (quickViewTeacher.assignments.length) {
             <div class="teacher-assignment-list">
-
-              @for (
-              assignment of quickViewTeacher.assignments;
-              track $index
-              ) {
-
-              <div class="teacher-assignment-card">
-
+              @for (assignment of quickViewTeacher.assignments; track $index) {
+              <article class="teacher-assignment-card">
+                <div class="teacher-assignment-heading">
+                  <strong>{{ assignment.className || 'All classes' }}</strong>
+                  <span class="scope-type-chip">{{ assignment.scopeType }}</span>
+                </div>
                 <div class="teacher-assignment-grid">
-
                   <div class="teacher-assignment-item">
-
-                    <span class="teacher-info-label">
-                      Academic Year
-                    </span>
-
-                    <span class="teacher-info-value">
-                      {{ assignment.academicYearName || '—' }}
-                    </span>
-
+                    <span class="teacher-info-label">Academic year</span>
+                    <span class="teacher-info-value">{{ assignment.academicYearName || '—' }}</span>
                   </div>
-
-
                   <div class="teacher-assignment-item">
-
-                    <span class="teacher-info-label">
-                      Scope
-                    </span>
-
-                    <span class="teacher-info-value">
-                      {{ assignment.scopeType }}
-                    </span>
-
+                    <span class="teacher-info-label">Section</span>
+                    <span class="teacher-info-value">{{ assignment.sectionName || 'All sections' }}</span>
                   </div>
-
-
-                  <div class="teacher-assignment-item">
-
-                    <span class="teacher-info-label">
-                      Class
-                    </span>
-
-                    <span class="teacher-info-value">
-                      {{ assignment.className || 'All Classes' }}
-                    </span>
-
-                  </div>
-
-
-                  <div class="teacher-assignment-item">
-
-                    <span class="teacher-info-label">
-                      Section
-                    </span>
-
-                    <span class="teacher-info-value">
-                      {{ assignment.sectionName || 'All Sections' }}
-                    </span>
-
-                  </div>
-
                 </div>
-
-              </div>
-
+              </article>
               }
-
             </div>
-
+            } @else {
+            <div class="teacher-empty-state">No academic scopes are assigned.</div>
+            }
           </section>
-
-          }
-
-
-          <!-- PERMISSIONS -->
-          @if (quickViewTeacher.permissions.length) {
-
-          <section class="teacher-panel-section">
-
-            <h3 class="teacher-panel-section-title">
-              Permissions
-            </h3>
-
-            <div class="teacher-permission-list">
-
-              @for (
-              permission of quickViewTeacher.permissions;
-              track permission.id
-              ) {
-
-              <div class="teacher-permission-item">
-
-                <div class="teacher-permission-name">
-                  {{ permission.name }}
-                </div>
-
-                <div class="teacher-permission-code">
-                  {{ permission.code }}
-                </div>
-
-              </div>
-
-              }
-
-            </div>
-
-          </section>
-
-          } @else {
-
-          @if (quickViewTeacher.role) {
-
-          <section class="teacher-panel-section">
-
-            <h3 class="teacher-panel-section-title">
-              Permissions
-            </h3>
-
-            <div class="teacher-empty-state">
-              <div class="teacher-empty-text">
-                No permissions assigned to this role.
-              </div>
-            </div>
-
-          </section>
-
-          }
-
-          }
-
         </div>
-
         }
 
-
-        <!-- FOOTER -->
         @if (!isTeacherQuickViewLoading && quickViewTeacher) {
-
         <footer class="teacher-panel-footer">
-
-          <button type="button" class="teacher-panel-button secondary" (click)="closeTeacherQuickView()">
-            Close
-          </button>
-
-
+          <button type="button" class="teacher-panel-button secondary" (click)="closeTeacherQuickView()">Close</button>
           <button type="button" class="teacher-panel-button secondary" (click)="navigate({
-                    type: 'teacher',
-                    id: quickViewTeacher.id,
-                    title: quickViewTeacher.name,
-                    icon: '♙',
-                    route: '/admin/teachers/' + quickViewTeacher.id + '/edit'
-                  })">
-            Edit Teacher
-          </button>
-
-
+            type: 'teacher', id: quickViewTeacher.id, title: quickViewTeacher.name, icon: '♙',
+            route: '/admin/teachers/' + quickViewTeacher.id + '/edit'
+          })">Edit teacher</button>
           <button type="button" class="teacher-panel-button primary" (click)="navigate({
-                    type: 'teacher',
-                    id: quickViewTeacher.id,
-                    title: quickViewTeacher.name,
-                    icon: '♙',
-                    route: '/admin/teachers/' + quickViewTeacher.id
-                  })">
-            Teacher Details
-          </button>
-
+            type: 'teacher', id: quickViewTeacher.id, title: quickViewTeacher.name, icon: '♙',
+            route: '/admin/teachers/' + quickViewTeacher.id
+          })">Teacher details</button>
         </footer>
-
         }
-
       </aside>
 
     </div>
@@ -864,9 +696,9 @@
      STUDENT QUICK VIEW
 ======================================================== -->
 
-@if (quickViewResult) {
+@if (quickViewResult?.type === 'student') {
 
-<app-student-quick-view [studentId]="quickViewResult.id ?? null" (closed)="closeStudentQuickView()"
+<app-student-quick-view [studentId]="quickViewResult?.id ?? null" (closed)="closeStudentQuickView()"
   (openStudent)="navigateToStudent($event)" />
 
 }

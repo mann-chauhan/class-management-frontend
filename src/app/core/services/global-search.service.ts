@@ -697,7 +697,7 @@ if (role === 'ADMIN') {
             `${student.className} • Roll No: ${student.rollNumber}`,
 
           description:
-            student.email,
+            student.email ?? undefined,
 
           icon: '♙',
 

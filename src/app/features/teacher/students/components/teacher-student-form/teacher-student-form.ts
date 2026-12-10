@@ -155,15 +155,7 @@ canViewStudent(): boolean {
 
       email: [
         '',
-        [
-          Validators.required,
-          Validators.email
-        ]
-      ],
-
-      password: [
-        '',
-        []
+        [Validators.email]
       ],
 
       phone: [
@@ -367,19 +359,9 @@ canViewStudent(): boolean {
       this.studentId = null;
 
 
-      // -----------------------------------------------------
-      // PASSWORD IS REQUIRED DURING CREATE
-      // -----------------------------------------------------
-
-      this.studentForm
-        .get('password')
-        ?.setValidators([
-          Validators.required
-        ]);
-
-      this.studentForm
-        .get('password')
-        ?.updateValueAndValidity();
+      // Email is optional contact information for Quick Access Students.
+      this.studentForm.get('email')?.setValidators([Validators.email]);
+      this.studentForm.get('email')?.updateValueAndValidity();
 
 
       // -----------------------------------------------------
@@ -438,17 +420,12 @@ canViewStudent(): boolean {
     this.applyEditFieldPermissions();
 
 
-    // -------------------------------------------------------
-    // PASSWORD IS NOT REQUIRED DURING EDIT
-    // -------------------------------------------------------
-
-    this.studentForm
-      .get('password')
-      ?.clearValidators();
-
-    this.studentForm
-      .get('password')
-      ?.updateValueAndValidity();
+    // Email remains required for the existing edit contract.
+    this.studentForm.get('email')?.setValidators([
+      Validators.required,
+      Validators.email
+    ]);
+    this.studentForm.get('email')?.updateValueAndValidity();
 
 
     // -------------------------------------------------------
@@ -967,15 +944,6 @@ canViewStudent(): boolean {
     );
 
 
-    // -------------------------------------------------------
-    // NEVER POPULATE PASSWORD FROM BACKEND
-    // -------------------------------------------------------
-
-    this.studentForm
-      .get('password')
-      ?.setValue('');
-
-
     this.cdr.markForCheck();
 
   }
@@ -1134,10 +1102,7 @@ canViewStudent(): boolean {
         formValue.name!.trim(),
 
       email:
-        formValue.email!.trim(),
-
-      password:
-        formValue.password!,
+        formValue.email?.trim() || null,
 
       phone: formValue.phone?.trim() || undefined,
       alternatePhone: formValue.alternatePhone?.trim() || undefined,
@@ -1373,9 +1338,32 @@ canViewStudent(): boolean {
     error: unknown,
     fallbackMessage: string
   ): void {
-    void error;
+    if (this.isQuickAccessDisabledError(error)) {
+      this.setSaveError(
+        'Student Quick Access is not enabled yet. Student creation is temporarily unavailable.'
+      );
+      return;
+    }
+
+    if (this.isDuplicateEmailError(error)) {
+      this.setSaveError('Email already exists');
+      return;
+    }
+
     this.setSaveError(fallbackMessage);
 
+  }
+
+  private isQuickAccessDisabledError(error: unknown): boolean {
+    const response = error as { status?: unknown; error?: { message?: unknown } } | null;
+    return response?.status === 409 &&
+      response.error?.message === 'Student Quick Access provisioning is disabled';
+  }
+
+  private isDuplicateEmailError(error: unknown): boolean {
+    const response = error as { status?: unknown; error?: { message?: unknown } } | null;
+    return response?.status === 409 &&
+      response.error?.message === 'Email already exists';
   }
 
   private setSaveError(message: string): void {

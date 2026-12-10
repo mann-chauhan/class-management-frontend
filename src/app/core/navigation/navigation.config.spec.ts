@@ -46,3 +46,20 @@ describe('NAVIGATION_CONFIG admin meetings', () => {
     expect(items[0].requiredPermission).toBeUndefined();
   });
 });
+
+describe('NAVIGATION_CONFIG Student Login Access', () => {
+  it('keeps Student Login Access out of the global sidebar for workspace navigation', () => {
+    const academicItems = NAVIGATION_CONFIG['ADMIN']
+      .find(section => section.title === 'ACADEMIC')?.items ?? [];
+    const managementItems = NAVIGATION_CONFIG['ADMIN']
+      .find(section => section.title === 'MANAGEMENT')?.items ?? [];
+
+    expect(academicItems.some(item => item.route === '/admin/students/login-access')).toBe(false);
+    expect(managementItems.some(item => item.route === '/admin/students/login-access'))
+      .toBe(false);
+    expect(NAVIGATION_CONFIG['TEACHER'].flatMap(section => section.items)
+      .some(item => item.route === '/admin/students/login-access')).toBe(false);
+    expect(NAVIGATION_CONFIG['STUDENT'].flatMap(section => section.items)
+      .some(item => item.route === '/admin/students/login-access')).toBe(false);
+  });
+});

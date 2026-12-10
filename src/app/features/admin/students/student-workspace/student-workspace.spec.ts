@@ -12,6 +12,7 @@ import { StudentSchoolPerformanceService } from '../services/student-school-perf
 import { StudentDetails } from '../models/student.model';
 import { StudentWorkspace } from './student-workspace';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
+import { StudentLoginAccessService } from '../student-login-access/services/student-login-access.service';
 
 describe('StudentWorkspace school performance', () => {
   let fixture: ComponentFixture<StudentWorkspace>;
@@ -28,6 +29,12 @@ describe('StudentWorkspace school performance', () => {
   let feedbackService: { show: ReturnType<typeof vi.fn> };
   let feeService: { updatePayment: ReturnType<typeof vi.fn> };
   let receiptService: { getByStudentFee: ReturnType<typeof vi.fn>; downloadPdf: ReturnType<typeof vi.fn>; getById: ReturnType<typeof vi.fn> };
+  let loginAccessService: {
+    getStatus: ReturnType<typeof vi.fn>;
+    reauthenticate: ReturnType<typeof vi.fn>;
+    revealSecretCode: ReturnType<typeof vi.fn>;
+    regenerateSecretCode: ReturnType<typeof vi.fn>;
+  };
 
   const page = (content: unknown[] = [], number = 0, totalPages = 1) => ({
     success: true,
@@ -95,6 +102,22 @@ describe('StudentWorkspace school performance', () => {
     feedbackService = { show: vi.fn() };
     feeService = { updatePayment: vi.fn(() => of({})) };
     receiptService = { getByStudentFee: vi.fn(), downloadPdf: vi.fn(), getById: vi.fn(() => of({})) };
+    loginAccessService = {
+      getStatus: vi.fn(() => of({
+        studentId: 12,
+        loginMethod: 'PASSWORD',
+        quickAccessFeatureEnabled: false,
+        eligible: false,
+        credentialStatus: null,
+        credentialVersion: null,
+        createdAt: null,
+        updatedAt: null,
+        revokedAt: null
+      })),
+      reauthenticate: vi.fn(),
+      revealSecretCode: vi.fn(),
+      regenerateSecretCode: vi.fn()
+    };
 
     await TestBed.configureTestingModule({
       imports: [StudentWorkspace],
@@ -109,6 +132,7 @@ describe('StudentWorkspace school performance', () => {
         { provide: Router, useValue: { navigate: vi.fn() } },
         { provide: ActivatedRoute, useValue: { paramMap: routeParamMap.asObservable() } }
         ,{ provide: ActionFeedbackService, useValue: feedbackService }
+        ,{ provide: StudentLoginAccessService, useValue: loginAccessService }
       ]
     }).compileComponents();
 

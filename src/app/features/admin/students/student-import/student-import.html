@@ -97,7 +97,7 @@
             <button
               type="button"
               class="remove-file-button"
-              [disabled]="validating || importing"
+              [disabled]="validating || importing || checkingCreationAvailability"
               (click)="removeFile()"
             >
               Remove
@@ -118,79 +118,14 @@
         </div>
       }
 
-      @if (importResult && importResult.students.length > 0) {
-        <section class="credentials-section" aria-labelledby="credentials-title">
-          <div class="credentials-heading">
-            <div>
-              <span class="credentials-eyebrow">Import complete</span>
-              <h3 id="credentials-title">Student Login Credentials</h3>
-              <p>
-                Save these temporary credentials securely before closing this window.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              class="credentials-download"
-              (click)="downloadCredentialsCsv()"
-            >
-              ↓ Download CSV
-            </button>
-          </div>
-
-          <div class="credentials-warning" role="note">
-            <strong>Sensitive information.</strong>
-            This CSV contains temporary passwords. Store it securely, share it only
-            with the intended students, and delete it when it is no longer needed.
-          </div>
-
-          <div class="credentials-table-wrap">
-            <table class="credentials-table">
-              <thead>
-                <tr>
-                  <th scope="col">Student</th>
-                  <th scope="col">Email</th>
-                  <th scope="col">Temporary password</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (
-                  student of importResult.students;
-                  track $index;
-                  let credentialIndex = $index
-                ) {
-                  <tr>
-                    <td>
-                      <strong>
-                        {{ student.name }}
-                      </strong>
-                    </td>
-                    <td>{{ student.email }}</td>
-                    <td>
-                      <div class="credential-password">
-                        <code>
-                          {{ isCredentialVisible(credentialIndex)
-                            ? student.temporaryPassword
-                            : '••••••••••••' }}
-                        </code>
-                        <button
-                          type="button"
-                          (click)="toggleCredentialVisibility(credentialIndex)"
-                          [attr.aria-label]="
-                            (isCredentialVisible(credentialIndex) ? 'Hide' : 'Show') +
-                            ' temporary password for ' + student.name
-                          "
-                          [attr.aria-pressed]="isCredentialVisible(credentialIndex)"
-                        >
-                          {{ isCredentialVisible(credentialIndex) ? 'Hide' : 'Show' }}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+      @if (importResult) {
+        <section class="success-message" aria-labelledby="import-complete-title">
+          <span>Import complete</span>
+          <h3 id="import-complete-title">Student Quick Access credentials securely generated</h3>
+          <p>
+            Secret Codes are not included in this import result. Authorized credential
+            viewing will be provided through a future Admin Login Access workflow.
+          </p>
         </section>
       }
 
@@ -857,7 +792,7 @@
         <button
           type="button"
           class="validate-button"
-          [disabled]="!selectedFile || validating || importing"
+          [disabled]="!selectedFile || validating || importing || checkingCreationAvailability"
           (click)="validateFile()"
         >
           @if (validating) {
@@ -897,6 +832,7 @@
           class="import-button"
 [disabled]="
   importing ||
+  checkingCreationAvailability ||
   (
     hasSetupItems() &&
     (!setupConfirmed || !canProceedWithSetup())
@@ -904,7 +840,10 @@
 "
           (click)="importFile()"
         >
-          @if (importing) {
+          @if (checkingCreationAvailability) {
+            <span class="button-spinner"></span>
+            Checking Quick Access availability...
+          } @else if (importing) {
             <span class="button-spinner"></span>
             Importing...
           } @else {

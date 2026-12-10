@@ -1,5 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpContext,
+  HttpHeaders,
+  HttpParams
+} from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
@@ -32,13 +37,22 @@ export class ApiService {
   );
 }
 
+  postBlob(endpoint: string, body: unknown, headers?: HttpHeaders): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}${endpoint}`, body, { responseType: 'blob', headers });
+  }
+
   post<T>(
     endpoint: string,
-    body: unknown
+    body?: unknown,
+    options?: {
+      headers?: HttpHeaders;
+      context?: HttpContext;
+    }
   ): Observable<T> {
     return this.http.post<T>(
       `${this.baseUrl}${endpoint}`,
-      body
+      body,
+      options
     );
   }
 

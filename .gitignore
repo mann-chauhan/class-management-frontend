@@ -2,6 +2,8 @@
 
 # Compiled output
 /dist
+/node_modules/
+/lear/
 /tmp
 /out-tsc
 /bazel-out
@@ -40,6 +42,19 @@ testem.log
 __screenshots__/
 /playwright-report-advertisement
 /test-results-advertisement
+/playwright-report/
+/playwright-report-*/
+/test-results/
+/test-results-*/
+/.playwright-mcp/
+*.log
+
+# Local secrets and runtime uploads
+.env
+.env.*
+!.env.example
+/uploads/
+/private-uploads/
 
 # System files
 .DS_Store

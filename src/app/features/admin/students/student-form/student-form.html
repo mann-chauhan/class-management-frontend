@@ -72,9 +72,55 @@
 
       <!-- ================= FORM ================= -->
 
-      <form
-        [formGroup]="studentForm"
-        (ngSubmit)="onSubmit()">
+      @if (!isEditMode && studentCreationAvailabilityLoading) {
+        <section class="creation-availability-state creation-availability-loading" role="status" aria-live="polite">
+          <div class="loading-spinner" aria-hidden="true"></div>
+          <div class="availability-copy">
+            <h2>Checking student creation</h2>
+            <p>Checking whether Quick Access student creation is available...</p>
+          </div>
+        </section>
+      } @else if (!isEditMode && !studentCreationAvailable) {
+        <section class="creation-availability-state creation-availability-unavailable" role="alert">
+          <div class="availability-icon" aria-hidden="true">!</div>
+          <div class="availability-copy">
+            <h2>{{ studentCreationAvailabilityError ? 'Could not verify student creation availability' : 'Student creation is currently unavailable' }}</h2>
+            <p>
+              @if (studentCreationAvailabilityError) {
+                We could not confirm that Quick Access provisioning is ready. Retry the check before creating a student.
+              } @else {
+                New student accounts use Institution Code and Security Code. Creation requires Quick Access to be enabled and its credential-provisioning components to be available.
+              }
+            </p>
+            @if (studentCreationAvailabilityError || studentCreationAvailabilityMessage) {
+              <p class="availability-detail">
+                {{ studentCreationAvailabilityError || studentCreationAvailabilityMessage }}
+              </p>
+            }
+            <div class="creation-availability-actions">
+              <button
+                type="button"
+                class="availability-retry"
+                [disabled]="studentCreationAvailabilityLoading"
+                (click)="refreshStudentCreationAvailability()">
+                Retry availability
+              </button>
+              <button
+                type="button"
+                class="cancel-btn"
+                [disabled]="studentCreationAvailabilityLoading"
+                (click)="cancel()">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </section>
+      }
+
+      @if (isEditMode || studentCreationAvailable) {
+        <form
+          [formGroup]="studentForm"
+          (ngSubmit)="onSubmit()">
 
 
         <!-- ================= PERSONAL INFORMATION ================= -->
@@ -154,12 +200,18 @@
                 type="text"
                 formControlName="name"
                 placeholder="Enter student name"
+                maxlength="255"
+                autocomplete="name"
+                [attr.aria-invalid]="isInvalid('name')"
+                [attr.aria-describedby]="isInvalid('name') ? 'name-error' : null"
                 [class.invalid]="isInvalid('name')" />
 
               @if (isInvalid('name')) {
 
-                <small class="field-error">
-                  Name is required.
+                <small class="field-error" id="name-error">
+                  {{ studentForm.get('name')?.hasError('maxlength')
+                    ? 'Name cannot exceed 255 characters.'
+                    : 'Name is required.' }}
                 </small>
 
               }
@@ -173,7 +225,7 @@
 
               <label for="email">
                 Email
-                <span>*</span>
+                <small>{{ isEditEmailRequired() ? '(Required)' : '(Optional)' }}</small>
               </label>
 
               <input
@@ -181,24 +233,17 @@
                 type="email"
                 formControlName="email"
                 placeholder="student@example.com"
+                autocomplete="email"
+                [attr.aria-invalid]="isInvalid('email')"
+                [attr.aria-describedby]="isInvalid('email') ? 'email-error' : null"
                 [class.invalid]="isInvalid('email')" />
 
               @if (isInvalid('email')) {
 
-                <small class="field-error">
-
-                  @if (
-                    studentForm.get('email')?.hasError('required')
-                  ) {
-
-                    Email is required.
-
-                  } @else {
-
-                    Please enter a valid email address.
-
-                  }
-
+                <small class="field-error" id="email-error">
+                  {{ studentForm.get('email')?.hasError('required')
+                    ? 'Email is required for password-based students.'
+                    : 'Please enter a valid email address.' }}
                 </small>
 
               }
@@ -219,7 +264,17 @@
                 type="tel"
                 formControlName="phone"
                 placeholder="Enter phone number"
+                maxlength="20"
+                autocomplete="tel"
+                [attr.aria-invalid]="isInvalid('phone')"
+                [attr.aria-describedby]="isInvalid('phone') ? 'phone-error' : null"
                 [class.invalid]="isInvalid('phone')" />
+
+              @if (isInvalid('phone')) {
+                <small class="field-error" id="phone-error">
+                  Phone number cannot exceed 20 characters.
+                </small>
+              }
 
             </div>
 
@@ -243,7 +298,15 @@
                 id="address"
                 formControlName="address"
                 rows="3"
+                maxlength="255"
+                [attr.aria-invalid]="isInvalid('address')"
+                [attr.aria-describedby]="isInvalid('address') ? 'address-error' : null"
                 placeholder="Enter student address"></textarea>
+              @if (isInvalid('address')) {
+                <small class="field-error" id="address-error">
+                  Address cannot exceed 255 characters.
+                </small>
+              }
             </div>
 
             <div class="form-group">
@@ -259,33 +322,11 @@
             </div>
 
 
-            <!-- ================= PASSWORD ================= -->
-
             @if (!isEditMode) {
 
-              <div class="form-group">
-
-                <label for="password">
-                  Password
-                  <span>*</span>
-                </label>
-
-                <input
-                  id="password"
-                  type="password"
-                  formControlName="password"
-                  placeholder="Enter login password"
-                  [class.invalid]="isInvalid('password')" />
-
-                @if (isInvalid('password')) {
-
-                  <small class="field-error">
-                    Password is required.
-                  </small>
-
-                }
-
-              </div>
+            <p class="form-help">
+              Students sign in using their Institution Code and six-digit Security Code. Login access is generated securely by the system.
+            </p>
 
             }
 
@@ -926,7 +967,7 @@
           <button
             type="submit"
             class="submit-btn"
-            [disabled]="saving">
+            [disabled]="saving || (!isEditMode && (studentCreationAvailabilityLoading || !studentCreationAvailable))">
 
             @if (saving) {
 
@@ -945,7 +986,8 @@
         </div>
 
 
-      </form>
+        </form>
+      }
 
     }
 

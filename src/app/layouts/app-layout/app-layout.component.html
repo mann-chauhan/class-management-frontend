@@ -2,12 +2,18 @@
 
   <!-- Mobile Overlay -->
   @if (sidebarOpen) {
-  <div class="sidebar-overlay" (click)="closeSidebar()">
+  <div class="sidebar-overlay" aria-hidden="true" (click)="closeSidebar()">
   </div>
   }
 
   <!-- ================= SIDEBAR ================= -->
-  <aside class="sidebar" [class.sidebar-open]="sidebarOpen">
+  <aside
+    #sidebar
+    id="primary-navigation"
+    class="sidebar"
+    [class.sidebar-open]="sidebarOpen"
+    [attr.aria-hidden]="isMobileLayout && !sidebarOpen ? 'true' : null"
+    [attr.inert]="isMobileLayout && !sidebarOpen ? '' : null">
 
     <!-- ================= BRAND ================= -->
     <div class="sidebar-brand">
@@ -124,7 +130,8 @@
     <!-- ================= SIDEBAR BOTTOM ================= -->
     <div class="sidebar-bottom">
 
-      <button type="button" class="user-card" (click)="goToProfile()" aria-label="Open profile">
+      <button type="button" class="user-card" (click)="goToProfile()"
+        [attr.aria-label]="'Open profile for ' + userName">
 
         <div class="user-avatar">
           {{ userInitial }}
@@ -161,7 +168,14 @@
 
       <div class="header-left">
 
-        <button type="button" class="menu-button" aria-label="Open navigation" (click)="toggleSidebar()">
+        <button
+          #menuButton
+          type="button"
+          class="menu-button"
+          [attr.aria-label]="sidebarOpen ? 'Close navigation' : 'Open navigation'"
+          [attr.aria-expanded]="sidebarOpen"
+          aria-controls="primary-navigation"
+          (click)="toggleSidebar()">
 
           <span></span>
           <span></span>
@@ -179,7 +193,8 @@
       @if (userRole === 'Admin') {
       <div class="header-notification">
 
-        <button type="button" class="notification-button" aria-label="Notifications"
+        <button #notificationButton type="button" id="notifications-trigger" class="notification-button" aria-label="Notifications"
+          aria-controls="admin-notifications"
           [attr.aria-expanded]="notificationOpen" (click)="toggleNotifications()">
 
           <!-- Bell icon -->
@@ -200,7 +215,7 @@
 
 
         @if (notificationOpen) {
-        <div class="notification-dropdown">
+        <div id="admin-notifications" class="notification-dropdown" aria-labelledby="notifications-trigger">
           <!-- Header -->
           <div class="notification-dropdown-header">
             <div>

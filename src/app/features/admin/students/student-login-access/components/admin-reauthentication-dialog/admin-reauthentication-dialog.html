@@ -1,0 +1,71 @@
+@if (visible) {
+  <div
+    class="reauth-overlay"
+    role="presentation"
+    (click)="onOverlayClick()">
+    <section
+      #dialog
+      class="reauth-dialog"
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      [attr.aria-labelledby]="titleId"
+      [attr.aria-describedby]="messageId"
+      (click)="$event.stopPropagation()">
+      <div class="reauth-dialog-icon" aria-hidden="true">🔒</div>
+
+      <div class="reauth-dialog-content">
+        <h2 [id]="titleId">{{ title }}</h2>
+        <p [id]="messageId">{{ description }}</p>
+
+        <form (ngSubmit)="submit()" autocomplete="off">
+          <label for="admin-reauthentication-password">Admin password</label>
+          <div class="password-field">
+            <input
+              #passwordInput
+              id="admin-reauthentication-password"
+              name="adminPassword"
+              [type]="showPassword ? 'text' : 'password'"
+              [(ngModel)]="password"
+              autocomplete="current-password"
+              [disabled]="busy"
+              (input)="onPasswordChange()"
+              aria-required="true" />
+            <button
+              type="button"
+              class="password-toggle"
+              [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showPassword"
+              [disabled]="busy"
+              (click)="showPassword = !showPassword">
+              {{ showPassword ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+
+          @if (resolvedErrorMessage) {
+            <p class="reauth-error" role="alert">{{ resolvedErrorMessage }}</p>
+          }
+
+          <div class="reauth-actions">
+            <button
+              type="button"
+              class="reauth-cancel"
+              [disabled]="busy"
+              (click)="cancel()">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="reauth-submit"
+              [disabled]="busy || !password"
+              [attr.aria-busy]="busy">
+              {{ busy ? 'Verifying…' : 'Continue' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+}

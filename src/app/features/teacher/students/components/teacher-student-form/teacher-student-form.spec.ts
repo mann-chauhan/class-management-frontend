@@ -93,7 +93,6 @@ describe('TeacherStudentFormComponent feedback architecture', () => {
     component.studentForm.patchValue({
       name: 'Asha Student',
       email: 'asha@example.com',
-      password: 'password',
       academicYearId: 1,
       classId: 2,
       sectionId: 3
@@ -120,6 +119,19 @@ describe('TeacherStudentFormComponent feedback architecture', () => {
     vi.useRealTimers();
   });
 
+  it('allows optional email and never sends a manually entered password', async () => {
+    await createFixture();
+    fillCreateForm();
+    component.studentForm.get('email')?.setValue('');
+
+    component.onSubmit();
+
+    const request = service.createStudent.mock.calls[0][0];
+    expect(request.email).toBeNull();
+    expect(request).not.toHaveProperty('password');
+    expect(fixture.nativeElement.querySelector('#password')).toBeNull();
+  });
+
   it('keeps entered values and renders safe inline feedback after create failure', async () => {
     await createFixture();
     fillCreateForm();
@@ -137,6 +149,40 @@ describe('TeacherStudentFormComponent feedback architecture', () => {
     expect(fixture.nativeElement.querySelector('app-inline-feedback')).not.toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('SQL secret details');
     expect(feedback.show).not.toHaveBeenCalled();
+  });
+
+  it('explains when Quick Access provisioning is disabled', async () => {
+    await createFixture();
+    fillCreateForm();
+    service.createStudent.mockReturnValueOnce(
+      throwError(() => ({
+        status: 409,
+        error: { message: 'Student Quick Access provisioning is disabled' }
+      }))
+    );
+
+    component.onSubmit();
+
+    expect(component.errorMessage).toBe(
+      'Student Quick Access is not enabled yet. Student creation is temporarily unavailable.'
+    );
+    expect(component.studentForm.get('name')?.value).toBe('Asha Student');
+    expect(component.saving).toBe(false);
+  });
+
+  it('preserves the duplicate-email conflict message', async () => {
+    await createFixture();
+    fillCreateForm();
+    service.createStudent.mockReturnValueOnce(
+      throwError(() => ({
+        status: 409,
+        error: { message: 'Email already exists' }
+      }))
+    );
+
+    component.onSubmit();
+
+    expect(component.errorMessage).toBe('Email already exists');
   });
 
   it('prevents duplicate update submissions while the request is pending', async () => {

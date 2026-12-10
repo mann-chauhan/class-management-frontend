@@ -43,7 +43,17 @@
   <div class="workspace-tabs">
 
     <button type="button" [class.active]="activeTab === 'overview'" (click)="setActiveTab('overview')">
-      Overview
+      Academic Overview
+    </button>
+
+    <button type="button" [class.active]="activeTab === 'password-management'"
+      (click)="setActiveTab('password-management')">
+      Password Management
+    </button>
+
+    <button type="button" [class.active]="activeTab === 'student-login-access'"
+      (click)="setActiveTab('student-login-access')">
+      Student Login Access
     </button>
 
     <button type="button" [class.active]="activeTab === 'academic-years'" (click)="setActiveTab('academic-years')">
@@ -68,11 +78,6 @@
 
     <button type="button" [class.active]="activeTab === 'subjects'" (click)="setActiveTab('subjects')">
       Subjects
-    </button>
-
-    <button type="button" [class.active]="activeTab === 'password-management'"
-      (click)="setActiveTab('password-management')">
-      Password Management
     </button>
 
   </div>
@@ -696,6 +701,24 @@
     @if (activeTab === 'password-management') {
 
     <app-password-management></app-password-management>
+
+    }
+
+    @if (activeTab === 'student-login-access') {
+
+      @defer (when activeTab === 'student-login-access') {
+        <app-student-login-access-management></app-student-login-access-management>
+      } @placeholder {
+        <div class="overview-loading" role="status" aria-live="polite">
+          <div class="loading-spinner"></div>
+          <p>Loading Student Login Access...</p>
+        </div>
+      } @loading (minimum 100ms) {
+        <div class="overview-loading" role="status" aria-live="polite">
+          <div class="loading-spinner"></div>
+          <p>Loading Student Login Access...</p>
+        </div>
+      }
 
     }
 

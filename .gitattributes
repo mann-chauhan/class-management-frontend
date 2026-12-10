@@ -1,0 +1,14 @@
+/node_modules/ export-ignore
+/lear/ export-ignore
+/dist/ export-ignore
+/.angular/ export-ignore
+/coverage/ export-ignore
+/playwright-report*/ export-ignore
+/test-results*/ export-ignore
+/.playwright-mcp/ export-ignore
+/.vscode/ export-ignore
+/uploads/ export-ignore
+/private-uploads/ export-ignore
+/.env export-ignore
+/.env.* export-ignore
+/.env.example -export-ignore

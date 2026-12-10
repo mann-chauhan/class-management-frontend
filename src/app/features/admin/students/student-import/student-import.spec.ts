@@ -22,7 +22,10 @@ describe('StudentImportComponent MAP candidate pagination', () => {
   let boardMediumService: { getAll: ReturnType<typeof vi.fn> };
   let schoolService: { getAll: ReturnType<typeof vi.fn> };
   let academicYearService: { getAll: ReturnType<typeof vi.fn> };
-  let studentService: { importStudents: ReturnType<typeof vi.fn> };
+  let studentService: {
+    importStudents: ReturnType<typeof vi.fn>;
+    getStudentCreationAvailability: ReturnType<typeof vi.fn>;
+  };
 
   const page = <T>(content: T[], number: number, totalPages: number) => ({
     content,
@@ -63,7 +66,12 @@ describe('StudentImportComponent MAP candidate pagination', () => {
     boardMediumService = { getAll: vi.fn() };
     schoolService = { getAll: vi.fn() };
     academicYearService = { getAll: vi.fn() };
-    studentService = { importStudents: vi.fn() };
+    studentService = {
+      importStudents: vi.fn(),
+      getStudentCreationAvailability: vi.fn(() => of({
+        data: { available: true, message: 'Student creation is available.' }
+      }))
+    };
 
     await TestBed.configureTestingModule({
       imports: [StudentImportComponent],
@@ -193,8 +201,11 @@ describe('StudentImportComponent MAP candidate pagination', () => {
     fixture.detectChanges();
 
     expect(studentService.importStudents).toHaveBeenCalledTimes(1);
+    expect(studentService.getStudentCreationAvailability).toHaveBeenCalledTimes(1);
     expect(feedback.show).toHaveBeenCalledWith({ kind: 'success', message: '2 student(s) imported successfully.' });
     expect(fixture.nativeElement.textContent).toContain('2 student(s) imported successfully.');
+    expect(fixture.nativeElement.textContent).toContain('Secret Codes are not included');
+    expect(fixture.nativeElement.textContent).not.toContain('Temporary password');
   });
 
   it('shows warning feedback for partial results and preserves the result area', () => {
@@ -203,7 +214,7 @@ describe('StudentImportComponent MAP candidate pagination', () => {
     component.validationResult = { validRows: 1, errorRows: 0, errors: [], preview: {
       branches: [], boardMedia: [], schools: [], academicYears: [], classes: [], sections: [], feeStructures: [], resolutionIssues: []
     } } as any;
-    studentService.importStudents.mockReturnValue(of({ data: { importedStudents: 1, skippedStudents: 2, students: [{ name: 'Student', email: 'student@example.com', temporaryPassword: 'temp' }] } }));
+    studentService.importStudents.mockReturnValue(of({ data: { importedStudents: 1, skippedStudents: 2 } }));
 
     component.importFile();
     fixture.detectChanges();
@@ -225,7 +236,106 @@ describe('StudentImportComponent MAP candidate pagination', () => {
 
     expect(component.importing).toBe(false);
     expect(fixture.nativeElement.querySelector('app-inline-feedback')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Import failed');
+    expect(fixture.nativeElement.textContent)
+      .toContain('The server could not confirm the import result.');
+  });
+
+  it('explains when Quick Access import is disabled and preserves the selected file', () => {
+    const selectedFile = new File(['xlsx'], 'students.xlsx');
+    component.selectedFile = selectedFile;
+    component.validationResult = { validRows: 1, errorRows: 0, errors: [], preview: {
+      branches: [], boardMedia: [], schools: [], academicYears: [], classes: [], sections: [], feeStructures: [], resolutionIssues: []
+    } } as any;
+    studentService.importStudents.mockReturnValue(throwError(() => ({
+      status: 503,
+      error: { message: 'Student Quick Access is temporarily unavailable.' }
+    })));
+
+    component.importFile();
+
+    expect(component.importing).toBe(false);
+    expect(component.selectedFile).toBe(selectedFile);
+    expect(component.errorMessage).toBe(
+      'Student Quick Access provisioning is temporarily unavailable. The import was rejected.'
+    );
+  });
+
+  it('does not submit a valid file when the readiness endpoint reports unavailable', () => {
+    component.selectedFile = new File(['xlsx'], 'students.xlsx');
+    component.validationResult = { validRows: 1, errorRows: 0, errors: [], preview: {
+      branches: [], boardMedia: [], schools: [], academicYears: [], classes: [], sections: [], feeStructures: [], resolutionIssues: []
+    } } as any;
+    studentService.getStudentCreationAvailability.mockReturnValue(of({
+      data: { available: false, message: 'Unavailable in this runtime.' }
+    }));
+
+    component.importFile();
+
+    expect(studentService.getStudentCreationAvailability).toHaveBeenCalledTimes(1);
+    expect(studentService.importStudents).not.toHaveBeenCalled();
+    expect(component.checkingCreationAvailability).toBe(false);
+    expect(component.errorMessage).toBe(
+      'Student Quick Access provisioning is unavailable. No import was started.'
+    );
+  });
+
+  it('distinguishes readiness connectivity failures and does not submit the file', () => {
+    component.selectedFile = new File(['xlsx'], 'students.xlsx');
+    component.validationResult = { validRows: 1, errorRows: 0, errors: [], preview: {
+      branches: [], boardMedia: [], schools: [], academicYears: [], classes: [], sections: [], feeStructures: [], resolutionIssues: []
+    } } as any;
+    studentService.getStudentCreationAvailability.mockReturnValue(
+      throwError(() => ({ status: 0, error: { message: 'private response detail' } }))
+    );
+
+    component.importFile();
+
+    expect(studentService.importStudents).not.toHaveBeenCalled();
+    expect(component.errorMessage).toBe(
+      'Could not connect to the server to check student provisioning. No import was started.'
+    );
+    expect(component.errorMessage).not.toContain('private response detail');
+  });
+
+  it('prevents duplicate imports while the readiness request is pending', () => {
+    const pending = new Subject<unknown>();
+    studentService.getStudentCreationAvailability.mockReturnValue(pending.asObservable());
+    studentService.importStudents.mockReturnValue(of({
+      data: { importedStudents: 1, skippedStudents: 0 }
+    }));
+    component.selectedFile = new File(['xlsx'], 'students.xlsx');
+    component.validationResult = { validRows: 1, errorRows: 0, errors: [], preview: {
+      branches: [], boardMedia: [], schools: [], academicYears: [], classes: [], sections: [], feeStructures: [], resolutionIssues: []
+    } } as any;
+
+    component.importFile();
+    component.importFile();
+    fixture.detectChanges();
+
+    expect(studentService.getStudentCreationAvailability).toHaveBeenCalledTimes(1);
+    expect(studentService.importStudents).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Checking Quick Access availability');
+    expect((fixture.nativeElement.querySelector('.import-button') as HTMLButtonElement).disabled).toBe(true);
+    pending.next({ data: { available: true } });
+    pending.complete();
+    expect(studentService.importStudents).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels a late readiness response when the import dialog is destroyed', () => {
+    const pending = new Subject<unknown>();
+    studentService.getStudentCreationAvailability.mockReturnValue(pending.asObservable());
+    component.selectedFile = new File(['xlsx'], 'students.xlsx');
+    component.validationResult = { validRows: 1, errorRows: 0, errors: [], preview: {
+      branches: [], boardMedia: [], schools: [], academicYears: [], classes: [], sections: [], feeStructures: [], resolutionIssues: []
+    } } as any;
+
+    component.importFile();
+    expect(pending.observed).toBe(true);
+
+    fixture.destroy();
+    expect(pending.observed).toBe(false);
+    pending.next({ data: { available: true } });
+    expect(studentService.importStudents).not.toHaveBeenCalled();
   });
 
   it('shows the import busy state and blocks duplicate submissions until completion', () => {
@@ -247,6 +357,7 @@ describe('StudentImportComponent MAP candidate pagination', () => {
     pending.error({ error: { message: 'Retryable import failure' } });
     fixture.detectChanges();
     expect(component.importing).toBe(false);
-    expect(fixture.nativeElement.textContent).toContain('Retryable import failure');
+    expect(fixture.nativeElement.textContent)
+      .toContain('The server could not confirm the import result.');
   });
 });

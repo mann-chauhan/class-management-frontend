@@ -4,6 +4,7 @@ export interface Admin {
   email: string;
   organizationName: string;
   adminCode: string;
+  institutionCode?: string | null;
   isActive: boolean;
   createdAt: string;
 

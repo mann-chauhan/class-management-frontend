@@ -275,6 +275,14 @@ export const routes: Routes = [
 },
 
       {
+        path: 'admin/students/login-access',
+        loadComponent: () => import('./features/admin/students/student-login-access/student-login-access-redirect')
+          .then(m => m.StudentLoginAccessRedirectComponent),
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] }
+      },
+
+      {
         path: 'admin/students/create',
         loadComponent: () => import('./features/admin/students/student-form/student-form')
           .then(m => m.StudentForm),

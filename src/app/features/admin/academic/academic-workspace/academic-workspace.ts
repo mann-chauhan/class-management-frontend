@@ -5,6 +5,7 @@ import {
   OnInit,
   inject
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 
 import { DashboardService } from '../../dashboard/services/dashboard.service';
 import {
@@ -22,6 +23,7 @@ import { SubjectsComponent } from '../subjects/subjects';
 import { PasswordManagementComponent } from '../password-management/password-management';
 import { BranchComponent } from '../branches/branch';
 import { BoardMediumComponent } from '../board-media/board-medium';
+import { StudentLoginAccessManagementComponent } from '../../students/student-login-access-management/student-login-access-management';
 
 
 type AcademicTab =
@@ -32,7 +34,8 @@ type AcademicTab =
   | 'board-medium'
   | 'classes'
   | 'subjects'
-  | 'password-management';
+  | 'password-management'
+  | 'student-login-access';
 
 
 @Component({
@@ -47,6 +50,7 @@ imports: [
   PasswordManagementComponent,
   BranchComponent,
   BoardMediumComponent,
+  StudentLoginAccessManagementComponent,
 ],
   templateUrl: './academic-workspace.html',
   styleUrl: './academic-workspace.scss'
@@ -61,6 +65,9 @@ export class AcademicWorkspaceComponent implements OnInit {
 
   private readonly cdr =
     inject(ChangeDetectorRef);
+
+  private readonly route =
+    inject(ActivatedRoute);
 
 
   // =========================================================
@@ -93,6 +100,10 @@ export class AcademicWorkspaceComponent implements OnInit {
   // =========================================================
 
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('tab') === 'student-login-access') {
+      this.activeTab = 'student-login-access';
+    }
+
     this.loadOverview();
   }
 
@@ -104,7 +115,6 @@ export class AcademicWorkspaceComponent implements OnInit {
   setActiveTab(tab: AcademicTab): void {
     this.activeTab = tab;
   }
-
 
   // =========================================================
   // LOAD OVERVIEW

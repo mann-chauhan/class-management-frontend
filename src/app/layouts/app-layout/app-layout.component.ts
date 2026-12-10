@@ -26,9 +26,11 @@ import { StudentOverviewWizardStateService } from '../../core/services/student-o
 import {
   ChangeDetectorRef,
   Component,
+  ElementRef,
   HostListener,
   NgZone,
-  OnDestroy
+  OnDestroy,
+  ViewChild
 } from '@angular/core';
 
 import {
@@ -40,6 +42,7 @@ import {
 import {
   NotificationService
 } from '../../core/services/notification.service';
+import { ProfileService } from '../../core/services/profile.service';
 
 
 
@@ -59,7 +62,12 @@ import {
 })
 export class AppLayoutComponent implements OnDestroy {
 
+  @ViewChild('sidebar') private sidebarElement?: ElementRef<HTMLElement>;
+  @ViewChild('menuButton') private menuButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('notificationButton') private notificationButton?: ElementRef<HTMLButtonElement>;
+
   sidebarOpen = false;
+  isMobileLayout = typeof window !== 'undefined' && window.innerWidth <= 900;
   profileOpen = false;
 
   userName = 'User';
@@ -106,10 +114,12 @@ private readonly notificationPollingInterval = 30_000;
   private readonly permissionService: PermissionService,
   private readonly studentOverviewWizardState: StudentOverviewWizardStateService,
   private readonly notificationService: NotificationService,
+  private readonly profileService: ProfileService,
   private readonly ngZone: NgZone,
   private readonly cdr: ChangeDetectorRef
 ) {
   this.loadUserInformation();
+  this.loadUserProfile();
   this.loadNavigation();
   this.loadAdminNotifications();
   this.showStudentOverviewWizard =
@@ -144,9 +154,30 @@ private readonly notificationPollingInterval = 30_000;
 
     this.userRole = this.formatRole(role);
 
-    this.userName = this.formatRole(role);
+    this.userName = this.tokenService.getIdentitySubject()?.trim() || 'User';
 
     this.userInitial = this.userName.charAt(0).toUpperCase();
+  }
+
+  private loadUserProfile(): void {
+    this.profileService.getMyProfile().subscribe({
+      next: response => {
+        const profile = response?.data;
+        if (!profile) {
+          return;
+        }
+
+        const fullName = [profile.firstName, profile.lastName]
+          .map(name => name?.trim() ?? '')
+          .filter(Boolean)
+          .join(' ');
+        this.userName = fullName || profile.email?.trim() || this.userName;
+        this.userInitial = this.userName.trim().charAt(0).toUpperCase() || 'U';
+        this.cdr.markForCheck();
+      },
+      // The JWT subject remains the account-email fallback if the profile API is unavailable.
+      error: () => undefined
+    });
   }
 
 
@@ -224,12 +255,60 @@ private readonly notificationPollingInterval = 30_000;
   // =====================================================
 
   toggleSidebar(): void {
-    this.sidebarOpen = !this.sidebarOpen;
+    if (!this.isMobileLayout) {
+      return;
+    }
+
+    if (this.sidebarOpen) {
+      this.closeSidebar();
+      return;
+    }
+
+    this.sidebarOpen = true;
+    queueMicrotask(() => {
+      this.sidebarElement?.nativeElement
+        .querySelector<HTMLElement>('.nav-item, .quick-action, .user-card')
+        ?.focus();
+    });
   }
 
 
   closeSidebar(): void {
+    const wasOpen = this.sidebarOpen;
     this.sidebarOpen = false;
+    if (wasOpen && this.isMobileLayout) {
+      queueMicrotask(() => this.menuButton?.nativeElement.focus());
+    }
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    const wasMobile = this.isMobileLayout;
+    this.isMobileLayout = window.innerWidth <= 900;
+    if (wasMobile && !this.isMobileLayout) {
+      this.sidebarOpen = false;
+    }
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    if (this.profileOpen) {
+      return;
+    }
+
+    if (this.notificationOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeNotifications();
+      queueMicrotask(() => this.notificationButton?.nativeElement.focus());
+      return;
+    }
+
+    if (this.isMobileLayout && this.sidebarOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeSidebar();
+    }
   }
 
 
@@ -255,7 +334,6 @@ logout(): void {
 }
 
   goToProfile(): void {
-    this.sidebarOpen = false;
     this.profileOpen = true;
   }
 

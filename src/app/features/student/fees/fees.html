@@ -718,12 +718,14 @@
 
               <div class="receipt-branding-left">
 
-                @if (getReceiptImageUrl(receipt.logoPath); as logoUrl) {
-
-                  <img
-                    [src]="logoUrl"
+                @if (receipt.logoPath) {
+                  <app-receipt-image
+                    [mediaPath]="receipt.logoPath"
+                    [receiptId]="receipt.id"
+                    mediaOwner="student"
+                    mediaType="logo"
                     alt="Institution Logo"
-                    class="receipt-logo"
+                    imageClass="receipt-logo"
                   />
 
                 }
@@ -748,12 +750,14 @@
               </div>
 
 
-              @if (getReceiptImageUrl(receipt.badgePath); as badgeUrl) {
-
-                <img
-                  [src]="badgeUrl"
+              @if (receipt.badgePath) {
+                <app-receipt-image
+                  [mediaPath]="receipt.badgePath"
+                  [receiptId]="receipt.id"
+                  mediaOwner="student"
+                  mediaType="badge"
                   alt="Receipt Badge"
-                  class="receipt-badge"
+                  imageClass="receipt-badge"
                 />
 
               }
@@ -1064,14 +1068,17 @@
 
             <div class="receipt-signature-area">
 
-              @if (getReceiptImageUrl(receipt.signaturePath); as signatureUrl) {
+              @if (receipt.signaturePath) {
 
                 <div class="signature-block">
 
-                  <img
-                    [src]="signatureUrl"
+                  <app-receipt-image
+                    [mediaPath]="receipt.signaturePath"
+                    [receiptId]="receipt.id"
+                    mediaOwner="student"
+                    mediaType="signature"
                     alt="Authorized Signature"
-                    class="receipt-signature"
+                    imageClass="receipt-signature"
                   />
 
                   @if (receipt.signatureName) {
@@ -1095,12 +1102,14 @@
               }
 
 
-              @if (getReceiptImageUrl(receipt.stampPath); as stampUrl) {
-
-                <img
-                  [src]="stampUrl"
+              @if (receipt.stampPath) {
+                <app-receipt-image
+                  [mediaPath]="receipt.stampPath"
+                  [receiptId]="receipt.id"
+                  mediaOwner="student"
+                  mediaType="stamp"
                   alt="Official Stamp"
-                  class="receipt-stamp"
+                  imageClass="receipt-stamp"
                 />
 
               }

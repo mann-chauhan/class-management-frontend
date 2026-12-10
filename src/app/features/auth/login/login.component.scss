@@ -5,8 +5,7 @@
 :host {
   display: block;
   width: 100%;
-  height: 100%;
-  overflow: hidden;
+  min-height: 100svh;
 
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
@@ -39,9 +38,6 @@
   position: fixed;
   inset: 0;
 
-  width: 100%;
-  height: 100%;
-
   display: flex;
   align-items: center;
   justify-content: center;
@@ -49,7 +45,10 @@
   padding: 24px;
   box-sizing: border-box;
 
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 
   background: var(--bg);
 }
@@ -75,7 +74,7 @@
 
 .login-card {
   width: 100%;
-  height: 580px;
+  min-height: 580px;
 
   display: flex;
 
@@ -248,13 +247,20 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  align-items: center;
 
   margin: 12px 12px 12px 0;
-  padding: 52px;
+  padding: 32px 52px;
 
   border-radius: var(--radius-lg);
 
   background: var(--white);
+}
+
+.login-form-container > * {
+  width: 100%;
+  max-width: 380px;
+  box-sizing: border-box;
 }
 
 
@@ -263,17 +269,17 @@
 ========================================================= */
 
 .form-header {
-  margin-bottom: 28px;
+  margin-bottom: 18px;
 }
 
 .form-header h2 {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 
   color: var(--text);
 
   font-family: "Manrope", "Inter", sans-serif;
-  font-size: 28px;
-  line-height: 1.2;
+  font-size: 30px;
+  line-height: 1.15;
   font-weight: 750;
 }
 
@@ -282,7 +288,69 @@
 
   color: var(--text-secondary);
 
-  font-size: 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+
+/* =========================================================
+   LOGIN MODE
+========================================================= */
+
+.login-mode-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+
+  margin-bottom: 14px;
+  padding: 3px;
+
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+
+  background: #f8fafc;
+}
+
+.login-mode-option {
+  min-width: 0;
+  min-height: 40px;
+
+  padding: 7px 8px;
+
+  border: 0;
+  border-radius: 6px;
+
+  background: transparent;
+
+  color: var(--text-secondary);
+
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+
+  cursor: pointer;
+
+  transition:
+    background var(--fast),
+    color var(--fast),
+    box-shadow var(--fast);
+}
+
+.login-mode-option:hover:not(:disabled):not(.active) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.login-mode-option.active {
+  background: white;
+  color: var(--primary);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.login-mode-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 
@@ -359,21 +427,21 @@
 .login-form {
   display: flex;
   flex-direction: column;
-  margin-top: 20px;
-  gap: 18px;
+  margin-top: 0;
+  gap: 14px;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
 
-  gap: 7px;
+  gap: 6px;
 }
 
 .form-group label {
   color: var(--text);
 
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 620;
 }
 
@@ -384,7 +452,7 @@
 
 .form-group input {
   width: 100%;
-  height: 44px;
+  height: 46px;
 
   box-sizing: border-box;
 
@@ -409,6 +477,7 @@
 
 .form-group input::placeholder {
   color: var(--muted);
+  font-size: 13px;
 }
 
 .form-group input:hover {
@@ -425,6 +494,55 @@
   border-color: var(--error);
 }
 
+.input-icon-wrapper {
+  position: relative;
+}
+
+.input-icon {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 13px;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.input-icon svg,
+.password-toggle svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.input-icon-wrapper input,
+.password-input-wrapper input {
+  padding-left: 42px;
+}
+
+.quick-access-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.quick-access-fields .form-group {
+  min-height: 0;
+}
+
+.field-error {
+  margin: 0;
+
+  color: var(--error);
+
+  font-size: 12px;
+  line-height: 1.35;
+}
 
 /* =========================================================
    PASSWORD
@@ -435,32 +553,37 @@
 }
 
 .password-input-wrapper input {
-  padding-right: 65px;
+  padding-right: 52px;
 }
 
 .password-toggle {
   position: absolute;
 
   top: 50%;
-  right: 12px;
+  right: 4px;
 
   transform: translateY(-50%);
 
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+
   border: 0;
-  padding: 5px;
+  padding: 8px;
 
   background: transparent;
 
-  color: var(--primary);
-
-  font-size: 12px;
-  font-weight: 600;
+  color: #64748b;
 
   cursor: pointer;
+  transition: color var(--fast), background var(--fast);
 }
 
 .password-toggle:hover {
   color: var(--primary-hover);
+  background: #f1f5f9;
+  border-radius: 6px;
 }
 
 
@@ -485,6 +608,8 @@
   display: flex;
   align-items: center;
 
+  min-height: 44px;
+
   gap: 8px;
 
   color: var(--text-secondary);
@@ -498,9 +623,11 @@
 
 .remember-me input {
   position: absolute;
-
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  clip-path: inset(50%);
   opacity: 0;
-  pointer-events: none;
 }
 
 .checkmark {
@@ -542,6 +669,11 @@
 ========================================================= */
 
 .text-link {
+  min-height: 44px;
+
+  display: inline-flex;
+  align-items: center;
+
   border: 0;
   padding: 0;
 
@@ -568,7 +700,7 @@
 
 .login-button {
   width: 100%;
-  height: 44px;
+  min-height: 46px;
 
   display: flex;
   align-items: center;
@@ -594,7 +726,8 @@
 }
 
 .login-button:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: #1b3b80;
+  box-shadow: 0 3px 8px rgba(19, 45, 104, 0.15);
 }
 
 .login-button:active:not(:disabled) {
@@ -607,13 +740,17 @@
   cursor: not-allowed;
 }
 
+.login-button.is-loading {
+  cursor: progress;
+}
+
 
 /* =========================================================
    FOOTER
 ========================================================= */
 
 .form-footer {
-  margin-top: 20px;
+  margin-top: 14px;
 
   text-align: center;
 }
@@ -623,7 +760,7 @@
 
   color: var(--text-secondary);
 
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -656,6 +793,44 @@
 
 
 /* =========================================================
+   ACCESSIBILITY
+========================================================= */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.login-mode-option:focus-visible,
+.password-toggle:focus-visible,
+.text-link:focus-visible,
+.login-button:focus-visible,
+.remember-me input:focus-visible + .checkmark {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-mode-option,
+  .form-group input,
+  .login-button {
+    transition: none;
+  }
+
+  .spinner {
+    animation: none;
+  }
+}
+
+
+/* =========================================================
    TABLET
 ========================================================= */
 
@@ -665,18 +840,21 @@
   }
 
   .login-card {
-    height: min(700px, calc(100% - 32px));
+    height: auto;
+    min-height: 0;
 
     flex-direction: column;
   }
 
   .login-info {
-    flex: 0 0 42%;
+    flex: 0 0 auto;
 
     justify-content: center;
     align-items: center;
 
-    padding: 28px 40px;
+    box-sizing: border-box;
+    min-height: 220px;
+    padding: 22px 36px;
 
     text-align: center;
   }
@@ -686,7 +864,7 @@
     height: 60px;
     
 
-    margin: 0 auto 18px;
+    margin: 0 auto 14px;
   }
 
   .welcome-text {
@@ -704,17 +882,18 @@
   }
 
   .login-form-container {
-    flex: 1;
+    flex: 1 0 auto;
 
     margin: 0;
 
-    padding: 32px 44px;
+    padding: 30px clamp(32px, 7vw, 56px);
 
     border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    justify-content: flex-start;
   }
 
   .login-form {
-    gap: 15px;
+    gap: 14px;
   }
 }
 
@@ -726,25 +905,33 @@
 @media (max-width: 600px) {
   .login-page {
     padding: 10px;
+    align-items: flex-start;
+  }
+
+  .login-wrapper {
+    margin-block: auto;
   }
 
   .login-card {
-    height: calc(100% - 20px);
+    height: auto;
+    min-height: 0;
+    overflow: visible;
 
     border-radius: 12px;
   }
 
   .login-info {
-    flex: 0 0 35%;
+    flex: 0 0 auto;
+    min-height: 172px;
 
-    padding: 20px;
+    padding: 16px;
   }
 
   .brand-logo {
-    width: 50px;
-    height: 50px;
+    width: 48px;
+    height: 48px;
 
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 
     border-radius: 10px;
 
@@ -752,78 +939,103 @@
   }
 
   .eyebrow {
-    font-size: 9px;
+    font-size: 10px;
     letter-spacing: 1px;
   }
 
   .welcome-text {
     margin-bottom: 7px;
 
-    font-size: 25px;
+    font-size: 26px;
   }
 
   .desc-text {
-    max-width: 350px;
+    max-width: 360px;
 
-    font-size: 11px;
-    line-height: 1.4;
+    font-size: 12px;
+    line-height: 1.45;
   }
 
   .login-form-container {
-    padding: 24px 20px;
+    padding: 22px 20px 24px;
+    justify-content: flex-start;
   }
 
   .form-header {
-    margin-bottom: 18px;
+    margin-bottom: 14px;
   }
 
   .form-header h2 {
-    font-size: 23px;
+    font-size: 25px;
   }
 
   .form-header p {
-    font-size: 12px;
+    font-size: 13px;
+  }
+
+  .login-mode-toggle {
+    margin-bottom: 12px;
+  }
+
+  .login-mode-option {
+    min-height: 40px;
+    padding: 6px;
+    font-size: 11px;
   }
 
   .login-form {
-    gap: 13px;
+    gap: 12px;
   }
 
   .form-group {
-    gap: 6px;
+    gap: 5px;
   }
 
   .form-group label {
     font-size: 12px;
   }
 
-  .form-group input,
-  .login-button {
-    height: 42px;
+  .form-group input {
+    height: 46px;
   }
 
   .form-actions {
-    font-size: 11px;
+    gap: 8px;
   }
 
   .remember-me,
   .text-link {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .form-footer {
-    margin-top: 14px;
+    margin-top: 12px;
   }
 
   .form-footer p {
+    font-size: 12px;
+  }
+
+  .field-error {
     font-size: 11px;
   }
 }
 
+@media (max-width: 360px) {
+  .login-info {
+    min-height: 164px;
+    padding: 14px;
+  }
 
-/* =========================================================
-   ACCESSIBILITY
-========================================================= */
+  .login-form-container {
+    padding: 20px 14px 22px;
+  }
+
+  .login-mode-option {
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+}
 
 button:focus-visible,
 input:focus-visible {

@@ -13,7 +13,10 @@ import {
 
 import { GlobalSearchService } from '../../../core/services/global-search.service';
 
-import { GlobalSearchStudentQuickView } from '../global-search/global-search.models';
+import {
+  GlobalSearchStudentFee,
+  GlobalSearchStudentQuickView
+} from '../global-search/global-search.models';
 
 import { finalize } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -68,6 +71,19 @@ export class StudentQuickViewComponent implements OnChanges {
 
   loading = false;
 
+  errorMessage = '';
+
+  financialSummary: {
+    payable: number;
+    paid: number;
+    outstanding: number;
+    discount: number;
+  } | null = null;
+
+  private readonly currencyFormatter = new Intl.NumberFormat('en-IN', {
+    maximumFractionDigits: 2
+  });
+
   private requestId = 0;
 
 
@@ -82,6 +98,10 @@ export class StudentQuickViewComponent implements OnChanges {
       this.student = null;
 
       this.loading = false;
+
+      this.errorMessage = '';
+
+      this.financialSummary = null;
 
       return;
     }
@@ -108,6 +128,10 @@ export class StudentQuickViewComponent implements OnChanges {
     this.student = null;
 
     this.loading = true;
+
+    this.errorMessage = '';
+
+    this.financialSummary = null;
 
     this.cdr.detectChanges();
 
@@ -150,6 +174,14 @@ export class StudentQuickViewComponent implements OnChanges {
           this.student =
             student;
 
+          this.errorMessage = student
+            ? ''
+            : 'Student information is unavailable.';
+
+          this.financialSummary = student
+            ? this.summarizeFees(student.fees ?? [])
+            : null;
+
           this.cdr.detectChanges();
 
         },
@@ -169,6 +201,10 @@ export class StudentQuickViewComponent implements OnChanges {
           );
 
           this.student = null;
+
+          this.financialSummary = null;
+
+          this.errorMessage = 'Student information is unavailable.';
 
           this.cdr.detectChanges();
 
@@ -191,6 +227,10 @@ export class StudentQuickViewComponent implements OnChanges {
 
     this.loading = false;
 
+    this.errorMessage = '';
+
+    this.financialSummary = null;
+
     this.closed.emit();
 
   }
@@ -204,6 +244,32 @@ open(): void {
   if (!this.studentId) return;
   this.openStudent.emit(this.studentId);
 }
+
+
+  formatCurrency(amount: number): string {
+    const safeAmount = Number.isFinite(amount) ? amount : 0;
+    return `₹${this.currencyFormatter.format(safeAmount)}`;
+  }
+
+
+  private summarizeFees(fees: GlobalSearchStudentFee[]): {
+    payable: number;
+    paid: number;
+    outstanding: number;
+    discount: number;
+  } {
+    return fees.reduce((summary, fee) => ({
+      payable: summary.payable + fee.payableAmount,
+      paid: summary.paid + fee.paidAmount,
+      outstanding: summary.outstanding + fee.remainingAmount,
+      discount: summary.discount + fee.discountAmount
+    }), {
+      payable: 0,
+      paid: 0,
+      outstanding: 0,
+      discount: 0
+    });
+  }
 
 
   // =========================================================

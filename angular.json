@@ -79,6 +79,17 @@
                   "with": "src/environments/environment.browser-test.ts"
                 }
               ]
+            },
+            "quick-access-local": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.quick-access-local.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -99,6 +110,9 @@
             },
             "browser-test": {
               "buildTarget": "class-management-frontend:build:browser-test"
+            },
+            "quick-access-local": {
+              "buildTarget": "class-management-frontend:build:quick-access-local"
             }
           },
           "defaultConfiguration": "development"

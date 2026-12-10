@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpHeaders } from '@angular/common/http';
 import {
   ChangeDetectorRef,
   Component,
@@ -19,6 +20,28 @@ import { StudentFee } from '../models/student-fee.model';
 import { StudentFeeService } from '../services/student-fee.service';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import { InlineFeedbackComponent } from '../../../../shared/components/inline-feedback/inline-feedback.component';
+import { TokenService } from '../../../../core/auth/token.service';
+
+interface PaymentRequest {
+  studentFeeId: number;
+  amount: number;
+  paymentDate: string;
+  paymentMethod: string;
+  paymentType: string;
+  discountType: string;
+  discountValue: number;
+  notes: string | null;
+}
+
+interface PendingPaymentOperation {
+  version: 2;
+  identitySubject: string;
+  role: string;
+  studentFeeId: number;
+  idempotencyKey: string;
+  /** Canonical serialized request; retained only to replay an uncertain write. */
+  requestFingerprint: string | null;
+}
 
 @Component({
   selector: 'app-add-payment',
@@ -46,6 +69,7 @@ export class AddPayment implements OnInit {
   private readonly api = inject(ApiService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly feedbackService = inject(ActionFeedbackService);
+  private readonly tokenService = inject(TokenService);
 
   studentFee: StudentFee | null = null;
 
@@ -73,6 +97,10 @@ export class AddPayment implements OnInit {
   loading = true;
   saving = false;
   errorMessage = '';
+
+  private pendingOperation: PendingPaymentOperation | null = null;
+  private pendingOperationCorrupt = false;
+  pendingOperationNeedsReview = false;
 
   showConfirmation = false;
 
@@ -142,6 +170,8 @@ export class AddPayment implements OnInit {
          * select Full Payment.
          */
         this.paymentType = 'FULL_PAYMENT';
+
+        this.restorePendingPayment();
 
         this.cdr.detectChanges();
       },
@@ -479,6 +509,22 @@ export class AddPayment implements OnInit {
 
   savePayment(): void {
 
+    if (this.pendingOperationNeedsReview) {
+      this.errorMessage = 'Review this fee\'s payment history before clearing the saved retry or starting another payment.';
+      this.showConfirmation = false;
+      this.cdr.detectChanges();
+      return;
+    }
+
+    if (this.studentFee && this.pendingOperation?.requestFingerprint &&
+        JSON.stringify(this.buildPaymentRequest()) !== this.pendingOperation.requestFingerprint) {
+      this.restorePendingPayment();
+      this.errorMessage = 'A previous payment outcome is still uncertain. Its saved details were restored; submit them unchanged to reconcile before entering another payment.';
+      this.showConfirmation = false;
+      this.cdr.detectChanges();
+      return;
+    }
+
     this.errorMessage = '';
 
     if (!this.studentFee) {
@@ -706,6 +752,10 @@ export class AddPayment implements OnInit {
 
   confirmPayment(): void {
 
+    if (this.saving) {
+      return;
+    }
+
     if (
       !this.studentFee ||
       this.amount === null ||
@@ -715,48 +765,80 @@ export class AddPayment implements OnInit {
     }
 
     this.showConfirmation = false;
-    this.saving = true;
     this.errorMessage = '';
 
-    const request = {
+    const request = this.buildPaymentRequest();
 
-      studentFeeId:
-        this.studentFee.id,
+    const identitySubject = this.tokenService.getIdentitySubject();
+    const role = this.tokenService.getRole();
+    if (!identitySubject || role !== 'ADMIN' || this.pendingOperationCorrupt) {
+      this.errorMessage = this.pendingOperationCorrupt
+        ? 'A previous payment attempt needs review. Check the payment history before starting another payment.'
+        : 'Unable to safely prepare this payment. Please sign in again and retry.';
+      return;
+    }
 
-      amount:
-        this.roundMoney(
-          Number(this.amount)
-        ),
+    const storageKey = this.pendingPaymentStorageKey(identitySubject, role);
+    if (!storageKey) {
+      this.errorMessage = 'Unable to safely prepare this payment. Please sign in again and retry.';
+      return;
+    }
 
-      paymentDate:
-        this.paymentDate,
+    const currentFingerprint = JSON.stringify(request);
+    let operation = this.pendingOperation;
+    if (operation && (operation.identitySubject !== identitySubject ||
+        operation.role !== role || operation.studentFeeId !== this.studentFee.id)) {
+      // A component can outlive an auth transition in unusual navigation flows.
+      // Never replay one user's uncertain operation under another user's session.
+      operation = null;
+      this.pendingOperation = null;
+    }
+    operation ??= this.readPendingPaymentOperation(identitySubject, role);
+    if (this.pendingOperationCorrupt) {
+      this.pendingOperationNeedsReview = true;
+      this.errorMessage = 'A previous payment attempt needs review. Check the payment history before starting another payment.';
+      return;
+    }
+    let requestToSend = request;
+    let reconcilingChangedRequest = false;
 
-      paymentMethod:
-        this.paymentMethod,
+    if (operation?.requestFingerprint) {
+      try {
+        requestToSend = JSON.parse(operation.requestFingerprint) as PaymentRequest;
+      } catch {
+        this.pendingOperationCorrupt = true;
+        this.errorMessage = 'A previous payment attempt needs review. Check the payment history before starting another payment.';
+        return;
+      }
+      reconcilingChangedRequest = currentFingerprint !== operation.requestFingerprint;
+    } else {
+      operation = {
+        version: 2,
+        identitySubject,
+        role,
+        studentFeeId: this.studentFee.id,
+        idempotencyKey: operation?.idempotencyKey ?? globalThis.crypto.randomUUID(),
+        requestFingerprint: currentFingerprint
+      };
+    }
 
-      paymentType:
-        this.paymentType,
-
-      discountType:
-        this.discountType,
-
-      discountValue:
-        this.roundMoney(
-          Number(this.discountValue ?? 0)
-        ),
-
-      notes:
-        this.notes?.trim() || null
-    };
+    if (!this.storePendingPaymentOperation(storageKey, operation)) {
+      this.errorMessage = 'Browser session storage is unavailable. The payment was not sent; enable it and retry.';
+      return;
+    }
+    this.pendingOperation = operation;
+    this.saving = true;
 
     this.api.post(
       API_ENDPOINTS.FEE_PAYMENTS.BASE,
-      request
+      requestToSend,
+      { headers: new HttpHeaders().set('Idempotency-Key', operation.idempotencyKey) }
     ).subscribe({
 
       next: (response: any) => {
 
         this.saving = false;
+        this.clearPendingIdempotencyKey();
 
         if (this.popupMode) {
           this.saved.emit();
@@ -765,7 +847,9 @@ export class AddPayment implements OnInit {
 
         this.feedbackService.show({
           kind: 'success',
-          message: response?.message || 'Payment recorded successfully.',
+          message: reconcilingChangedRequest
+            ? 'The previous payment was confirmed. The changed details were not submitted.'
+            : response?.message || 'Payment recorded successfully.',
           persistAcrossNavigation: true
         });
 
@@ -779,19 +863,165 @@ export class AddPayment implements OnInit {
 
         this.saving = false;
 
-        console.error(
-          'Create payment error:',
-          error
-        );
+        if ([400, 403, 404, 422].includes(Number(error?.status))) {
+          this.clearPendingIdempotencyKey();
+        }
 
-        this.errorMessage =
-          error?.error?.message ||
-          error?.message ||
-          'Failed to create payment.';
+        this.errorMessage = error?.status === 409
+          ? 'This payment key is associated with different details. No new payment was sent. Review payment history before continuing.'
+          : error?.error?.message || error?.message || 'Payment outcome is not confirmed. Retry without changing the payment details.';
 
         this.cdr.detectChanges();
       }
     });
+  }
+
+  private pendingPaymentStorageKey(identitySubject: string, role: string): string | null {
+    return this.studentFee
+      ? `cms.pendingFeePayment.v2.${encodeURIComponent(role)}.${encodeURIComponent(identitySubject)}.${this.studentFee.id}`
+      : null;
+  }
+
+  private buildPaymentRequest(): PaymentRequest {
+    return {
+      studentFeeId: this.studentFee!.id,
+      amount: this.roundMoney(Number(this.amount ?? 0)),
+      paymentDate: this.paymentDate,
+      paymentMethod: this.paymentMethod,
+      paymentType: this.paymentType,
+      discountType: this.discountType,
+      discountValue: this.roundMoney(Number(this.discountValue ?? 0)),
+      notes: this.notes?.trim() || null
+    };
+  }
+
+  private readPendingPaymentOperation(
+    identitySubject: string,
+    role: string
+  ): PendingPaymentOperation | null {
+    if (!this.studentFee) return null;
+    const storageKey = this.pendingPaymentStorageKey(identitySubject, role);
+    if (!storageKey) return null;
+
+    try {
+      const serialized = globalThis.sessionStorage.getItem(storageKey);
+      if (serialized) {
+        const operation = JSON.parse(serialized) as PendingPaymentOperation;
+        if (operation.version !== 2 ||
+            operation.identitySubject !== identitySubject ||
+            operation.role !== role ||
+            operation.studentFeeId !== this.studentFee.id ||
+            !/^[0-9a-f-]{36}$/i.test(operation.idempotencyKey) ||
+            typeof operation.requestFingerprint !== 'string') {
+          this.pendingOperationCorrupt = true;
+          this.pendingOperationNeedsReview = true;
+          return null;
+        }
+        const request = JSON.parse(operation.requestFingerprint) as PaymentRequest;
+        if (request.studentFeeId !== this.studentFee.id) {
+          this.pendingOperationCorrupt = true;
+          this.pendingOperationNeedsReview = true;
+          return null;
+        }
+        return operation;
+      }
+
+      // Phase 2B stored only a UUID, without the account identity or request
+      // details. It cannot safely be associated with the current user after an
+      // account switch, so require history review instead of guessing.
+      const legacyKey = globalThis.sessionStorage.getItem(
+        `cms.pendingFeePayment.${this.studentFee.id}`
+      );
+      if (legacyKey) {
+        this.pendingOperationCorrupt = true;
+        this.pendingOperationNeedsReview = true;
+      }
+      return null;
+    } catch {
+      this.pendingOperationCorrupt = true;
+      this.pendingOperationNeedsReview = true;
+      return null;
+    }
+  }
+
+  private storePendingPaymentOperation(
+    storageKey: string,
+    operation: PendingPaymentOperation
+  ): boolean {
+    try {
+      globalThis.sessionStorage.setItem(storageKey, JSON.stringify(operation));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private restorePendingPayment(): void {
+    const identitySubject = this.tokenService.getIdentitySubject();
+    const role = this.tokenService.getRole();
+    if (!identitySubject || role !== 'ADMIN') return;
+
+    this.pendingOperation = this.readPendingPaymentOperation(identitySubject, role);
+    if (!this.pendingOperation?.requestFingerprint) return;
+
+    try {
+      const request = JSON.parse(this.pendingOperation.requestFingerprint) as PaymentRequest;
+      this.amount = request.amount;
+      this.paymentDate = request.paymentDate;
+      this.paymentMethod = request.paymentMethod;
+      this.paymentType = request.paymentType;
+      this.discountType = request.discountType;
+      this.discountValue = request.discountValue;
+      this.notes = request.notes ?? '';
+    } catch {
+      this.pendingOperationCorrupt = true;
+      this.pendingOperationNeedsReview = true;
+    }
+  }
+
+  clearPendingPaymentAfterHistoryReview(): void {
+    if (!this.pendingOperationNeedsReview || !this.studentFee) return;
+
+    const identitySubject = this.tokenService.getIdentitySubject();
+    const role = this.tokenService.getRole();
+    const storageKey = identitySubject && role === 'ADMIN'
+      ? this.pendingPaymentStorageKey(identitySubject, role)
+      : null;
+    if (!storageKey) {
+      this.errorMessage = 'Sign in as an Admin to resolve the previous payment attempt.';
+      return;
+    }
+
+    try {
+      globalThis.sessionStorage.removeItem(storageKey);
+      globalThis.sessionStorage.removeItem(`cms.pendingFeePayment.${this.studentFee.id}`);
+    } catch {
+      this.errorMessage = 'The saved retry could not be cleared. Check browser session storage and try again.';
+      return;
+    }
+
+    this.pendingOperation = null;
+    this.pendingOperationCorrupt = false;
+    this.pendingOperationNeedsReview = false;
+    this.errorMessage = 'Saved retry cleared after your history review. A new submission will create a separate payment.';
+  }
+
+  private clearPendingIdempotencyKey(): void {
+    const operation = this.pendingOperation;
+    const storageKey = operation
+      ? this.pendingPaymentStorageKey(operation.identitySubject, operation.role)
+      : null;
+    try {
+      if (storageKey) globalThis.sessionStorage.removeItem(storageKey);
+      if (this.studentFee) {
+        globalThis.sessionStorage.removeItem(`cms.pendingFeePayment.${this.studentFee.id}`);
+      }
+    } catch {
+      // The server outcome is definitive; inaccessible browser storage can be ignored.
+    }
+    this.pendingOperation = null;
+    this.pendingOperationCorrupt = false;
+    this.pendingOperationNeedsReview = false;
   }
 
   // ==================================================

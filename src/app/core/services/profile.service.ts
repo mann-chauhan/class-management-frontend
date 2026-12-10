@@ -1,8 +1,21 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, shareReplay, tap } from 'rxjs';
 
 import { ApiService } from './api.service';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
+import { TokenService } from '../auth/token.service';
+
+export const INSTITUTION_CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+export const INSTITUTION_CODE_PATTERN =
+  /^[A-Z0-9]{4,32}$/;
+
+export function normalizeInstitutionCode(value: string | null | undefined): string {
+  return (value ?? '').trim().toUpperCase();
+}
+
+export function isValidInstitutionCode(value: string | null | undefined): boolean {
+  return INSTITUTION_CODE_PATTERN.test(normalizeInstitutionCode(value));
+}
 
 export interface Profile {
   id: number;
@@ -11,6 +24,7 @@ export interface Profile {
   lastName: string | null;
 
   email: string;
+  institutionCode: string | null;
   role: string;
 
   isActive: boolean;
@@ -32,17 +46,37 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+export interface UpdateInstitutionCodeRequest {
+  institutionCode: string;
+}
+
+export interface ProfileResponse {
+  success: boolean;
+  message: string;
+  data: Profile;
+  errors: unknown;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class ProfileService {
 
   private readonly api = inject(ApiService);
+  private readonly tokenService = inject(TokenService);
+  private cachedProfileKey: string | null = null;
+  private cachedProfileRequest: Observable<ProfileResponse> | null = null;
 
-  getMyProfile(): Observable<any> {
-    return this.api.get(
-      API_ENDPOINTS.PROFILE.BASE
-    );
+  getMyProfile(): Observable<ProfileResponse> {
+    const profileKey = this.currentProfileKey();
+    if (!this.cachedProfileRequest || this.cachedProfileKey !== profileKey) {
+      this.cachedProfileKey = profileKey;
+      this.cachedProfileRequest = this.api.get<ProfileResponse>(
+        API_ENDPOINTS.PROFILE.BASE
+      ).pipe(shareReplay({ bufferSize: 1, refCount: false }));
+    }
+
+    return this.cachedProfileRequest;
   }
 
   changePassword(
@@ -52,5 +86,25 @@ export class ProfileService {
       API_ENDPOINTS.PROFILE.CHANGE_PASSWORD,
       request
     );
+  }
+
+  updateInstitutionCode(
+    request: UpdateInstitutionCodeRequest
+  ): Observable<ProfileResponse> {
+    const profileKey = this.currentProfileKey();
+    return this.api.put<ProfileResponse>(
+      API_ENDPOINTS.PROFILE.UPDATE_INSTITUTION_CODE,
+      request
+    ).pipe(tap(() => {
+      if (this.cachedProfileKey === profileKey) {
+        this.cachedProfileRequest = null;
+        this.cachedProfileKey = null;
+      }
+    }));
+  }
+
+  private currentProfileKey(): string | null {
+    const payload = this.tokenService.getPayload();
+    return payload ? `${payload.sub}:${payload.iat}:${payload.role}` : null;
   }
 }

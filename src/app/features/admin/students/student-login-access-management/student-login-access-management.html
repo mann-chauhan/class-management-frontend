@@ -1,0 +1,344 @@
+<main class="login-access-page">
+  <header class="page-header">
+    <div class="page-header-content">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Academic Management</span>
+        <span aria-hidden="true">/</span>
+        <strong>Student Login Access</strong>
+      </nav>
+
+      <h1>Student Login Access</h1>
+      <p>Manage PIN student credentials securely. Security Codes stay hidden until an authorized Admin session requests them.</p>
+    </div>
+
+    @if (isAdmin) {
+      <button
+        type="button"
+        class="institution-code-button"
+        [disabled]="institutionCodeLoading || institutionCodeSaving"
+        (click)="openInstitutionCodePopup()">
+        Institution Code
+      </button>
+    }
+  </header>
+
+  <section class="table-card" aria-labelledby="login-access-table-title">
+    <div class="table-header">
+      <div>
+        <h2 id="login-access-table-title">Student credentials</h2>
+        <p>{{ totalElements }} {{ totalElements === 1 ? 'student' : 'students' }}</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-area">
+        <app-search-input placeholder="Search students..." (searchChange)="onSearch($event)" />
+      </div>
+    </div>
+
+    @if (loading && rows.length === 0) {
+      <div class="loading-state" role="status">
+        <span class="loading-spinner" aria-hidden="true"></span>
+          <span>Loading students...</span>
+      </div>
+    } @else if (errorMessage) {
+      <div class="error-message">
+        <app-inline-feedback
+          kind="error"
+          title="Students could not be loaded"
+          [message]="errorMessage" />
+        <button type="button" class="reset-button" (click)="retryLoad()">Retry</button>
+      </div>
+    } @else if (rows.length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">🔐</div>
+        <h3>No students found</h3>
+        <p>{{ search ? 'No students match your search.' : 'Students will appear here when they are available.' }}</p>
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table>
+          <caption class="sr-only">Student Login Access credentials</caption>
+          <thead>
+            <tr>
+              <th scope="col">Student</th>
+              <th scope="col">Class / Section</th>
+              <th scope="col">Status</th>
+              <th scope="col">Security Code</th>
+              <th scope="col" class="action-column"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track row.student.id) {
+              <tr>
+                <td>
+                  <div class="student-cell">
+                    <strong>{{ row.student.name }}</strong>
+                    <span>Roll No. {{ row.student.rollNumber || '—' }}</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="academic-cell">
+                    <strong>{{ row.student.className || '—' }}</strong>
+                    <span>{{ row.student.sectionName || 'Section not set' }}</span>
+                  </div>
+                </td>
+                <td>
+                  <app-status-badge
+                    [label]="statusLabel(row)"
+                    [variant]="statusBadgeVariant(row)" />
+                </td>
+                <td>
+                  <div class="security-code-cell">
+                    @if (row.secretCode !== null) {
+                      <output class="secret-code" aria-live="polite">{{ row.secretCode }}</output>
+                    } @else if (row.statusLoading) {
+                      <span class="muted">Checking…</span>
+                    } @else if (canReveal(row)) {
+                      <span class="masked-code" aria-label="Security Code hidden">••••••</span>
+                    } @else if (row.status?.loginMethod === 'PASSWORD') {
+                      <span class="muted">Not provisioned</span>
+                    } @else {
+                      <span class="muted">Unavailable</span>
+                    }
+                  </div>
+                </td>
+                <td class="actions">
+                  @if (row.secretCode !== null) {
+                    <button
+                      type="button"
+                      class="copy-secret-button"
+                      [attr.aria-label]="'Copy Security Code for ' + row.student.name"
+                      (click)="copySecretCode(row)">
+                      Copy
+                    </button>
+                    <button
+                      type="button"
+                      class="eye-button"
+                      [attr.aria-label]="'Hide Security Code for ' + row.student.name"
+                      title="Hide Security Code"
+                      (click)="hide(row)">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 4.3A10.8 10.8 0 0 1 12 4c5.2 0 8.8 4 10 8a11.8 11.8 0 0 1-3.1 5.1M6.2 6.2C4.5 7.4 3.3 9.2 2 12c1.2 3.1 4.8 8 10 8 1.3 0 2.5-.3 3.6-.8" />
+                      </svg>
+                      <span class="sr-only">Hide</span>
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="eye-button"
+                      [attr.aria-label]="'Reveal Security Code for ' + row.student.name"
+                      title="Reveal Security Code"
+                      [disabled]="!canReveal(row) || loading || row.statusLoading"
+                      (click)="beginReveal(row)">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+                        <circle cx="12" cy="12" r="2.5" />
+                      </svg>
+                      <span class="sr-only">Reveal</span>
+                    </button>
+                  }
+                  @if (canRegenerate(row)) {
+                    <button
+                      type="button"
+                      class="regenerate-button"
+                      [disabled]="row.operationBusy || loading || row.statusLoading"
+                      (click)="beginRegeneration(row)">
+                      {{ row.operationBusy ? 'Working…' : 'Regenerate' }}
+                    </button>
+                  }
+                  @if (canConvert(row)) {
+                    <button
+                      type="button"
+                      class="convert-button"
+                      [disabled]="row.operationBusy || loading || row.statusLoading"
+                      (click)="beginConversion(row)">
+                      Convert to Quick Access
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        [currentPage]="page + 1"
+        [totalItems]="totalElements"
+        [pageSize]="size"
+        (pageChange)="onPageChange($event)" />
+    }
+  </section>
+
+  <aside class="security-note">
+    <div class="security-note-icon" aria-hidden="true">🔒</div>
+    <div>
+      <strong>Security Code protection</strong>
+      <p>Codes are masked by default and can be revealed or regenerated only by the authorized Admin session. Revealed values are cleared when you hide them, change pages, or leave this screen.</p>
+    </div>
+  </aside>
+</main>
+
+<app-admin-reauthentication-dialog
+  [visible]="reauthenticationDialogVisible"
+  [operation]="reauthenticationOperation"
+  [studentName]="pendingStudentName"
+  [busy]="reauthenticationBusy"
+  [errorMessage]="reauthenticationError"
+  (submitted)="submitReauthentication($event)"
+  (cancelled)="cancelReauthentication()" />
+
+<app-confirmation-dialog
+  [visible]="conversionConfirmVisible"
+  title="Convert student to Quick Access?"
+  message="This student will use the Institution Code and a new Security Code for future logins. Password login will no longer be available, existing sessions will be revoked, and the new code can be revealed only through the protected workflow. Continue?"
+  confirmLabel="Continue"
+  cancelLabel="Cancel"
+  [danger]="true"
+  [busy]="reauthenticationBusy"
+  (confirmed)="confirmConversion()"
+  (cancelled)="cancelConversion()" />
+
+<app-confirmation-dialog
+  [visible]="regenerationConfirmVisible"
+  title="Regenerate Secret Code?"
+  message="This will generate a new Secret Code. The student's previous code will stop working, and existing student sessions will be invalidated."
+  confirmLabel="Regenerate"
+  cancelLabel="Cancel"
+  [danger]="true"
+  [busy]="isAnyOperationBusy()"
+  (confirmed)="confirmRegeneration()"
+  (cancelled)="cancelRegeneration()" />
+
+@if (institutionCodePopupVisible) {
+  <div class="institution-code-overlay" (click)="closeInstitutionCodePopup()">
+    <section
+      #institutionCodeDialog
+      class="institution-code-popup"
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      aria-labelledby="institution-code-title"
+      (click)="$event.stopPropagation()">
+      <header class="institution-code-popup-header">
+        <div>
+          <h2 id="institution-code-title">Institution Code</h2>
+          <p>Manage the code students use for future PIN logins.</p>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          aria-label="Close Institution Code"
+          [disabled]="institutionCodeSaving"
+          (click)="closeInstitutionCodePopup()">
+          ×
+        </button>
+      </header>
+
+      <form class="institution-code-form" (ngSubmit)="prepareInstitutionCodeUpdate()">
+        <div class="institution-code-popup-body">
+        @if (institutionCodeLoading) {
+          <p class="state" role="status">Loading Institution Code...</p>
+        } @else if (institutionCodeError && !institutionCodeProfile) {
+          <app-inline-feedback
+            kind="error"
+            title="Institution Code unavailable"
+            [message]="institutionCodeError" />
+        } @else if (institutionCodeProfile?.role === 'ADMIN') {
+          <div class="current-institution-code">
+            <span class="field-label">Current Institution Code</span>
+            @if (institutionCodeProfile?.institutionCode) {
+              <div class="code-action-row">
+                <code class="institution-code-value">{{ institutionCodeProfile?.institutionCode }}</code>
+                <button
+                  type="button"
+                  class="secondary"
+                  aria-label="Copy current institution code"
+                  (click)="copyInstitutionCode()">
+                  Copy
+                </button>
+                @if (institutionCodeCopyFeedback) {
+                  <span class="copy-feedback" role="status">{{ institutionCodeCopyFeedback }}</span>
+                }
+                @if (institutionCodeCopyError) {
+                  <span class="field-error" role="alert">{{ institutionCodeCopyError }}</span>
+                }
+              </div>
+            } @else {
+              <span class="muted">Not available</span>
+            }
+          </div>
+
+          <div class="institution-code-field">
+            <label for="student-login-institution-code">Preferred Institution Code</label>
+            <input
+              id="student-login-institution-code"
+              name="institutionCode"
+              type="text"
+              minlength="4"
+              maxlength="32"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="AB12"
+              [(ngModel)]="institutionCodeDraft"
+              [disabled]="institutionCodeSaving"
+              aria-describedby="institution-code-help"
+              [attr.aria-invalid]="institutionCodeError ? 'true' : 'false'" />
+            <p id="institution-code-help" class="help-text">Use 4–32 English letters or digits. The saved code is normalized to uppercase.</p>
+            @if (institutionCodeError) {
+              <p class="field-error" role="alert">{{ institutionCodeError }}</p>
+            }
+          </div>
+
+        } @else {
+          <app-inline-feedback
+            kind="error"
+            title="Institution Code unavailable"
+            message="Institution Code is available only to Admins." />
+        }
+        </div>
+
+        <footer class="institution-code-popup-footer">
+          <button
+            type="button"
+            class="secondary"
+            [disabled]="institutionCodeSaving"
+            (click)="closeInstitutionCodePopup()">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="primary"
+            [disabled]="institutionCodeLoading || institutionCodeSaving || !institutionCodeDraft.trim()"
+            [attr.aria-busy]="institutionCodeSaving">
+            {{ institutionCodeSaving ? 'Saving…' : 'Save changes' }}
+          </button>
+        </footer>
+      </form>
+    </section>
+  </div>
+}
+
+<app-confirmation-dialog
+  [visible]="institutionCodeConfirmVisible"
+  title="Replace Institution Code?"
+  message="Students must use the new Institution Code for future PIN logins. Continue?"
+  confirmLabel="Replace Code"
+  cancelLabel="Cancel"
+  [danger]="true"
+  [busy]="institutionCodeSaving"
+  (confirmed)="confirmInstitutionCodeUpdate()"
+  (cancelled)="cancelInstitutionCodeUpdate()" />
+
+<app-confirmation-dialog
+  [visible]="institutionCodeDiscardConfirmVisible"
+  title="Discard Institution Code changes?"
+  message="Your unsaved Institution Code changes will be lost."
+  confirmLabel="Discard changes"
+  cancelLabel="Keep editing"
+  [danger]="false"
+  (confirmed)="confirmDiscardInstitutionCodeChanges()"
+  (cancelled)="cancelDiscardInstitutionCodeChanges()" />

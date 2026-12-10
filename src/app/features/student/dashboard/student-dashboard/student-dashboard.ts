@@ -20,9 +20,10 @@ import { StudentMarksAnalyticsComponent } from '../student-marks-analytics/stude
 
 interface ProfileData {
   id: number;
-  firstName: string;
-  lastName: string;
+  firstName: string | null;
+  lastName: string | null;
   email: string;
+  institutionCode: string | null;
   role: string;
   isActive: boolean;
   phone: string | null;

@@ -402,6 +402,19 @@
             announcementPriority="polite" />
         }
 
+        @if (pendingOperationNeedsReview) {
+          <div class="payment-retry-review">
+            <p>Open this fee's payment history and determine whether the previous attempt was recorded before clearing its saved retry.</p>
+            <button
+              type="button"
+              class="btn-secondary"
+              (click)="clearPendingPaymentAfterHistoryReview()"
+              [disabled]="saving">
+              I reviewed the payment history; clear the saved retry
+            </button>
+          </div>
+        }
+
         <!-- Actions -->
         <div class="form-actions">
 

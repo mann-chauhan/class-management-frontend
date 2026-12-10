@@ -2,11 +2,14 @@ export interface Student {
   id: number;
   rollNumber: string;
   name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   alternatePhone: string | null;
   address: string | null;
   isActive: boolean;
+  loginMethod?: 'PASSWORD' | 'PIN';
+  credentialStatus?: 'ACTIVE' | 'NOT_PROVISIONED' | 'REVOKED' | 'UNAVAILABLE'
+    | 'INELIGIBLE' | 'LEGACY_REQUIRES_REPROVISIONING' | null;
 
   academicYearId: number;
   academicYearName: string;
@@ -25,6 +28,16 @@ export interface Student {
   branchName: string | null;
   boardMediumId: number | null;
   boardMediumName: string | null;
+
+  // Present on paged Admin student-list responses when list summaries are requested.
+  attendancePercentage?: number;
+  originalFee?: number;
+  discountAmount?: number;
+  payableAmount?: number;
+  paidAmount?: number;
+  paymentDiscountAmount?: number;
+  remainingAmount?: number;
+  feeStatus?: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID';
 }
 
 export interface StudentDetails extends Student {
@@ -42,8 +55,7 @@ export interface StudentDetails extends Student {
 
 export interface CreateStudentRequest {
   name: string;
-  email: string;
-  password: string;
+  email?: string | null;
   phone?: string | null;
   alternatePhone?: string | null;
   address?: string | null;
@@ -82,7 +94,7 @@ export interface CreateStudentSchoolPerformanceRequest {
 export interface UpdateStudentRequest {
   rollNumber: string;
   name: string;
-  email: string;
+  email: string | null;
   phone?: string | null;
   alternatePhone?: string | null;
   address?: string | null;

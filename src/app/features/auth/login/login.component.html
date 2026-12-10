@@ -44,13 +44,55 @@
 
         <div class="form-header">
           <h2>Sign in</h2>
-          <p>Enter your credentials to access your account.</p>
+          @if (loginMode === 'password') {
+            <p>Admins and Teachers sign in with their email and password.</p>
+          } @else {
+            <p>Students sign in with their Institution Code and Security Code.</p>
+          }
+        </div>
+
+
+        <div
+          class="login-mode-toggle"
+          role="tablist"
+          aria-label="Choose a sign-in method"
+          aria-orientation="horizontal">
+          <button
+            type="button"
+            class="login-mode-option"
+            [class.active]="loginMode === 'password'"
+            role="tab"
+            id="password-login-tab"
+            aria-controls="login-form"
+            [attr.aria-selected]="loginMode === 'password'"
+            [attr.tabindex]="loginMode === 'password' ? '0' : '-1'"
+            [disabled]="isLoading"
+            (click)="selectLoginMode('password')"
+            (keydown)="onLoginModeKeydown($event, 'password')">
+            Admin / Teacher
+          </button>
+
+          <button
+            type="button"
+            class="login-mode-option"
+            [class.active]="loginMode === 'student-quick-access'"
+            role="tab"
+            id="quick-access-login-tab"
+            aria-controls="login-form"
+            [attr.aria-selected]="loginMode === 'student-quick-access'"
+            [attr.tabindex]="loginMode === 'student-quick-access' ? '0' : '-1'"
+            [disabled]="isLoading"
+            (click)="selectLoginMode('student-quick-access')"
+            (keydown)="onLoginModeKeydown($event, 'student-quick-access')">
+            Student Quick Access
+          </button>
         </div>
 
 
         <!-- ERROR MESSAGE -->
-        @if (errorMessage) {
+        @if (loginMode === 'password' && errorMessage) {
           <app-inline-feedback
+            id="password-login-error"
             kind="error"
             [message]="errorMessage"
             title="Authentication failed"
@@ -58,84 +100,239 @@
           </app-inline-feedback>
         }
 
+        @if (loginMode === 'student-quick-access' && quickAccessError) {
+          <app-inline-feedback
+            id="quick-access-error"
+            kind="error"
+            [message]="quickAccessError"
+            title="Quick Access sign-in failed"
+            announcementPriority="assertive">
+          </app-inline-feedback>
+        }
+
 
         <!-- LOGIN FORM -->
-        <form class="login-form" (ngSubmit)="login()">
+        <form
+          class="login-form"
+          id="login-form"
+          role="tabpanel"
+          [attr.aria-labelledby]="loginMode === 'password' ? 'password-login-tab' : 'quick-access-login-tab'"
+          [attr.aria-busy]="isLoading ? 'true' : 'false'"
+          (ngSubmit)="login()">
 
-          <!-- EMAIL -->
-          <div class="form-group">
+          @if (loginMode === 'password') {
+            <!-- EMAIL -->
+            <div class="form-group">
 
-            <label for="email">
-              Email Address
-            </label>
+              <label for="email">
+                Email Address
+              </label>
 
-            <input id="email" name="email" type="email" placeholder="Enter your email" [(ngModel)]="email"
-              [class.input-error]="errorMessage" (input)="errorMessage = ''" autocomplete="email" required />
-
-          </div>
-
-
-          <!-- PASSWORD -->
-          <div class="form-group">
-
-            <label for="password">
-              Password
-            </label>
-
-            <div class="password-input-wrapper">
-
-              <input id="password" name="password" [type]="showPassword ? 'text' : 'password'"
-                placeholder="Enter your password" [(ngModel)]="password" [class.input-error]="errorMessage"
-                (input)="errorMessage = ''" autocomplete="current-password" required />
-
-              <button type="button" class="password-toggle" (click)="togglePassword()"
-                [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'">
-                {{ showPassword ? 'Hide' : 'Show' }}
-              </button>
+              <div class="input-icon-wrapper">
+                <span class="input-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.7" />
+                    <path d="m4 7 8 6 8-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <input id="email" name="email" type="email" placeholder="Enter your email" [(ngModel)]="email"
+                  [class.input-error]="errorMessage" [attr.aria-invalid]="errorMessage ? 'true' : 'false'"
+                  [attr.aria-describedby]="errorMessage ? 'password-login-error' : null"
+                  (input)="errorMessage = ''" autocomplete="email" required />
+              </div>
 
             </div>
 
-          </div>
+
+            <!-- PASSWORD -->
+            <div class="form-group">
+
+              <label for="password">
+                Password
+              </label>
+
+              <div class="password-input-wrapper">
+
+                <span class="input-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="4" y="10" width="16" height="11" rx="2" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                  </svg>
+                </span>
+
+                <input id="password" name="password" [type]="showPassword ? 'text' : 'password'"
+                  placeholder="Enter your password" [(ngModel)]="password" [class.input-error]="errorMessage"
+                  [attr.aria-invalid]="errorMessage ? 'true' : 'false'"
+                  [attr.aria-describedby]="errorMessage ? 'password-login-error' : null"
+                  (input)="errorMessage = ''" autocomplete="current-password" required />
+
+                <button type="button" class="password-toggle" (click)="togglePassword()"
+                  [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+                  [attr.aria-pressed]="showPassword">
+                  @if (showPassword) {
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                      <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.2 0 9.8 7 9.8 7a15.6 15.6 0 0 1-3 3.8M6.2 6.2C3.6 8 2.2 12 2.2 12s3.6 7 9.8 7c1.2 0 2.3-.3 3.3-.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  } @else {
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M2.2 12s3.6-7 9.8-7 9.8 7 9.8 7-3.6 7-9.8 7-9.8-7-9.8-7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+                      <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7" />
+                    </svg>
+                  }
+                </button>
+
+              </div>
+
+            </div>
 
 
-          <!-- REMEMBER / FORGOT -->
-          <div class="form-actions">
+            <!-- REMEMBER / FORGOT -->
+            <div class="form-actions">
 
-            <label class="remember-me">
+              <label class="remember-me">
 
-              <input type="checkbox" name="rememberMe" />
+                <input type="checkbox" name="rememberMe" [(ngModel)]="rememberMe" />
 
-              <span class="checkmark">
+                <span class="checkmark">
 
-                <svg viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M1 5L4.5 8.5L13 1" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                    stroke-linejoin="round" />
-                </svg>
+                  <svg viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M1 5L4.5 8.5L13 1" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                      stroke-linejoin="round" />
+                  </svg>
 
-              </span>
+                </span>
 
-              <span>Remember me</span>
+                <span>Remember me</span>
 
-            </label>
+              </label>
 
 
-<button
-  type="button"
-  class="text-link forgot-link"
-  (click)="goToForgotPassword()">
-  Forgot password?
-</button>
+              <button
+                type="button"
+                class="text-link forgot-link"
+                (click)="goToForgotPassword()">
+                Forgot password?
+              </button>
 
-          </div>
+            </div>
+          } @else {
+            <div class="quick-access-fields">
+              <div class="form-group">
+                <label for="institution-code">Institution Code</label>
+                <div class="input-icon-wrapper">
+                  <span class="input-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M4 20h16M6 20V8l6-4 6 4v12M9 10h.01M15 10h.01M9 13h.01M15 13h.01M10 20v-3h4v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                  <input
+                    id="institution-code"
+                    name="institutionCode"
+                    type="text"
+                    placeholder="Enter your institution code"
+                    [ngModel]="institutionCode"
+                    (ngModelChange)="onInstitutionCodeInput($event)"
+                    (blur)="touchInstitutionCode()"
+                    [class.input-error]="institutionCodeError"
+                    [attr.aria-invalid]="institutionCodeError ? 'true' : 'false'"
+                    [attr.aria-describedby]="institutionCodeError ? 'institution-code-error' : null"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    minlength="4"
+                    maxlength="32"
+                    pattern="[A-Z0-9]{4,32}"
+                    required />
+                </div>
+                @if (institutionCodeError) {
+                  <p class="field-error" id="institution-code-error" role="alert">
+                    {{ institutionCodeError }}
+                  </p>
+                }
+              </div>
+
+              <div class="form-group">
+                <label for="secret-code">Security Code</label>
+                <div class="password-input-wrapper">
+                  <span class="input-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <rect x="4" y="10" width="16" height="11" rx="2" stroke="currentColor" stroke-width="1.7" />
+                      <path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    </svg>
+                  </span>
+                  <input
+                    id="secret-code"
+                    name="secretCode"
+                    [type]="showSecretCode ? 'text' : 'password'"
+                    placeholder="Enter your 6-digit code"
+                    [ngModel]="secretCode"
+                    (ngModelChange)="onSecretCodeInput($event)"
+                    (blur)="touchSecretCode()"
+                    [class.input-error]="secretCodeError"
+                    [attr.aria-invalid]="secretCodeError ? 'true' : 'false'"
+                    [attr.aria-describedby]="secretCodeError ? 'secret-code-error' : null"
+                    inputmode="numeric"
+                    maxlength="6"
+                    pattern="[0-9]{6}"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    spellcheck="false"
+                    required />
+                  <button
+                    type="button"
+                    class="password-toggle"
+                    (click)="showSecretCode = !showSecretCode"
+                    [attr.aria-label]="showSecretCode ? 'Hide Security Code' : 'Show Security Code'"
+                    [attr.aria-pressed]="showSecretCode">
+                    @if (showSecretCode) {
+                      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                        <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.2 0 9.8 7 9.8 7a15.6 15.6 0 0 1-3 3.8M6.2 6.2C3.6 8 2.2 12 2.2 12s3.6 7 9.8 7c1.2 0 2.3-.3 3.3-.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    } @else {
+                      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M2.2 12s3.6-7 9.8-7 9.8 7 9.8 7-3.6 7-9.8 7-9.8-7-9.8-7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+                        <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7" />
+                      </svg>
+                    }
+                  </button>
+                </div>
+                @if (secretCodeError) {
+                  <p class="field-error" id="secret-code-error" role="alert">
+                    {{ secretCodeError }}
+                  </p>
+                }
+              </div>
+            </div>
+
+          }
 
 
           <!-- LOGIN BUTTON -->
-          <button type="submit" class="login-button" [disabled]="isLoading">
+          <p
+            id="login-loading-status"
+            class="visually-hidden"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true">
+            {{ isLoading ? 'Signing in…' : '' }}
+          </p>
+
+          <button
+            type="submit"
+            class="login-button"
+            [class.is-loading]="isLoading"
+            [attr.aria-busy]="isLoading ? 'true' : 'false'"
+            [disabled]="isLoading || (loginMode === 'student-quick-access' && !isQuickAccessValid())">
             @if (isLoading) {
-            <span class="spinner"></span>
-            <span>Signing in...</span>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Signing in...</span>
+            } @else if (loginMode === 'student-quick-access') {
+              <span>Sign in with Quick Access</span>
             } @else {
-            <span>Sign In</span>
+              <span>Sign In</span>
             }
           </button>
 

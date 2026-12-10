@@ -68,7 +68,7 @@ export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
                     label: 'Academic Management',
                     route: '/admin/academic',
                     icon: '▦'
-                }
+                },
             ]
         },
         {

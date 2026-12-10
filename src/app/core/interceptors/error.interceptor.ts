@@ -1,5 +1,6 @@
 import {
   HttpErrorResponse,
+  HttpContextToken,
   HttpInterceptorFn
 } from '@angular/common/http';
 
@@ -11,6 +12,9 @@ import {
   catchError,
   throwError
 } from 'rxjs';
+
+/** Feature requests that must render their own safe, contextual 403 state. */
+export const SKIP_GLOBAL_ERROR_REDIRECT = new HttpContextToken<boolean>(() => false);
 
 
 export const errorInterceptor: HttpInterceptorFn = (
@@ -50,6 +54,7 @@ export const errorInterceptor: HttpInterceptorFn = (
           case 403:
 
             if (
+              !req.context.get(SKIP_GLOBAL_ERROR_REDIRECT) &&
               !currentUrl.startsWith(
                 '/access-denied'
               )

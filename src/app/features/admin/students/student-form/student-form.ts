@@ -1,12 +1,14 @@
 import {
   Component,
   ChangeDetectorRef,
+  DestroyRef,
   EventEmitter,
   Input,
   OnInit,
   Output,
   inject
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   CommonModule
@@ -78,6 +80,8 @@ import { FeeStructure } from '../../fees/models/fee-structure.model';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import { InlineFeedbackComponent } from '../../../../shared/components/inline-feedback/inline-feedback.component';
 import { ConfirmationDialogComponent } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.component';
+import { StudentLoginAccessService } from '../student-login-access/services/student-login-access.service';
+import { StudentLoginMethod } from '../student-login-access/models/student-login-access.model';
 
 
 @Component({
@@ -127,6 +131,7 @@ export class StudentForm implements OnInit {
 
   private readonly cdr =
     inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly studentService =
     inject(StudentService);
@@ -155,6 +160,9 @@ export class StudentForm implements OnInit {
   private readonly feedbackService =
     inject(ActionFeedbackService);
 
+  private readonly loginAccessService =
+    inject(StudentLoginAccessService);
+
 
   // =========================================================
   // STATE
@@ -164,9 +172,20 @@ export class StudentForm implements OnInit {
 
   studentId: number | null = null;
 
+  /**
+   * Editing never changes this value; it only controls the email validator.
+   * PASSWORD is the safe default if the read-only status lookup fails.
+   */
+  private editLoginMethod: StudentLoginMethod = 'PASSWORD';
+
   loading = false;
 
   saving = false;
+
+  studentCreationAvailabilityLoading = false;
+  studentCreationAvailable = false;
+  studentCreationAvailabilityMessage = '';
+  studentCreationAvailabilityError = '';
 
   errorMessages: string[] = [];
 
@@ -203,6 +222,9 @@ export class StudentForm implements OnInit {
   private acceptedSchoolId: number | null = null;
   schoolChangeDialogOpen = false;
   pendingSchoolId: number | null = null;
+  private academicYearOptionsRequest = 0;
+  private classOptionsRequest = 0;
+  private feeStructureRequest = 0;
 
   boardMedia: BoardMedium[] = [];
 
@@ -229,20 +251,19 @@ export class StudentForm implements OnInit {
     name: [
       '',
       [
-        Validators.required
+        Validators.required,
+        Validators.maxLength(255)
       ]
     ],
 
     email: [
       '',
-      [
-        Validators.required,
-        Validators.email
-      ]
+      [Validators.email]
     ],
 
     phone: [
-      ''
+      '',
+      [Validators.maxLength(20)]
     ],
 
     alternatePhone: [
@@ -254,18 +275,12 @@ export class StudentForm implements OnInit {
     ],
 
     address: [
-      ''
+      '',
+      [Validators.maxLength(255)]
     ],
 
     gender: [
       null as 'Male' | 'Female' | null
-    ],
-
-    password: [
-      '',
-      [
-        Validators.required
-      ]
     ],
 
     academicYearId: [
@@ -312,6 +327,15 @@ export class StudentForm implements OnInit {
 
   ngOnInit(): void {
 
+    this.syncAcademicDependencyStates();
+
+    this.studentForm.get('academicYearId')?.valueChanges.subscribe(() => {
+      this.syncAcademicDependencyStates();
+    });
+    this.studentForm.get('classId')?.valueChanges.subscribe(() => {
+      this.syncAcademicDependencyStates();
+    });
+
     this.loadAcademicYears();
 
     this.loadSchools();
@@ -322,6 +346,8 @@ export class StudentForm implements OnInit {
 
     if (!this.popupMode) {
       this.checkEditMode();
+    } else if (!this.studentId) {
+      this.refreshStudentCreationAvailability();
     }
 
     this.acceptedSchoolId = this.studentForm.get('schoolId')?.value ?? null;
@@ -366,13 +392,10 @@ export class StudentForm implements OnInit {
 
   private loadEditFormState(): void {
 
-    this.studentForm
-      .get('password')
-      ?.clearValidators();
+    this.editLoginMethod = 'PASSWORD';
+    this.applyEditEmailValidators();
 
-    this.studentForm
-      .get('password')
-      ?.updateValueAndValidity();
+    this.loadEditLoginMethod();
 
     this.studentForm
       .get('rollNumber')
@@ -384,6 +407,46 @@ export class StudentForm implements OnInit {
       .get('rollNumber')
       ?.updateValueAndValidity();
 
+  }
+
+  private loadEditLoginMethod(): void {
+    if (!this.studentId) {
+      return;
+    }
+
+    this.loginAccessService
+      .getStatus(this.studentId)
+      .subscribe({
+        next: status => {
+          this.editLoginMethod =
+            status.loginMethod === 'PIN' ? 'PIN' : 'PASSWORD';
+          this.applyEditEmailValidators();
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.editLoginMethod = 'PASSWORD';
+          this.applyEditEmailValidators();
+          this.cdr.detectChanges();
+        }
+      });
+  }
+
+  private applyEditEmailValidators(): void {
+    const emailControl = this.studentForm.get('email');
+    if (!emailControl) {
+      return;
+    }
+
+    emailControl.setValidators(
+      this.editLoginMethod === 'PIN'
+        ? [Validators.email]
+        : [Validators.required, Validators.email]
+    );
+    emailControl.updateValueAndValidity({ emitEvent: false });
+  }
+
+  isEditEmailRequired(): boolean {
+    return this.isEditMode && this.editLoginMethod === 'PASSWORD';
   }
 
   // =========================================================
@@ -406,16 +469,9 @@ export class StudentForm implements OnInit {
 
       this.studentId = null;
 
-      // Password required during CREATE
-      this.studentForm
-        .get('password')
-        ?.setValidators([
-          Validators.required
-        ]);
-
-      this.studentForm
-        .get('password')
-        ?.updateValueAndValidity();
+      // Email is optional contact information for Quick Access Students.
+      this.studentForm.get('email')?.setValidators([Validators.email]);
+      this.studentForm.get('email')?.updateValueAndValidity();
 
       // Roll number NOT required during CREATE
       this.studentForm
@@ -425,6 +481,8 @@ export class StudentForm implements OnInit {
       this.studentForm
         .get('rollNumber')
         ?.updateValueAndValidity();
+
+      this.refreshStudentCreationAvailability();
 
       return;
     }
@@ -669,6 +727,24 @@ export class StudentForm implements OnInit {
   // ACADEMIC YEAR CHANGE
   // =========================================================
 
+  private syncAcademicDependencyStates(): void {
+    const academicYearSelected = !!this.studentForm.get('academicYearId')?.value;
+    const classControl = this.studentForm.get('classId');
+    const sectionControl = this.studentForm.get('sectionId');
+
+    if (academicYearSelected) {
+      classControl?.enable({ emitEvent: false });
+    } else {
+      classControl?.disable({ emitEvent: false });
+    }
+
+    if (academicYearSelected && !!classControl?.value) {
+      sectionControl?.enable({ emitEvent: false });
+    } else {
+      sectionControl?.disable({ emitEvent: false });
+    }
+  }
+
   onAcademicYearChange(): void {
 
     const academicYearId =
@@ -676,6 +752,8 @@ export class StudentForm implements OnInit {
         .get('academicYearId')
         ?.value;
 
+
+    const requestId = ++this.academicYearOptionsRequest;
 
     // Clear previous errors
     this.clearMessages();
@@ -686,6 +764,7 @@ export class StudentForm implements OnInit {
       classId: null,
       sectionId: null
     });
+    this.syncAcademicDependencyStates();
 
 
     this.sections = [];
@@ -703,6 +782,11 @@ export class StudentForm implements OnInit {
       .subscribe({
 
         next: (response) => {
+
+          if (requestId !== this.academicYearOptionsRequest
+            || Number(this.studentForm.get('academicYearId')?.value) !== Number(academicYearId)) {
+            return;
+          }
 
           this.classes =
             response.data;
@@ -725,6 +809,10 @@ export class StudentForm implements OnInit {
         },
 
         error: (error) => {
+
+          if (requestId !== this.academicYearOptionsRequest) {
+            return;
+          }
 
           console.error(
             'Failed to load classes:',
@@ -754,6 +842,8 @@ export class StudentForm implements OnInit {
         ?.value;
 
 
+    const requestId = ++this.classOptionsRequest;
+
     // Clear previous errors
     this.clearMessages();
 
@@ -762,6 +852,7 @@ export class StudentForm implements OnInit {
     this.studentForm.patchValue({
       sectionId: null
     });
+    this.syncAcademicDependencyStates();
 
 
     this.sections = [];
@@ -780,6 +871,11 @@ export class StudentForm implements OnInit {
 
         next: (response) => {
 
+          if (requestId !== this.classOptionsRequest
+            || Number(this.studentForm.get('classId')?.value) !== Number(classId)) {
+            return;
+          }
+
           this.sections =
             response.data;
 
@@ -792,6 +888,10 @@ export class StudentForm implements OnInit {
         },
 
         error: (error) => {
+
+          if (requestId !== this.classOptionsRequest) {
+            return;
+          }
 
           console.error(
             'Failed to load sections:',
@@ -911,6 +1011,7 @@ export class StudentForm implements OnInit {
                 : null
 
           });
+          this.syncAcademicDependencyStates();
 
 
           // =================================================
@@ -1030,6 +1131,14 @@ export class StudentForm implements OnInit {
 
     this.clearMessages();
 
+    if (!this.isEditMode && !this.studentCreationAvailable) {
+      this.errorMessage = this.studentCreationAvailabilityError
+        || this.studentCreationAvailabilityMessage
+        || 'Student creation is temporarily unavailable.';
+      this.errorMessages = [this.errorMessage];
+      return;
+    }
+
 
     // Validate form
     if (!this.validateInitialPerformanceSchool() || this.studentForm.invalid) {
@@ -1058,6 +1167,42 @@ export class StudentForm implements OnInit {
 
     }
 
+  }
+
+  refreshStudentCreationAvailability(): void {
+    if (this.isEditMode || this.studentCreationAvailabilityLoading) {
+      return;
+    }
+
+    this.studentCreationAvailabilityLoading = true;
+    this.studentCreationAvailable = false;
+    this.studentCreationAvailabilityMessage = '';
+    this.studentCreationAvailabilityError = '';
+    this.studentService.getStudentCreationAvailability()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+      next: response => {
+        const availability = response?.data;
+        this.studentCreationAvailable = availability?.available === true;
+        this.studentCreationAvailabilityMessage = availability?.message
+          || (this.studentCreationAvailable
+            ? 'Student creation is available.'
+            : 'Student Quick Access student creation is temporarily unavailable.');
+        this.studentCreationAvailabilityLoading = false;
+        this.cdr.detectChanges();
+      },
+      error: error => {
+        this.studentCreationAvailable = false;
+        this.studentCreationAvailabilityMessage = '';
+        this.studentCreationAvailabilityError = error?.status === 0
+          ? 'Could not connect to the server to check student creation readiness.'
+          : error?.status === 503
+            ? 'Quick Access provisioning is currently unavailable in this runtime.'
+            : 'We could not confirm student creation availability. Please try again.';
+        this.studentCreationAvailabilityLoading = false;
+        this.cdr.detectChanges();
+      }
+      });
   }
 
 
@@ -1095,10 +1240,7 @@ export class StudentForm implements OnInit {
         formValue.name!.trim(),
 
       email:
-        formValue.email!.trim(),
-
-      password:
-        formValue.password!,
+        formValue.email?.trim() || null,
 
       phone: formValue.phone?.trim() || null,
       alternatePhone: formValue.alternatePhone?.trim() || null,
@@ -1232,7 +1374,7 @@ next: () => {
         formValue.name!.trim(),
 
       email:
-        formValue.email!.trim(),
+        formValue.email?.trim() || null,
 
       phone: formValue.phone?.trim() || null,
       alternatePhone: formValue.alternatePhone?.trim() || null,
@@ -1326,6 +1468,17 @@ next: () => {
     defaultMessage: string
   ): void {
     this.errorMessages = [];
+
+    if (this.isQuickAccessDisabledError(error)) {
+      this.errorMessages = [
+        'Student Quick Access is not enabled yet. Student creation is temporarily unavailable.'
+      ];
+      this.errorMessage = this.errorMessages[0];
+      this.saving = false;
+      this.loading = false;
+      this.cdr.detectChanges();
+      return;
+    }
 
 
     const backendError =
@@ -1472,6 +1625,15 @@ next: () => {
 
   }
 
+  private isQuickAccessDisabledError(error: any): boolean {
+    return (error?.status === 503 || error?.status === 409) &&
+      (
+        error?.error?.message === 'Student Quick Access is temporarily unavailable' ||
+        error?.error?.message === 'Student Quick Access is temporarily unavailable.' ||
+        error?.error?.message === 'Student Quick Access provisioning is disabled'
+      );
+  }
+
   private showSaveSuccess(message: string): void {
     this.feedbackService.show({
       kind: 'success',
@@ -1535,6 +1697,8 @@ next: () => {
   }
   private loadFeeStructure(): void {
 
+    const requestId = ++this.feeStructureRequest;
+
     const academicYearId =
       this.studentForm
         .get('academicYearId')
@@ -1559,6 +1723,12 @@ next: () => {
 
         next: (feeStructures) => {
 
+          if (requestId !== this.feeStructureRequest
+            || Number(this.studentForm.get('academicYearId')?.value) !== Number(academicYearId)
+            || Number(this.studentForm.get('classId')?.value) !== Number(classId)) {
+            return;
+          }
+
           const matchingFee =
             feeStructures.find(
               fee =>
@@ -1572,12 +1742,17 @@ next: () => {
           this.feeStructure =
             matchingFee ?? null;
 
+          this.normalizeDiscountValue();
           this.calculateDiscount();
 
           this.cdr.detectChanges();
         },
 
         error: (error) => {
+
+          if (requestId !== this.feeStructureRequest) {
+            return;
+          }
 
           console.error(
             'Failed to load fee structure:',
@@ -1655,16 +1830,26 @@ next: () => {
       this.discountValue = 0;
     }
 
+    this.normalizeDiscountValue();
     this.calculateDiscount();
   }
 
 
   onDiscountValueChange(): void {
 
-    if (this.discountValue < 0) {
-      this.discountValue = 0;
-    }
-
+    this.normalizeDiscountValue();
     this.calculateDiscount();
+  }
+
+  private normalizeDiscountValue(): void {
+
+    const numericValue = Number(this.discountValue);
+    const maximum = this.discountType === 'PERCENTAGE'
+      ? 100
+      : Number(this.feeStructure?.feeAmount ?? 0);
+
+    this.discountValue = Number.isFinite(numericValue)
+      ? Math.min(Math.max(numericValue, 0), Math.max(maximum, 0))
+      : 0;
   }
 }

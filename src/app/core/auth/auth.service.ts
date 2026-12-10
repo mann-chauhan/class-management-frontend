@@ -4,7 +4,11 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { LoginRequest } from '../../features/auth/models/login-request.model';
-import { LoginResponse } from '../../features/auth/models/login-response.model';
+import {
+  LoginResponse,
+  RefreshResponse
+} from '../../features/auth/models/login-response.model';
+import { StudentQuickAccessLoginRequest } from '../../features/auth/models/student-quick-access-login-request.model';
 
 @Injectable({
   providedIn: 'root',
@@ -25,8 +29,17 @@ login(request: LoginRequest): Observable<LoginResponse> {
   );
 }
 
-refresh(refreshToken: string): Observable<LoginResponse> {
+studentQuickAccessLogin(
+  request: StudentQuickAccessLoginRequest
+): Observable<LoginResponse> {
   return this.http.post<LoginResponse>(
+    `${this.authUrl}/student/quick-access`,
+    request
+  );
+}
+
+refresh(refreshToken: string): Observable<RefreshResponse> {
+  return this.http.post<RefreshResponse>(
     `${this.authUrl}/refresh`,
     { refreshToken }
   );

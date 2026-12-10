@@ -40,4 +40,27 @@ describe('roleGuard', () => {
     expect(result).toBe(redirect);
     expect(router.createUrlTree).toHaveBeenCalledWith(['/access-denied']);
   });
+
+  it('allows a STUDENT into the Student dashboard route and rejects ADMIN', () => {
+    const tokenService = { getRole: vi.fn(() => 'STUDENT') };
+    const router = { createUrlTree: vi.fn(() => ({ path: '/access-denied' })) };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TokenService, useValue: tokenService },
+        { provide: Router, useValue: router }
+      ]
+    });
+
+    const allowed = TestBed.runInInjectionContext(() =>
+      roleGuard(route(['STUDENT']), state)
+    );
+    expect(allowed).toBe(true);
+
+    tokenService.getRole.mockReturnValue('ADMIN');
+    const denied = TestBed.runInInjectionContext(() =>
+      roleGuard(route(['STUDENT']), state)
+    );
+    expect(denied).toEqual({ path: '/access-denied' });
+  });
 });

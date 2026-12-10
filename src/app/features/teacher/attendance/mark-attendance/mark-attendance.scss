@@ -1060,3 +1060,45 @@
     margin-right: 12px;
   }
 }
+
+@media (max-width: 700px) {
+  .student-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .student-row > div + div {
+    margin-top: 0;
+  }
+
+  .student-col-roll {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .student-col-roll .mobile-label {
+    margin: 0;
+  }
+
+  .student-col-status {
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .attendance-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+  }
+
+  .attendance-button {
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 7px;
+  }
+}

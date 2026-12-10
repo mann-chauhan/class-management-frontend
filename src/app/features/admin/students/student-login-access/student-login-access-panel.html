@@ -1,0 +1,135 @@
+<section class="login-access-panel" aria-labelledby="login-access-title">
+  <div class="login-access-header">
+    <div>
+      <h3 id="login-access-title">Login Access</h3>
+      <p>Manage this student's Quick Access credential using your active Admin session.</p>
+    </div>
+    <button
+      type="button"
+      class="login-access-refresh"
+      [disabled]="statusLoading || protectedOperationLoading"
+      (click)="retryStatus()">
+      {{ statusLoading ? 'Loading…' : 'Refresh' }}
+    </button>
+  </div>
+
+  @if (statusLoading && !status) {
+    <div class="login-access-loading" role="status">Loading Login Access status…</div>
+  } @else if (statusError) {
+    <div class="login-access-error" role="alert">
+      <span>{{ statusError }}</span>
+      <button type="button" (click)="retryStatus()">Try again</button>
+    </div>
+  } @else if (status) {
+    <div class="login-access-status-grid">
+      <div class="login-access-status-item">
+        <span>Login method</span>
+        <strong>{{ loginMethodLabel }}</strong>
+      </div>
+      <div class="login-access-status-item">
+        <span>Quick Access</span>
+        <strong>{{ status.quickAccessFeatureEnabled ? 'Enabled' : 'Disabled' }}</strong>
+      </div>
+      <div class="login-access-status-item">
+        <span>Eligibility</span>
+        <strong>{{ status.eligible ? 'Eligible' : 'Not eligible' }}</strong>
+      </div>
+      <div class="login-access-status-item">
+        <span>Credential</span>
+        <strong>{{ statusCredentialLabel }}</strong>
+      </div>
+      <div class="login-access-status-item">
+        <span>Version</span>
+        <strong>{{ status.credentialVersion ?? '—' }}</strong>
+      </div>
+      <div class="login-access-status-item">
+        <span>Last updated</span>
+        <strong>{{ lastUpdatedLabel }}</strong>
+      </div>
+    </div>
+
+    @if (!status.quickAccessFeatureEnabled) {
+      <p class="login-access-note login-access-note-info">
+        Student Quick Access is currently disabled. No credential operation is available.
+      </p>
+    } @else if (!status.eligible || status.loginMethod !== 'PIN') {
+      <p class="login-access-note login-access-note-warning">
+        This student is not currently eligible for a Quick Access credential.
+      </p>
+    } @else if (status.credentialStatus === 'NOT_PROVISIONED') {
+      <p class="login-access-note login-access-note-warning">
+        No Quick Access credential is provisioned for this student.
+      </p>
+    } @else if (status.credentialStatus === 'LEGACY_REQUIRES_REPROVISIONING') {
+      <p class="login-access-note login-access-note-warning">
+        This credential requires controlled reprovisioning before it can be used.
+      </p>
+    } @else if (status.credentialStatus === 'INELIGIBLE') {
+      <p class="login-access-note login-access-note-warning">
+        This student is not eligible for Login Access operations.
+      </p>
+    }
+
+    @if (canReveal || canRegenerate) {
+      <div class="login-access-actions">
+        @if (canReveal) {
+          <button
+            type="button"
+            class="login-access-primary"
+            [disabled]="statusLoading || protectedOperationLoading"
+            (click)="beginReveal()">
+            {{ protectedOperationLoading ? 'Working…' : 'Reveal Secret Code' }}
+          </button>
+        }
+        @if (canRegenerate) {
+          <button
+            type="button"
+            class="login-access-secondary"
+            [disabled]="statusLoading || protectedOperationLoading"
+            (click)="beginRegeneration()">
+            Regenerate Secret Code
+          </button>
+        }
+      </div>
+    }
+  }
+
+  @if (actionError) {
+    <app-inline-feedback
+      class="login-access-feedback"
+      kind="error"
+      title="Login Access operation failed"
+      [message]="actionError"
+      announcementPriority="assertive" />
+  }
+
+  @if (secretCode !== null) {
+    <div class="secret-code-display" role="region" aria-live="polite" aria-labelledby="secret-code-title">
+      <div>
+        <span class="secret-code-label" id="secret-code-title">Secret Code</span>
+        <output class="secret-code-value">{{ secretCode }}</output>
+        <p>Keep this code private. It is shown only in this workspace session.</p>
+      </div>
+      <div class="secret-code-actions">
+        <button type="button" class="secret-code-copy" (click)="copySecretCode()">Copy</button>
+        <button type="button" class="secret-code-close" (click)="closeSecretCode()">Hide</button>
+      </div>
+    </div>
+    @if (secretCodeCopyFeedback) {
+      <p class="secret-code-copy-feedback" role="status">{{ secretCodeCopyFeedback }}</p>
+    }
+    @if (secretCodeCopyError) {
+      <p class="secret-code-copy-error" role="alert">{{ secretCodeCopyError }}</p>
+    }
+  }
+</section>
+
+<app-confirmation-dialog
+  [visible]="regenerationConfirmationVisible"
+  title="Regenerate Secret Code?"
+        message="This will generate a new Secret Code. The student's previous code will stop working, and existing student sessions will be invalidated."
+  confirmLabel="Continue"
+  cancelLabel="Cancel"
+  [danger]="true"
+  (confirmed)="confirmRegeneration()"
+        (cancelled)="cancelRegeneration()" />

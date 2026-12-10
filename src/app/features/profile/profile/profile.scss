@@ -22,6 +22,37 @@
   overflow: hidden;
 }
 
+.institution-code-help {
+  color: #64748b;
+  font-size: 0.85rem;
+  margin: 0.75rem 0;
+}
+
+.institution-code-form {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 1rem;
+}
+
+.institution-code-edit-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.institution-code-edit-row input {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.4rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.12em;
+  padding: 0.55rem;
+  text-transform: uppercase;
+}
+
+.institution-code-edit-row button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 
 /* =========================================================
    PROFILE MODAL
@@ -703,6 +734,59 @@
   font-weight: 600;
 
   word-break: break-word;
+}
+
+
+.institution-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+
+.institution-code-value {
+  display: block;
+  margin-top: 6px;
+  color: #0f172a;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+
+.institution-code-copy {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+
+.institution-code-copy:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+
+.copy-feedback,
+.copy-error {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+
+.copy-feedback {
+  color: #166534;
+}
+
+
+.copy-error {
+  color: #b91c1c;
 }
 
 

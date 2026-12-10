@@ -912,6 +912,10 @@
   color: #64748b;
 }
 
+.assignment-field-label {
+  display: none;
+}
+
 
 /* =========================================================
    EMPTY STATE
@@ -1047,13 +1051,36 @@
 
 
   .assignment-table {
-    overflow-x: auto;
+    overflow: hidden;
   }
 
+  .assignment-table-header {
+    display: none;
+  }
 
-  .assignment-table-header,
   .assignment-row {
-    min-width: 720px;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding: 13px 15px;
+  }
+
+  .assignment-field-label {
+    display: block;
+    margin-bottom: 4px;
+    color: #64748b;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .assignment-section,
+  .assignment-subject,
+  .assignment-year {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
 }
@@ -1109,6 +1136,13 @@
     gap: 16px;
   }
 
+}
+
+@media (max-width: 420px) {
+  .assignment-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
 }
 
 

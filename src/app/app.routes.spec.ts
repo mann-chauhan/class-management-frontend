@@ -36,3 +36,15 @@ describe('teacher assignment routes', () => {
     }
   });
 });
+
+describe('Student Login Access workspace routes', () => {
+  const applicationRoutes = routes.find(route => route.path === '')?.children ?? [];
+
+  it('keeps Academic Management and legacy Student Login Access ADMIN-only', () => {
+    const academicRoute = applicationRoutes.find(route => route.path === 'admin/academic');
+    const legacyRoute = applicationRoutes.find(route => route.path === 'admin/students/login-access');
+
+    expect(academicRoute?.data?.['roles']).toEqual(['ADMIN']);
+    expect(legacyRoute?.data?.['roles']).toEqual(['ADMIN']);
+  });
+});

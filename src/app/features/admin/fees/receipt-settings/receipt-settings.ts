@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { environment } from '../../../../../environments/environment';
+import { ReceiptImageComponent } from '../../../../shared/components/receipt-image/receipt-image.component';
 
 import { ReceiptSettingsService } from '../services/receipt-settings.service';
 import {
@@ -26,6 +26,7 @@ import { InlineFeedbackComponent } from '../../../../shared/components/inline-fe
     CommonModule,
     FormsModule,
     InlineFeedbackComponent,
+    ReceiptImageComponent,
 
   ],
   templateUrl: './receipt-settings.html',
@@ -299,26 +300,6 @@ private uploadFile(
       case 'badge':
         return 'Badge';
     }
-  }
-
-  getMediaUrl(path: string | null): string {
-
-    if (!path) {
-      return '';
-    }
-
-    if (
-      path.startsWith('http://') ||
-      path.startsWith('https://')
-    ) {
-      return path;
-    }
-
-    const normalizedPath = path.startsWith('/')
-      ? path
-      : `/${path}`;
-
-    return `${environment.apiBaseUrl.replace('/api/v1', '')}${normalizedPath}`;
   }
 
   goBackToFeeManagement(): void {
