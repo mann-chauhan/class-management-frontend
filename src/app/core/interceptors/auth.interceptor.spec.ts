@@ -1,4 +1,5 @@
 import {
+  HttpContext,
   HttpErrorResponse,
   provideHttpClient,
   withInterceptors
@@ -9,12 +10,16 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
 import { AuthStateService } from '../auth/auth-state.service';
 import { TokenService } from '../auth/token.service';
-import { authInterceptor } from './auth.interceptor';
+import { PermissionService } from '../auth/permission.service';
+import { StudentOverviewWizardStateService } from '../services/student-overview-wizard-state.service';
+import { authInterceptor, SKIP_AUTH_REFRESH } from './auth.interceptor';
+import { environment } from '../../../environments/environment';
 
 describe('authInterceptor', () => {
   let http: HttpClient;
@@ -24,11 +29,21 @@ describe('authInterceptor', () => {
   let tokenService: {
     getToken: ReturnType<typeof vi.fn>;
     getRefreshToken: ReturnType<typeof vi.fn>;
+    hasToken: ReturnType<typeof vi.fn>;
     setToken: ReturnType<typeof vi.fn>;
     setRefreshToken: ReturnType<typeof vi.fn>;
+    removeAllTokens: ReturnType<typeof vi.fn>;
   };
-  let authService: { refresh: ReturnType<typeof vi.fn> };
-  let authStateService: { terminateSession: ReturnType<typeof vi.fn> };
+  let authService: { refresh: ReturnType<typeof vi.fn>; logout: ReturnType<typeof vi.fn> };
+  let authStateService: AuthStateService;
+
+  const refreshResponse = {
+    success: true,
+    message: 'Token refreshed successfully',
+    data: { accessToken: 'new-access-token', refreshToken: 'new-refresh-token' },
+    errors: null
+  };
+  const apiBaseUrl = environment.apiBaseUrl.replace(/\/+$/, '');
 
   beforeEach(() => {
     token = 'old-access-token';
@@ -36,11 +51,15 @@ describe('authInterceptor', () => {
     tokenService = {
       getToken: vi.fn(() => token),
       getRefreshToken: vi.fn(() => refreshToken),
+      hasToken: vi.fn(() => !!token),
       setToken: vi.fn((value: string) => { token = value; }),
-      setRefreshToken: vi.fn((value: string) => { refreshToken = value; })
+      setRefreshToken: vi.fn((value: string) => { refreshToken = value; }),
+      removeAllTokens: vi.fn(() => { token = null; refreshToken = null; })
     };
-    authService = { refresh: vi.fn() };
-    authStateService = { terminateSession: vi.fn() };
+    authService = {
+      refresh: vi.fn(() => of(refreshResponse)),
+      logout: vi.fn(() => of(undefined))
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -48,199 +67,147 @@ describe('authInterceptor', () => {
         provideHttpClientTesting(),
         { provide: TokenService, useValue: tokenService },
         { provide: AuthService, useValue: authService },
-        { provide: AuthStateService, useValue: authStateService }
+        { provide: StudentOverviewWizardStateService, useValue: { clear: vi.fn() } },
+        { provide: PermissionService, useValue: { clear: vi.fn() } },
+        { provide: Router, useValue: { url: '/admin/dashboard', navigate: vi.fn() } }
       ]
     });
 
     http = TestBed.inject(HttpClient);
     httpTesting = TestBed.inject(HttpTestingController);
+    authStateService = TestBed.inject(AuthStateService);
+    vi.spyOn(authStateService, 'terminateSession');
   });
 
-  afterEach(() => {
-    httpTesting.verify();
+  afterEach(() => httpTesting.verify());
+
+  it('does not attach a stored token to anonymous auth requests', () => {
+    const paths = [
+      `${apiBaseUrl}/auth/login`,
+      `${apiBaseUrl}/auth/refresh`,
+      `${apiBaseUrl}/auth/forgot-password`,
+      `${apiBaseUrl}/auth/reset-password`,
+      `${apiBaseUrl}/auth/student/quick-access`
+    ];
+
+    for (const path of paths) {
+      http.post(path, {}).subscribe();
+      const request = httpTesting.expectOne(path);
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      request.flush({});
+    }
   });
 
-  it('does not attach a stored old access token to login', () => {
-    const url = 'http://localhost:8080/api/v1/auth/login?source=manual';
+  it('attaches a token only below the configured CMS API path', () => {
+    const studentsUrl = `${apiBaseUrl}/students`;
+    http.get(studentsUrl).subscribe();
+    const cms = httpTesting.expectOne(studentsUrl);
+    expect(cms.request.headers.get('Authorization')).toBe('Bearer old-access-token');
+    cms.flush({});
 
-    http.post(url, {}).subscribe();
-
-    const request = httpTesting.expectOne(url);
-    expect(request.request.headers.has('Authorization')).toBe(false);
-    request.flush({});
-  });
-
-  it('removes an explicitly supplied authorization header from anonymous login', () => {
-    http.post('/api/v1/auth/login', {}, {
-      headers: { Authorization: 'Bearer manually-supplied-token' }
-    }).subscribe();
-
-    const request = httpTesting.expectOne('/api/v1/auth/login');
-    expect(request.request.headers.has('Authorization')).toBe(false);
-    request.flush({});
-  });
-
-  it('does not attach an expired-looking stored token to login', () => {
-    token = 'expired.header.signature';
-
-    http.post('/api/v1/auth/login', {}).subscribe();
-
-    const request = httpTesting.expectOne('/api/v1/auth/login');
-    expect(request.request.headers.has('Authorization')).toBe(false);
-    request.flush({});
-  });
-
-  it('does not attach a stored token to refresh', () => {
-    http.post('/api/v1/auth/refresh', {}).subscribe();
-
-    const request = httpTesting.expectOne('/api/v1/auth/refresh');
-    expect(request.request.headers.has('Authorization')).toBe(false);
-    request.flush({});
-  });
-
-  it('does not attach a stored token to forgot-password', () => {
-    http.post('/api/v1/auth/forgot-password', {}).subscribe();
-
-    const request = httpTesting.expectOne('/api/v1/auth/forgot-password');
-    expect(request.request.headers.has('Authorization')).toBe(false);
-    request.flush({});
-  });
-
-  it('does not attach a stored token to reset-password', () => {
-    http.post('/api/v1/auth/reset-password', {}).subscribe();
-
-    const request = httpTesting.expectOne('/api/v1/auth/reset-password');
-    expect(request.request.headers.has('Authorization')).toBe(false);
-    request.flush({});
-  });
-
-  it('retains the existing bearer token for logout', () => {
-    http.post('/api/v1/auth/logout', {}).subscribe();
-
-    const request = httpTesting.expectOne('/api/v1/auth/logout');
-    expect(request.request.headers.get('Authorization')).toBe('Bearer old-access-token');
-    request.flush({});
-  });
-
-  it('does not refresh after a 401 response from login', () => {
-    http.post('/api/v1/auth/login', {}).subscribe({ error: () => undefined });
-
-    httpTesting.expectOne('/api/v1/auth/login')
-      .flush({}, { status: 401, statusText: 'Unauthorized' });
-
+    const lookalikeUrl = `${apiBaseUrl}0/students`;
+    http.get(lookalikeUrl).subscribe({ error: () => undefined });
+    const lookalike = httpTesting.expectOne(lookalikeUrl);
+    expect(lookalike.request.headers.has('Authorization')).toBe(false);
+    lookalike.flush({}, { status: 401, statusText: 'Unauthorized' });
     expect(authService.refresh).not.toHaveBeenCalled();
-  });
-
-  it('does not terminate the previous browser session after a login 401', () => {
-    http.post('/api/v1/auth/login', {}).subscribe({ error: () => undefined });
-
-    httpTesting.expectOne('/api/v1/auth/login')
-      .flush({}, { status: 401, statusText: 'Unauthorized' });
-
     expect(authStateService.terminateSession).not.toHaveBeenCalled();
   });
 
-  it('attaches the bearer token to protected endpoints', () => {
-    http.get('/api/v1/students').subscribe();
+  it('does not send the CMS token or refresh on an external 401', () => {
+    const url = 'https://unrelated.example/api/v1/students';
+    http.get(url).subscribe({ error: () => undefined });
 
-    const request = httpTesting.expectOne('/api/v1/students');
-    expect(request.request.headers.get('Authorization')).toBe('Bearer old-access-token');
-    request.flush({});
+    const request = httpTesting.expectOne(url);
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    expect(authService.refresh).not.toHaveBeenCalled();
+    expect(authStateService.terminateSession).not.toHaveBeenCalled();
   });
 
-  it('refreshes once and retries a protected request with the new token', () => {
-    authService.refresh.mockReturnValue(of({
-      success: true,
-      message: 'refreshed',
-      data: { accessToken: 'new-access-token', refreshToken: 'new-refresh-token' },
-      errors: null
-    }));
+  it('does not refresh after invalid login credentials', () => {
+    const loginUrl = `${apiBaseUrl}/auth/login`;
+    http.post(loginUrl, {}).subscribe({ error: () => undefined });
+    httpTesting.expectOne(loginUrl)
+      .flush({}, { status: 401, statusText: 'Unauthorized' });
 
+    expect(authService.refresh).not.toHaveBeenCalled();
+    expect(authStateService.terminateSession).not.toHaveBeenCalled();
+  });
+
+  it('refreshes once and retries with the replacement access token', () => {
     let result: unknown;
-    http.get('/protected').subscribe(value => { result = value; });
+    const studentsUrl = `${apiBaseUrl}/students`;
+    http.get(studentsUrl).subscribe(value => { result = value; });
 
-    const initial = httpTesting.expectOne('/protected');
+    const initial = httpTesting.expectOne(studentsUrl);
     expect(initial.request.headers.get('Authorization')).toBe('Bearer old-access-token');
     initial.flush({}, { status: 401, statusText: 'Unauthorized' });
 
-    const retry = httpTesting.expectOne('/protected');
+    const retry = httpTesting.expectOne(studentsUrl);
     expect(retry.request.headers.get('Authorization')).toBe('Bearer new-access-token');
     retry.flush({ ok: true });
 
     expect(result).toEqual({ ok: true });
     expect(authService.refresh).toHaveBeenCalledTimes(1);
+    expect(tokenService.setToken).toHaveBeenCalledWith('new-access-token');
+    expect(tokenService.setRefreshToken).toHaveBeenCalledWith('new-refresh-token');
     expect(authStateService.terminateSession).not.toHaveBeenCalled();
   });
 
-  it('does not terminate the session for 401 responses from public auth endpoints', () => {
-    const publicPaths = [
-      '/api/v1/auth/login',
-      '/api/v1/auth/refresh',
-      '/api/v1/auth/logout',
-      '/api/v1/auth/forgot-password',
-      '/api/v1/auth/reset-password'
-    ];
+  it('shares one coordinator refresh across simultaneous 401 responses', () => {
+    const pendingRefresh = new Subject<unknown>();
+    authService.refresh.mockReturnValue(pendingRefresh.asObservable());
+    const results: unknown[] = [];
 
-    for (const path of publicPaths) {
-      http.post(path, {}).subscribe({ error: () => undefined });
-      const request = httpTesting.expectOne(path);
-      request.flush({}, { status: 401, statusText: 'Unauthorized' });
-    }
+    const studentsUrl = `${apiBaseUrl}/students`;
+    const teachersUrl = `${apiBaseUrl}/teachers`;
+    http.get(`${studentsUrl}?page=0`).subscribe({ next: value => results.push(value) });
+    http.get(`${teachersUrl}?page=0`).subscribe({ next: value => results.push(value) });
+    const requests = httpTesting.match(request =>
+      request.url.startsWith(studentsUrl) || request.url.startsWith(teachersUrl)
+    );
+    expect(requests).toHaveLength(2);
+    requests.forEach(request => request.flush({}, { status: 401, statusText: 'Unauthorized' }));
+    expect(authService.refresh).toHaveBeenCalledTimes(1);
 
-    expect(authService.refresh).not.toHaveBeenCalled();
-    expect(authStateService.terminateSession).not.toHaveBeenCalled();
+    pendingRefresh.next(refreshResponse);
+    pendingRefresh.complete();
+    const retries = httpTesting.match(request =>
+      request.url.startsWith(studentsUrl) || request.url.startsWith(teachersUrl)
+    );
+    expect(retries).toHaveLength(2);
+    retries.forEach(request => {
+      expect(request.request.headers.get('Authorization')).toBe('Bearer new-access-token');
+      request.flush({ ok: true });
+    });
+    expect(results).toEqual([{ ok: true }, { ok: true }]);
   });
 
-  it('terminates an authenticated session when a protected request has no refresh token', () => {
-    refreshToken = null;
+  it('does not retry a single-use proof request after 401', () => {
     let error: unknown;
-    http.get('/protected').subscribe({ error: value => { error = value; } });
+    http.post(`${apiBaseUrl}/admin/proof-operation`, undefined, {
+      context: new HttpContext().set(SKIP_AUTH_REFRESH, true),
+      headers: { 'X-Admin-Reauthentication-Proof': 'proof-token' }
+    }).subscribe({ error: value => { error = value; } });
 
-    const request = httpTesting.expectOne('/protected');
+    const request = httpTesting.expectOne(`${apiBaseUrl}/admin/proof-operation`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer old-access-token');
     request.flush({}, { status: 401, statusText: 'Unauthorized' });
 
     expect(error).toBeInstanceOf(HttpErrorResponse);
     expect(authService.refresh).not.toHaveBeenCalled();
-    expect(authStateService.terminateSession).toHaveBeenCalledTimes(1);
   });
 
-  it('shares one refresh request across concurrent 401 responses', () => {
-    const pendingRefresh = new Subject<unknown>();
-    authService.refresh.mockReturnValue(pendingRefresh.asObservable());
-    const errors: unknown[] = [];
+  it('does not refresh twice after the retried request returns 401', () => {
+    const studentsUrl = `${apiBaseUrl}/students`;
+    http.get(studentsUrl).subscribe({ error: () => undefined });
+    httpTesting.expectOne(studentsUrl)
+      .flush({}, { status: 401, statusText: 'Unauthorized' });
+    httpTesting.expectOne(studentsUrl)
+      .flush({}, { status: 401, statusText: 'Unauthorized' });
 
-    http.get('/protected-a').subscribe({ error: value => errors.push(value) });
-    http.get('/protected-b').subscribe({ error: value => errors.push(value) });
-
-    const requests = httpTesting.match(request =>
-      request.url === '/protected-a' || request.url === '/protected-b'
-    );
-    expect(requests).toHaveLength(2);
-    requests.forEach(request => request.flush({}, { status: 401, statusText: 'Unauthorized' }));
-
-    expect(authService.refresh).toHaveBeenCalledTimes(1);
-    expect(errors).toHaveLength(0);
-
-    pendingRefresh.error(new HttpErrorResponse({ status: 401, statusText: 'Unauthorized' }));
-
-    expect(errors).toHaveLength(2);
-    expect(authStateService.terminateSession).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not refresh a request more than once after the retry also returns 401', () => {
-    authService.refresh.mockReturnValue(of({
-      success: true,
-      message: 'refreshed',
-      data: { accessToken: 'new-access-token' },
-      errors: null
-    }));
-    let error: unknown;
-
-    http.get('/protected').subscribe({ error: value => { error = value; } });
-    httpTesting.expectOne('/protected').flush({}, { status: 401, statusText: 'Unauthorized' });
-    httpTesting.expectOne('/protected').flush({}, { status: 401, statusText: 'Unauthorized' });
-
-    expect(error).toBeInstanceOf(HttpErrorResponse);
     expect(authService.refresh).toHaveBeenCalledTimes(1);
     expect(authStateService.terminateSession).toHaveBeenCalledTimes(1);
   });

@@ -66,9 +66,12 @@
         <!-- LOGO -->
         <div class="brand-logo">
           @if (receipt.logoPath) {
-            <img
-              [src]="getMediaUrl(receipt.logoPath)"
-              [alt]="receipt.institutionName + ' logo'">
+            <app-receipt-image
+              [mediaPath]="receipt.logoPath"
+              [receiptId]="receipt.id"
+              mediaOwner="admin"
+              mediaType="logo"
+              [alt]="receipt.institutionName + ' logo'" />
           } @else {
             <div class="logo-placeholder">
               {{ receipt.institutionName.charAt(0) }}
@@ -113,9 +116,7 @@
         <!-- BADGE -->
         @if (receipt.badgePath) {
           <div class="brand-badge">
-            <img
-              [src]="getMediaUrl(receipt.badgePath)"
-              alt="Institution badge">
+            <app-receipt-image [mediaPath]="receipt.badgePath" [receiptId]="receipt.id" mediaOwner="admin" mediaType="badge" alt="Institution badge" />
           </div>
         }
 
@@ -325,10 +326,13 @@
         <div class="signature-box">
 
           @if (receipt.signaturePath) {
-            <img
-              class="signature-image"
-              [src]="getMediaUrl(receipt.signaturePath)"
-              alt="Authorized signature">
+            <app-receipt-image
+              [mediaPath]="receipt.signaturePath"
+              [receiptId]="receipt.id"
+              mediaOwner="admin"
+              mediaType="signature"
+              alt="Authorized signature"
+              imageClass="signature-image" />
           }
 
           <div class="signature-line"></div>
@@ -349,9 +353,7 @@
         <!-- STAMP -->
         @if (receipt.stampPath) {
           <div class="stamp-box">
-            <img
-              [src]="getMediaUrl(receipt.stampPath)"
-              alt="Official stamp">
+            <app-receipt-image [mediaPath]="receipt.stampPath" [receiptId]="receipt.id" mediaOwner="admin" mediaType="stamp" alt="Official stamp" />
           </div>
         }
 

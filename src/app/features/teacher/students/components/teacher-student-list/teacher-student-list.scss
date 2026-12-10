@@ -393,6 +393,10 @@ tbody tr {
   }
 }
 
+.mobile-roll-number {
+  display: none;
+}
+
 // ======================================================
 // SECONDARY TEXT
 // ======================================================
@@ -1408,5 +1412,105 @@ tbody tr:last-child .action-menu-dropdown {
   .save-button,
   .confirm-delete-button {
     flex: 1;
+  }
+}
+
+@media (max-width: 900px) {
+  .table-wrapper {
+    overflow-x: visible;
+  }
+
+  table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    tbody {
+      display: grid;
+      gap: 10px;
+      padding: 10px;
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      background: #ffffff;
+    }
+
+    tbody tr:nth-child(odd),
+    tbody tr:nth-child(even),
+    tbody tr:hover {
+      background: #ffffff;
+    }
+
+    td {
+      min-width: 0;
+      padding: 7px 2px;
+      border: 0;
+      overflow-wrap: anywhere;
+    }
+
+    td:nth-child(2),
+    td:nth-child(3) {
+      display: none;
+    }
+
+    td:first-child {
+      grid-column: 1 / -1;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    td:nth-child(4)::before,
+    td:nth-child(5)::before,
+    td:nth-child(6)::before,
+    td:nth-child(7)::before {
+      display: block;
+      margin-bottom: 4px;
+      color: #64748b;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    td:nth-child(4)::before { content: 'Class'; }
+    td:nth-child(5)::before { content: 'Section'; }
+    td:nth-child(6)::before { content: 'Status'; }
+    td:nth-child(7)::before { content: 'Actions'; }
+
+    td:nth-child(7) {
+      justify-self: end;
+      text-align: right;
+    }
+  }
+
+  .student-cell {
+    min-width: 0;
+  }
+
+  .student-info strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-roll-number {
+    display: block;
   }
 }

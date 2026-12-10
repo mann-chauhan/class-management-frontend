@@ -11,27 +11,19 @@ import { ReceiptService } from '../../admin/fees/services/receipt.service';
 import { StudentFeeService } from '../../admin/fees/services/student-fee.service';
 import { StudentFee } from '../../admin/fees/models/student-fee.model';
 import { FeePayment } from '../../admin/fees/models/fee-payment.model';
-import { environment } from '../../../../environments/environment';
 import { InlineFeedbackComponent } from '../../../shared/components/inline-feedback/inline-feedback.component';
+import { ReceiptImageComponent } from '../../../shared/components/receipt-image/receipt-image.component';
 
 @Component({
   selector: 'app-student-fees',
   standalone: true,
-  imports: [CommonModule, InlineFeedbackComponent],
+  imports: [CommonModule, InlineFeedbackComponent, ReceiptImageComponent],
   templateUrl: './fees.html',
   styleUrl: './fees.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentFeesComponent {
 
-
-getReceiptImageUrl(path: string | null): string | null {
-  if (!path) {
-    return null;
-  }
-
-  return `${environment.apiBaseUrl.replace('/api/v1', '')}/${path.replace(/\\/g, '/')}`;
-}
 
   private readonly studentFeeService = inject(StudentFeeService);
   private readonly cdr = inject(ChangeDetectorRef);

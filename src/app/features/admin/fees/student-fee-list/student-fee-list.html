@@ -250,7 +250,7 @@
       </span>
 
       <strong>
-        {{ filteredStudentFees.length }}
+        {{ totalElements }}
       </strong>
 
     </div>
@@ -312,9 +312,9 @@
         </h2>
 
         <span>
-          {{ filteredStudentFees.length }}
+          {{ totalElements }}
           {{
-            filteredStudentFees.length === 1
+            totalElements === 1
               ? 'record'
               : 'records'
           }}
@@ -331,7 +331,7 @@
         Loading student fees...
       </div>
 
-    } @else if (filteredStudentFees.length === 0) {
+    } @else if (studentFees.length === 0) {
 
       <div class="empty-state">
 
@@ -418,7 +418,7 @@
 
               <tr>
 
-                <td class="student-identity-column">
+                <td class="student-identity-column" data-label="Student">
 
                   <div class="student-identity">
 
@@ -460,40 +460,41 @@
                 </td>
 
 
-                <td>
+                <td data-label="Class / Section">
                   {{ fee.className }} - {{ fee.sectionName }}
                 </td>
 
 
-                <td class="amount-column amount-secondary">
+                <td class="amount-column amount-secondary" data-label="Original">
                   ₹{{ fee.originalAmount | number:'1.0-2' }}
                 </td>
 
 
-                <td class="amount-column amount-secondary">
+                <td class="amount-column amount-secondary" data-label="Discount">
                   ₹{{ fee.discountAmount | number:'1.0-2' }}
                 </td>
 
 
-                <td class="amount-column amount-payable">
+                <td class="amount-column amount-payable" data-label="Payable">
                   ₹{{ fee.payableAmount | number:'1.0-2' }}
                 </td>
 
 
-                <td class="amount-column amount-paid">
+                <td class="amount-column amount-paid" data-label="Paid">
                   ₹{{ fee.paidAmount | number:'1.0-2' }}
                 </td>
 
 
                 <td
                   class="amount-column amount-remaining"
+                  data-label="Remaining"
                   [class.amount-remaining-due]="fee.status === 'REMAINING'"
                   [class.amount-remaining-unpaid]="fee.status === 'UNPAID'">
                   ₹{{ fee.remainingAmount | number:'1.0-2' }}
                 </td>
 
 
-                <td>
+                <td data-label="Status">
 
                   <span
                     class="status-badge"
@@ -508,7 +509,7 @@
 
                 <!-- ACTIONS -->
 
-                <td class="action-cell">
+                <td class="action-cell" data-label="Actions">
 
                   <div class="action-menu">
 
@@ -604,5 +605,15 @@
     }
 
   </section>
+
+  @if (totalElements > pageSize) {
+    <app-pagination
+      [currentPage]="page + 1"
+      [totalItems]="totalElements"
+      [pageSize]="pageSize"
+      [maxVisiblePages]="5"
+      (pageChange)="pageChange($event)">
+    </app-pagination>
+  }
 
 </main>

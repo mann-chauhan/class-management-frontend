@@ -33,7 +33,9 @@ export const API_ENDPOINTS = {
       `/students/${id}`,
 
     STATUS: (id: number) =>
-      `/students/${id}/status`
+      `/students/${id}/status`,
+
+    CREATION_AVAILABILITY: '/students/creation-availability'
   },
 
   FEE_STRUCTURES: {
@@ -95,7 +97,8 @@ FEE_PAYMENTS: {
 
   PROFILE: {
   BASE: '/profile',
-  CHANGE_PASSWORD: '/profile/password'
+  CHANGE_PASSWORD: '/profile/password',
+  UPDATE_INSTITUTION_CODE: '/profile/institution-code'
 },
 
   ADVERTISEMENTS: {

@@ -1,10 +1,12 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   EventEmitter,
   Output,
   inject
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   Observable,
@@ -65,6 +67,7 @@ export class StudentImportComponent {
 
   private readonly studentService = inject(StudentService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly branchService = inject(BranchService);
   private readonly boardMediumService = inject(BoardMediumService);
   private readonly schoolService = inject(SchoolService);
@@ -83,9 +86,9 @@ export class StudentImportComponent {
   downloadingTemplate = false;
 
   importing = false;
+  checkingCreationAvailability = false;
 
   importResult: StudentImportResult | null = null;
-  visibleCredentialRows = new Set<number>();
 
   validationResult: StudentImportValidationResponse | null = null;
 
@@ -258,20 +261,8 @@ export class StudentImportComponent {
         },
 
         error: (error) => {
-          console.error(
-            'Failed to validate student import:',
-            error
-          );
-
           this.validating = false;
-
-          const backendMessage =
-            error?.error?.message ||
-            error?.error?.error;
-
-          this.errorMessage =
-            backendMessage ||
-            'Failed to validate the Excel file. Please check the file and try again.';
+          this.errorMessage = this.validationFailureMessage(error);
           this.cdr.detectChanges();
 
         }
@@ -361,6 +352,7 @@ export class StudentImportComponent {
     if (
       !this.selectedFile ||
       this.importing ||
+      this.checkingCreationAvailability ||
       !this.validationResult ||
       this.validationResult.errorRows > 0 ||
       (
@@ -375,19 +367,42 @@ export class StudentImportComponent {
       return;
     }
 
-    this.importing = true;
+    const file = this.selectedFile;
+    const setupRequest = this.buildSetupRequest();
+    this.checkingCreationAvailability = true;
     this.clearCredentialState();
     this.clearMessages();
+    this.studentService.getStudentCreationAvailability()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => {
+          this.checkingCreationAvailability = false;
+          if (response?.data?.available !== true) {
+            this.errorMessage = 'Student Quick Access provisioning is unavailable. No import was started.';
+            this.cdr.detectChanges();
+            return;
+          }
+          this.submitImport(file, setupRequest);
+        },
+        error: error => {
+          this.checkingCreationAvailability = false;
+          this.errorMessage = this.creationReadinessFailureMessage(error);
+          this.cdr.detectChanges();
+        }
+      });
+  }
 
+  private submitImport(file: File, setupRequest: StudentImportSetupRequest): void {
+    this.importing = true;
     this.studentService
-      .importStudents(this.selectedFile, this.buildSetupRequest())
+      .importStudents(file, setupRequest)
       .subscribe({
         next: (response) => {
           this.importResult = response.data;
           this.importing = false;
 
           this.successMessage =
-            `${this.importResult.importedStudents} student(s) imported successfully.`;
+            `${this.importResult.importedStudents} student(s) imported successfully. Student Quick Access credentials were securely generated; Secret Codes are not included in this import result.`;
           this.feedbackService.show({
             kind: this.importResult.skippedStudents > 0 ? 'warning' : 'success',
             message: this.importResult.skippedStudents > 0
@@ -402,20 +417,8 @@ export class StudentImportComponent {
         },
 
         error: (error) => {
-          console.error(
-            'Failed to import students:',
-            error
-          );
-
           this.importing = false;
-
-          const backendMessage =
-            error?.error?.message ||
-            error?.error?.error;
-
-          this.errorMessage =
-            backendMessage ||
-            'Failed to import students. Please try again.';
+          this.errorMessage = this.importFailureMessage(error);
           this.cdr.detectChanges();
 
         }
@@ -819,51 +822,6 @@ this.getMapCandidates(issue).subscribe({
     this.closed.emit();
   }
 
-  toggleCredentialVisibility(index: number): void {
-    if (this.visibleCredentialRows.has(index)) {
-      this.visibleCredentialRows.delete(index);
-    } else {
-      this.visibleCredentialRows.add(index);
-    }
-  }
-
-  isCredentialVisible(index: number): boolean {
-    return this.visibleCredentialRows.has(index);
-  }
-
-  downloadCredentialsCsv(): void {
-    const students = this.importResult?.students ?? [];
-    if (students.length === 0) {
-      return;
-    }
-
-    const rows = [
-      ['Student Name', 'Email', 'Temporary Password'],
-      ...students.map(student => [
-        student.name,
-        student.email,
-        student.temporaryPassword
-      ])
-    ];
-    const csv = rows
-      .map(row => row.map(value => this.escapeCsvValue(value)).join(','))
-      .join('\r\n');
-    const url = URL.createObjectURL(
-      new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' })
-    );
-    const link = document.createElement('a');
-
-    try {
-      link.href = url;
-      link.download = 'student-login-credentials.csv';
-      document.body.appendChild(link);
-      link.click();
-    } finally {
-      link.remove();
-      URL.revokeObjectURL(url);
-    }
-  }
-
   trackError(
     index: number,
     error: StudentImportError
@@ -878,11 +836,66 @@ this.getMapCandidates(issue).subscribe({
 
   private clearCredentialState(): void {
     this.importResult = null;
-    this.visibleCredentialRows.clear();
   }
 
-  private escapeCsvValue(value: string | null | undefined): string {
-    return `"${String(value ?? '').replace(/"/g, '""')}"`;
+  private isQuickAccessUnavailableError(error: unknown): boolean {
+    const response = error as {
+      status?: unknown;
+      error?: { message?: unknown };
+    } | null;
+    return (response?.status === 503 && (
+      response.error?.message === 'Student Quick Access is temporarily unavailable' ||
+      response.error?.message === 'Student Quick Access is temporarily unavailable.'
+    )) || (response?.status === 409 &&
+      response.error?.message === 'Student Quick Access provisioning is disabled');
+  }
+
+  private creationReadinessFailureMessage(error: unknown): string {
+    const status = (error as { status?: unknown } | null)?.status;
+    if (status === 0) {
+      return 'Could not connect to the server to check student provisioning. No import was started.';
+    }
+    if (status === 401 || status === 403) {
+      return 'Your Admin session is unavailable or not authorized. No import was started.';
+    }
+    if (status === 503) {
+      return 'Student Quick Access provisioning is temporarily unavailable. No import was started.';
+    }
+    return 'Could not confirm student provisioning readiness. No import was started; retry the check.';
+  }
+
+  private validationFailureMessage(error: unknown): string {
+    const status = (error as { status?: unknown } | null)?.status;
+    if (status === 0) {
+      return 'Could not connect to the server to validate the Excel file.';
+    }
+    if (status === 400) {
+      return 'The Excel file could not be validated. Check that it follows the official template.';
+    }
+    if (status === 401 || status === 403) {
+      return 'Your Admin session is unavailable or not authorized to validate imports.';
+    }
+    return 'The Excel validation request failed. Please retry.';
+  }
+
+  private importFailureMessage(error: unknown): string {
+    if (this.isQuickAccessUnavailableError(error)) {
+      return 'Student Quick Access provisioning is temporarily unavailable. The import was rejected.';
+    }
+    const status = (error as { status?: unknown } | null)?.status;
+    if (status === 0) {
+      return 'The connection was lost during import. Check the Student List before retrying because the result could not be confirmed.';
+    }
+    if (status === 400) {
+      return 'The server rejected the import data or setup selections. Review them and validate the file again.';
+    }
+    if (status === 401 || status === 403) {
+      return 'Your Admin session is unavailable or not authorized to import students.';
+    }
+    if (status === 409) {
+      return 'The import conflicts with existing records. Review the Student List before retrying.';
+    }
+    return 'The server could not confirm the import result. Check the Student List before retrying.';
   }
 
   private resetFileSpecificState(): void {

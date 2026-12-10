@@ -1,13 +1,19 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
+  ElementRef,
   OnInit,
+  OnDestroy,
   inject,
-  HostListener
+  HostListener,
+  ViewChild
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, NavigationStart, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { StudentImportComponent } from '../student-import/student-import';
 import { ConfirmationDialogComponent } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.component';
 
@@ -25,7 +31,11 @@ import { Student } from '../models/student.model';
 import {
   BulkUpdateStudentRequest,
   BulkDeleteStudentsResponse,
-  StudentService
+  StudentService,
+  StudentExportCustomFilters,
+  StudentCredentialExportRequest,
+  StudentCredentialExportColumn,
+  StudentCredentialExportScope
 } from '../services/student.service';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import {
@@ -52,13 +62,13 @@ import { BranchService } from '../../academic/branches/services/branch.service';
 import { BoardMedium } from '../../academic/board-media/board-medium.model';
 import { BoardMediumService } from '../../academic/board-media/services/board-medium.service';
 
-import { AttendanceService } from '../../attendance/services/attendance.service';
-import { Attendance } from '../../attendance/models/attendance.model';
-
-import { StudentFeeService } from '../../fees/services/student-fee.service';
-import { StudentFee } from '../../fees/models/student-fee.model';
-
 import { StudentForm } from '../student-form/student-form';
+import { StudentLoginAccessService } from '../student-login-access/services/student-login-access.service';
+import { TokenService } from '../../../../core/auth/token.service';
+import {
+  StudentExportColumnGroup,
+  StudentExportDialogComponent
+} from './student-export-dialog';
 
 import {
   FormsModule,
@@ -73,9 +83,12 @@ interface StudentListRow extends Student {
   payableAmount: number;
   paidAmount: number;
   remainingAmount: number;
-  feeStatus: string;
+  feeStatus: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID';
 
   attendancePercentage: number;
+  revealedSecretCode?: string;
+  secretCodeLoading?: boolean;
+  credentialStatusLabel?: string;
 }
 
 type BulkValidationResult =
@@ -96,12 +109,14 @@ imports: [
   StudentQuickViewComponent,
   StudentForm,
   StudentImportComponent,
-  InlineFeedbackComponent
+  InlineFeedbackComponent,
+  StudentExportDialogComponent
 ],
   templateUrl: './student-list.html',
   styleUrl: './student-list.scss'
 })
-export class StudentList implements OnInit {
+export class StudentList implements OnInit, OnDestroy {
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -114,9 +129,13 @@ export class StudentList implements OnInit {
   private readonly schoolService = inject(SchoolService);
   private readonly branchService = inject(BranchService);
   private readonly boardMediumService = inject(BoardMediumService);
-  private readonly attendanceService = inject(AttendanceService);
-  private readonly studentFeeService = inject(StudentFeeService);
   private readonly feedbackService = inject(ActionFeedbackService);
+  private readonly loginAccessService = inject(StudentLoginAccessService);
+  private readonly tokenService = inject(TokenService);
+  private readonly revealTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private readonly pendingRevealRequests = new Map<number, Subscription>();
+  private revealGeneration = 0;
+  private navigationSubscription?: Subscription;
 
   editStudentId: number | null = null;
   editPopupOpen = false;
@@ -210,9 +229,78 @@ bulkEditableFields = [
   // =========================================================
 
   viewMode: 'table' | 'cards' = 'table';
+  private viewModeManuallySelected = false;
 
-  exportMenuOpen = false;
+  @ViewChild(StudentExportDialogComponent) private exportDialog?: StudentExportDialogComponent;
+  @ViewChild('exportPasswordDialog') private exportPasswordDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('exportTrigger') private exportTrigger?: ElementRef<HTMLButtonElement>;
+  exportDialogOpen = false;
   exporting = false;
+  exportErrorMessage = '';
+  exportScope: StudentCredentialExportScope = 'FILTERED';
+  exportCustomFilters: StudentExportCustomFilters = {};
+  exportStatusFilter: 'ALL' | 'ACTIVE' | 'INACTIVE' = 'ALL';
+  exportSecretCodeConfirmed = false;
+  exportPassword = '';
+  exportPasswordError = '';
+  exportPasswordBusy = false;
+  private pendingSensitiveExport: StudentCredentialExportRequest | null = null;
+  readonly exportColumnOptions: { key: StudentCredentialExportColumn; label: string; standard: boolean }[] = [
+    { key: 'STUDENT_NAME', label: 'Name', standard: true },
+    { key: 'ROLL_NUMBER', label: 'Roll Number', standard: true },
+    { key: 'SCHOOL', label: 'School', standard: true },
+    { key: 'ACADEMIC_YEAR', label: 'Academic Year', standard: true },
+    { key: 'CLASS', label: 'Class', standard: true },
+    { key: 'SECTION', label: 'Section', standard: true },
+    { key: 'STATUS', label: 'Student Status', standard: true },
+    { key: 'EMAIL', label: 'Email', standard: true },
+    { key: 'PHONE', label: 'Phone', standard: true },
+    { key: 'ALTERNATE_PHONE', label: 'Alternative Phone', standard: true },
+    { key: 'ADDRESS', label: 'Address', standard: true },
+    { key: 'ORIGINAL_FEE', label: 'Original Fee', standard: true },
+    { key: 'DISCOUNT_AMOUNT', label: 'Discount', standard: true },
+    { key: 'PAYABLE_AMOUNT', label: 'Payable', standard: true },
+    { key: 'PAID_AMOUNT', label: 'Paid', standard: true },
+    { key: 'REMAINING_AMOUNT', label: 'Remaining', standard: true },
+    { key: 'FEE_STATUS', label: 'Fee Status', standard: true },
+    { key: 'ATTENDANCE_PERCENTAGE', label: 'Attendance %', standard: true },
+    { key: 'INSTITUTION_CODE', label: 'Institution Code', standard: true },
+    { key: 'LOGIN_METHOD', label: 'Login Method', standard: true },
+    { key: 'CREDENTIAL_STATUS', label: 'Credential Status', standard: true },
+    { key: 'SECRET_CODE', label: 'Secret Code', standard: false }
+  ];
+  readonly exportColumnGroups: StudentExportColumnGroup[] = [
+    {
+      label: 'Student information',
+      columns: this.exportColumnOptions.filter(option =>
+        ['STUDENT_NAME', 'ROLL_NUMBER', 'SCHOOL', 'STATUS'].includes(option.key))
+    },
+    {
+      label: 'Academic information',
+      columns: this.exportColumnOptions.filter(option =>
+        ['ACADEMIC_YEAR', 'CLASS', 'SECTION', 'ATTENDANCE_PERCENTAGE'].includes(option.key))
+    },
+    {
+      label: 'Contact information',
+      columns: this.exportColumnOptions.filter(option =>
+        ['EMAIL', 'PHONE', 'ALTERNATE_PHONE', 'ADDRESS'].includes(option.key))
+    },
+    {
+      label: 'Fee information',
+      columns: this.exportColumnOptions.filter(option =>
+        ['ORIGINAL_FEE', 'DISCOUNT_AMOUNT', 'PAYABLE_AMOUNT', 'PAID_AMOUNT', 'REMAINING_AMOUNT', 'FEE_STATUS'].includes(option.key))
+    },
+    {
+      label: 'Login credentials',
+      columns: this.exportColumnOptions.filter(option =>
+        ['INSTITUTION_CODE', 'LOGIN_METHOD', 'CREDENTIAL_STATUS', 'SECRET_CODE'].includes(option.key))
+    }
+  ];
+  exportSelectedColumns: StudentCredentialExportColumn[] = [
+    'STUDENT_NAME', 'ROLL_NUMBER', 'SCHOOL', 'ACADEMIC_YEAR', 'CLASS', 'SECTION', 'STATUS',
+    'EMAIL', 'PHONE', 'ALTERNATE_PHONE', 'ADDRESS', 'ORIGINAL_FEE', 'DISCOUNT_AMOUNT',
+    'PAYABLE_AMOUNT', 'PAID_AMOUNT', 'REMAINING_AMOUNT', 'FEE_STATUS', 'ATTENDANCE_PERCENTAGE'
+  ];
 
   // =========================================================
   // FILTERS
@@ -276,6 +364,12 @@ bulkEditableFields = [
       label: 'Roll No.',
       width: '120px',
       sortable: true
+    },
+    {
+      key: 'secretCode',
+      label: 'Secret Code',
+      width: '190px',
+      type: 'secret-code'
     },
     {
       key: 'schoolName',
@@ -411,6 +505,7 @@ bulkEditableFields = [
   visibleColumnKeys: string[] = [
     'studentName',
     'rollNumber',
+    'secretCode',
     'schoolName',
     'academicYearName',
     'className',
@@ -504,6 +599,12 @@ bulkEditableFields = [
   // =========================================================
 
   ngOnInit(): void {
+    this.applyResponsiveViewDefault();
+    this.navigationSubscription = this.router.events?.subscribe(event => {
+      if (event instanceof NavigationStart) {
+        this.clearRevealedCodes();
+      }
+    });
     this.loadAcademicYears();
     this.loadClasses();
     this.loadStudents();
@@ -519,6 +620,124 @@ bulkEditableFields = [
         });
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.exportDialogOpen = false;
+    this.exportDialog?.close();
+    this.pendingSensitiveExport = null;
+    this.exportPassword = '';
+    this.exportPasswordError = '';
+    this.exportPasswordBusy = false;
+    this.exportPasswordDialog?.nativeElement.close();
+    this.clearRevealedCodes();
+    this.navigationSubscription?.unsubscribe();
+  }
+
+  onSecretCodeCellAction(event: { action: 'reveal' | 'hide' | 'copy'; row: StudentListRow }): void {
+    const row = event?.row;
+    if (!row || row.credentialStatus !== 'ACTIVE') return;
+    if (event.action === 'hide') {
+      this.hideSecretCode(row);
+    } else if (event.action === 'copy') {
+      void this.copySecretCode(row);
+    } else {
+      this.revealSecretCode(row);
+    }
+  }
+
+  private revealSecretCode(row: StudentListRow): void {
+    if (row.secretCodeLoading || row.revealedSecretCode) return;
+    const generation = this.revealGeneration;
+    this.updateSecretCodeState(row.id, { secretCodeLoading: true });
+    const request = this.loginAccessService.revealSecretCode(row.id).subscribe({
+      next: response => {
+        this.pendingRevealRequests.delete(row.id);
+        if (generation !== this.revealGeneration || !this.students.some(student => student.id === row.id)) return;
+        if (!/^\d{6}$/.test(response?.secretCode ?? '')) {
+          this.updateSecretCodeState(row.id, { secretCodeLoading: false });
+          this.feedbackService.show({ kind: 'error', message: 'Secret Code could not be verified.' });
+          return;
+        }
+        const expiresAt = this.tokenService.getPayload()?.exp;
+        const sessionRemainingMs = typeof expiresAt === 'number'
+          ? expiresAt * 1000 - Date.now()
+          : 30_000;
+        if (sessionRemainingMs <= 0) {
+          this.updateSecretCodeState(row.id, { secretCodeLoading: false });
+          return;
+        }
+        this.updateSecretCodeState(row.id, {
+          secretCodeLoading: false,
+          revealedSecretCode: response.secretCode
+        });
+        const timer = setTimeout(() => this.hideSecretCode(row), Math.min(30_000, sessionRemainingMs));
+        this.revealTimers.set(row.id, timer);
+      },
+      error: () => {
+        this.pendingRevealRequests.delete(row.id);
+        if (generation !== this.revealGeneration || !this.students.some(student => student.id === row.id)) return;
+        this.updateSecretCodeState(row.id, { secretCodeLoading: false });
+        this.feedbackService.show({ kind: 'error', message: 'Unable to reveal this Secret Code.' });
+      }
+    });
+    if (!request.closed) this.pendingRevealRequests.set(row.id, request);
+  }
+
+  private hideSecretCode(row: Pick<StudentListRow, 'id'>): void {
+    const request = this.pendingRevealRequests.get(row.id);
+    request?.unsubscribe();
+    this.pendingRevealRequests.delete(row.id);
+    const timer = this.revealTimers.get(row.id);
+    if (timer) clearTimeout(timer);
+    this.revealTimers.delete(row.id);
+    this.updateSecretCodeState(row.id, {
+      revealedSecretCode: undefined,
+      secretCodeLoading: false
+    });
+  }
+
+  private clearRevealedCodes(): void {
+    this.revealGeneration++;
+    for (const request of this.pendingRevealRequests.values()) request.unsubscribe();
+    this.pendingRevealRequests.clear();
+    for (const timer of this.revealTimers.values()) clearTimeout(timer);
+    this.revealTimers.clear();
+    this.students = this.students.map(row => ({
+      ...row,
+      revealedSecretCode: undefined,
+      secretCodeLoading: false
+    }));
+    this.cdr.markForCheck();
+  }
+
+  private updateSecretCodeState(
+    studentId: number,
+    changes: Partial<Pick<StudentListRow, 'revealedSecretCode' | 'secretCodeLoading'>>
+  ): void {
+    this.students = this.students.map(row => row.id === studentId
+      ? { ...row, ...changes }
+      : row);
+    this.cdr.markForCheck();
+  }
+
+  @HostListener('document:visibilitychange')
+  clearCodesWhenSessionExpires(): void {
+    if (document.visibilityState === 'visible' && !this.tokenService.hasToken()) {
+      this.clearRevealedCodes();
+    }
+  }
+
+  private async copySecretCode(row: StudentListRow): Promise<void> {
+    if (!row.revealedSecretCode || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(row.revealedSecretCode);
+      this.feedbackService.show({ kind: 'success', message: 'Secret Code copied.' });
+      this.cdr.markForCheck();
+    } catch {
+      this.feedbackService.show({ kind: 'error', message: 'Unable to copy the Secret Code.' });
+      this.cdr.markForCheck();
+    }
   }
 
   // =========================================================
@@ -599,6 +818,7 @@ bulkEditableFields = [
   // =========================================================
 
   loadStudents(): void {
+    this.clearRevealedCodes();
     this.loading = true;
     this.errorMessage = '';
 
@@ -613,15 +833,30 @@ bulkEditableFields = [
         this.selectedClassId ?? undefined,
         this.selectedSectionId ?? undefined,
         this.sortBy,
-        this.sortDirection
+        this.sortDirection,
+        undefined,
+        true
       )
       .subscribe({
         next: (response) => {
           const pageStudents = response.data.content;
 
           this.totalElements = response.data.totalElements;
-
-          this.loadCombinedStudentData(pageStudents);
+          this.students = pageStudents.map(student => ({
+            ...student,
+            enrollmentNumber: '',
+            originalFee: Number(student.originalFee ?? 0),
+            discountAmount: Number(student.discountAmount ?? 0),
+            payableAmount: Number(student.payableAmount ?? 0),
+            paidAmount: Number(student.paidAmount ?? 0),
+            paymentDiscountAmount: Number(student.paymentDiscountAmount ?? 0),
+            remainingAmount: Number(student.remainingAmount ?? 0),
+            feeStatus: student.feeStatus ?? 'UNPAID',
+            attendancePercentage: Number(student.attendancePercentage ?? 0),
+            credentialStatusLabel: this.credentialStatusLabel(student)
+          }));
+          this.loading = false;
+          this.cdr.detectChanges();
         },
 
         error: (error) => {
@@ -642,191 +877,16 @@ bulkEditableFields = [
       });
   }
 
-  private loadCombinedStudentData(
-    pageStudents: Student[]
-  ): void {
-    this.attendanceService.getAttendance().subscribe({
-      next: (attendanceResponse) => {
-        this.attendanceRecords =
-          attendanceResponse.data ?? [];
-
-        this.studentFeeService.getAll().subscribe({
-          next: (feeResponse) => {
-            this.studentFees =
-              feeResponse.data ?? [];
-
-            this.students =
-              pageStudents.map(student =>
-                this.buildStudentListRow(student)
-              );
-
-            this.loading = false;
-
-            this.cdr.detectChanges();
-          },
-
-          error: (error) => {
-            console.error(
-              'Failed to load student fees:'
-            );
-
-            this.studentFees = [];
-
-            this.students =
-              pageStudents.map(student =>
-                this.buildStudentListRow(student)
-              );
-
-            this.loading = false;
-
-            this.cdr.detectChanges();
-          }
-        });
-      },
-
-      error: (error) => {
-        console.error(
-          'Failed to load attendance:'
-        );
-
-        this.attendanceRecords = [];
-
-        this.studentFeeService.getAll().subscribe({
-          next: (feeResponse) => {
-            this.studentFees =
-              feeResponse.data ?? [];
-
-            this.students =
-              pageStudents.map(student =>
-                this.buildStudentListRow(student)
-              );
-
-            this.loading = false;
-
-            this.cdr.detectChanges();
-          },
-
-          error: () => {
-            this.studentFees = [];
-
-            this.students =
-              pageStudents.map(student =>
-                this.buildStudentListRow(student)
-              );
-
-            this.loading = false;
-
-            this.cdr.detectChanges();
-          }
-        });
-      }
-    });
+  private credentialStatusLabel(student: Student): string {
+    switch (student.credentialStatus) {
+      case 'ACTIVE': return 'Active';
+      case 'REVOKED': return 'Revoked';
+      case 'UNAVAILABLE': return 'Unavailable';
+      case 'LEGACY_REQUIRES_REPROVISIONING': return 'Reprovisioning Required';
+      case 'INELIGIBLE': return 'Unavailable';
+      default: return 'Not Provisioned';
+    }
   }
-
-  private buildStudentListRow(
-    student: Student
-  ): StudentListRow {
-
-    const attendanceRecords =
-      this.attendanceRecords.filter(
-        record => record.studentId === student.id
-      );
-
-    const presentCount =
-      attendanceRecords.filter(
-        record => record.status === 'PRESENT'
-      ).length;
-
-    const absentCount =
-      attendanceRecords.filter(
-        record => record.status === 'ABSENT'
-      ).length;
-
-    const attendanceTotal =
-      presentCount + absentCount;
-
-    const attendancePercentage =
-      attendanceTotal > 0
-        ? Number(
-          (
-            presentCount /
-            attendanceTotal *
-            100
-          ).toFixed(1)
-        )
-        : 0;
-
-    const fees =
-      this.studentFees.filter(
-        fee => fee.studentId === student.id
-      );
-
-    const originalFee =
-      fees.reduce(
-        (sum, fee) =>
-          sum + Number(fee.originalAmount || 0),
-        0
-      );
-
-    const discountAmount =
-      fees.reduce(
-        (sum, fee) =>
-          sum + Number(fee.discountAmount || 0),
-        0
-      );
-
-    const payableAmount =
-      fees.reduce(
-        (sum, fee) =>
-          sum + Number(fee.payableAmount || 0),
-        0
-      );
-
-    const paidAmount =
-      fees.reduce(
-        (sum, fee) =>
-          sum + Number(fee.paidAmount || 0),
-        0
-      );
-
-    const remainingAmount =
-      Math.max(
-        payableAmount - paidAmount,
-        0
-      );
-
-    const feeStatus =
-      payableAmount <= 0
-        ? 'UNPAID'
-        : paidAmount >= payableAmount
-          ? 'PAID'
-          : paidAmount > 0
-            ? 'PARTIALLY_PAID'
-            : 'UNPAID';
-
-    const enrollmentNumber =
-      fees[0]?.studentId === student.id
-        ? ''
-        : '';
-
-    return {
-      ...student,
-
-      enrollmentNumber,
-
-      originalFee,
-      discountAmount,
-      payableAmount,
-      paidAmount,
-      remainingAmount,
-      feeStatus,
-
-      attendancePercentage
-    };
-  }
-
-  private attendanceRecords: Attendance[] = [];
-  private studentFees: StudentFee[] = [];
 
   // =========================================================
   // SEARCH
@@ -962,7 +1022,7 @@ get selectedStudentCount(): number {
 }
 
 get bulkDeleteExpectedPhrase(): string {
-  return `DELETE ${this.pendingBulkDeleteIds.length} STUDENTS AND ALL LINKED DATA`;
+  return `DELETE ${this.pendingBulkDeleteIds.length} ELIGIBLE STUDENTS`;
 }
 
 get canConfirmBulkDelete(): boolean {
@@ -1066,9 +1126,10 @@ confirmBulkDelete(): void {
       this.closeUnconfirmedBulkDelete();
       this.loadStudents();
     },
-    error: () => {
-      this.bulkDeleteError =
-        'Failed to delete the selected students. Please try again.';
+    error: (error: unknown) => {
+      this.bulkDeleteError = this.isFinancialHistoryDeletionError(error)
+        ? 'One or more selected students have fee history. Deactivate them to preserve payments and receipts; remove them from this deletion selection.'
+        : 'Failed to delete the selected students. Please try again.';
       this.cdr.detectChanges();
     }
   });
@@ -1598,6 +1659,8 @@ private closeUnconfirmedBulkEdit(): void {
       return;
     }
 
+    this.clearRevealedCodes();
+
     const newStatus =
       !student.isActive;
 
@@ -1643,7 +1706,7 @@ private closeUnconfirmedBulkEdit(): void {
       'Delete Student?';
 
     this.confirmationMessage =
-      `Are you sure you want to delete ${student.name}?`;
+      `Permanently delete ${student.name}? Students with fee history must be deactivated instead so their payments and receipts remain available.`;
 
     this.confirmationConfirmLabel =
       'Delete';
@@ -1737,6 +1800,7 @@ private closeUnconfirmedBulkEdit(): void {
         )
         .subscribe({
           next: () => {
+            this.hideSecretCode(student);
             this.students = this.students.filter(item => item.id !== student.id);
             this.totalElements = Math.max(0, this.totalElements - 1);
 
@@ -1749,9 +1813,10 @@ private closeUnconfirmedBulkEdit(): void {
             this.cdr.detectChanges();
           },
 
-          error: () => {
-            this.errorMessage =
-              'Failed to delete student. Please try again.';
+          error: (error: unknown) => {
+            this.errorMessage = this.isFinancialHistoryDeletionError(error)
+              ? 'This student has fee history. Deactivate the student to preserve payments and receipts.'
+              : 'Failed to delete student. Please try again.';
 
             this.clearConfirmation();
 
@@ -1759,6 +1824,11 @@ private closeUnconfirmedBulkEdit(): void {
           }
         });
     }
+  }
+
+  private isFinancialHistoryDeletionError(error: unknown): boolean {
+    return (error as { error?: { code?: string } } | null)?.error?.code
+      === 'STUDENT_FINANCIAL_HISTORY';
   }
 
   // =========================================================
@@ -1792,226 +1862,201 @@ private closeUnconfirmedBulkEdit(): void {
     mode: 'table' | 'cards'
   ): void {
     this.viewMode = mode;
+    this.viewModeManuallySelected = true;
+  }
+
+  @HostListener('window:resize')
+  onViewportResize(): void {
+    if (!this.viewModeManuallySelected) {
+      this.applyResponsiveViewDefault();
+    }
+  }
+
+  private applyResponsiveViewDefault(): void {
+    if (typeof window !== 'undefined') {
+      this.viewMode = window.innerWidth <= 900 ? 'cards' : 'table';
+    }
   }
 
   // =========================================================
   // EXPORT
   // =========================================================
 
-  toggleExportMenu(): void {
-    this.exportMenuOpen = !this.exportMenuOpen;
+  openExportDialog(): void {
+    if (!this.exportDialog || this.exporting) return;
+    this.exportErrorMessage = '';
+    this.exportSecretCodeConfirmed = false;
+    this.exportDialog.open();
+    this.exportDialogOpen = true;
+    this.cdr.markForCheck();
   }
 
-  closeExportMenu(): void {
-    this.exportMenuOpen = false;
+  closeExportDialog(): void {
+    this.exportDialog?.close();
+    this.finishExportDialogClose();
+  }
+
+  onExportDialogClosed(): void {
+    this.finishExportDialogClose();
+  }
+
+  clearExportError(): void {
+    this.exportErrorMessage = '';
+  }
+
+  private finishExportDialogClose(): void {
+    this.cancelExportPassword();
+    if (!this.exportDialogOpen) return;
+    this.exportDialogOpen = false;
+    this.exportSecretCodeConfirmed = false;
+    this.exportErrorMessage = '';
+    this.cdr.markForCheck();
+    this.exportTrigger?.nativeElement.focus();
+  }
+
+  isExportColumnSelected(key: StudentCredentialExportColumn): boolean {
+    return this.exportSelectedColumns.includes(key);
+  }
+
+  toggleExportColumn(key: StudentCredentialExportColumn): void {
+    this.exportErrorMessage = '';
+    if (this.isExportColumnSelected(key)) {
+      this.exportSelectedColumns = this.exportSelectedColumns.filter(item => item !== key);
+      if (key === 'SECRET_CODE') this.exportSecretCodeConfirmed = false;
+      return;
+    }
+    this.exportSelectedColumns = [...this.exportSelectedColumns, key];
+    if (key === 'SECRET_CODE') this.exportSecretCodeConfirmed = false;
+  }
+
+  selectAllStandardExportColumns(): void {
+    this.exportErrorMessage = '';
+    this.exportSelectedColumns = this.exportColumnOptions
+      .filter(option => option.standard)
+      .map(option => option.key);
+    this.exportSecretCodeConfirmed = false;
+  }
+
+  clearExportSelection(): void {
+    this.exportErrorMessage = '';
+    this.exportSelectedColumns = [];
+    this.exportSecretCodeConfirmed = false;
+  }
+
+  get secretCodeExportSelected(): boolean {
+    return this.exportSelectedColumns.includes('SECRET_CODE');
   }
 
   exportStudentsCsv(): void {
-    this.exportMenuOpen = false;
-
     if (this.exporting) {
       return;
     }
+    if (!this.exportSelectedColumns.length) {
+      this.exportErrorMessage = 'Choose at least one export column.';
+      return;
+    }
+    if (this.exportScope === 'SELECTED' && !this.selectedStudentIds.length) {
+      this.exportErrorMessage = 'Select one or more students first.';
+      return;
+    }
+    if (this.secretCodeExportSelected && !this.exportSecretCodeConfirmed) {
+      this.exportErrorMessage = 'Confirm the confidential Secret Code export before downloading.';
+      return;
+    }
 
-    this.exporting = true;
-    this.errorMessage = '';
+    this.clearRevealedCodes();
 
-    this.studentService
-      .getStudentsForExport(
-        this.search,
-        this.selectedAcademicYearId ?? undefined,
-        this.selectedClassId ?? undefined,
-        this.selectedSectionId ?? undefined
-      )
+    this.exportErrorMessage = '';
+    const scope = this.exportScope;
+    const active = this.exportStatusFilter === 'ALL'
+      ? null : this.exportStatusFilter === 'ACTIVE';
+    const request: StudentCredentialExportRequest = {
+      scope,
+      customFilters: scope === 'CUSTOM' ? { ...this.exportCustomFilters } : undefined,
+      studentIds: scope === 'SELECTED' ? [...this.selectedStudentIds] : undefined,
+      search: scope === 'FILTERED' ? this.search : undefined,
+      academicYearId: scope === 'FILTERED' ? this.selectedAcademicYearId : undefined,
+      classId: scope === 'FILTERED' ? this.selectedClassId : undefined,
+      sectionId: scope === 'FILTERED' ? this.selectedSectionId : undefined,
+      active: scope === 'FILTERED' ? active : undefined,
+      columns: [...this.exportSelectedColumns],
+      format: 'CSV' as const
+    };
+
+    if (this.secretCodeExportSelected) {
+      this.pendingSensitiveExport = request;
+      this.exportPassword = '';
+      this.exportPasswordError = '';
+      this.exportPasswordDialog?.nativeElement.showModal();
+      this.cdr.markForCheck();
+      return;
+    }
+    this.startExport(request);
+  }
+
+  cancelExportPassword(): void {
+    if (this.exportPasswordBusy) return;
+    this.exportPasswordDialog?.nativeElement.close();
+    this.pendingSensitiveExport = null;
+    this.exportPassword = '';
+    this.exportPasswordError = '';
+    this.cdr.markForCheck();
+  }
+
+  confirmExportPassword(): void {
+    const request = this.pendingSensitiveExport;
+    if (!request || !this.exportPassword || this.exportPasswordBusy) return;
+    this.exportPasswordBusy = true;
+    const password = this.exportPassword;
+    this.exportPassword = '';
+    this.studentService.reauthenticateCredentialExport(password, request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response) => {
-          const students = response.data.content;
-
-          this.loadCombinedStudentDataForExport(students);
-
-          this.exporting = false;
-          this.cdr.detectChanges();
-        },
-
-        error: (error) => {
-          console.error('Failed to delete student.');
-
-          this.exporting = false;
-          this.errorMessage =
-            'Failed to export students. Please try again.';
-
-          this.cdr.detectChanges();
-        }
+      next: response => {
+        this.exportPasswordBusy = false;
+        this.pendingSensitiveExport = null;
+        this.exportPasswordDialog?.nativeElement.close();
+        this.startExport(request, response.proof);
+      },
+      error: () => {
+        this.exportPasswordBusy = false;
+        this.exportPasswordError = 'Unable to verify your password. Check it and try again.';
+        this.cdr.markForCheck();
+      }
       });
   }
 
-  private loadCombinedStudentDataForExport(
-    students: Student[]
-  ): void {
-    this.attendanceService.getAttendance().subscribe({
-      next: attendanceResponse => {
-        this.attendanceRecords =
-          attendanceResponse.data ?? [];
-
-        this.studentFeeService.getAll().subscribe({
-          next: feeResponse => {
-            this.studentFees =
-              feeResponse.data ?? [];
-
-            const rows = students.map(student =>
-              this.buildStudentListRow(student)
-            );
-
-            this.downloadStudentsCsv(rows);
-          },
-
-          error: () => {
-            this.studentFees = [];
-
-            const rows = students.map(student =>
-              this.buildStudentListRow(student)
-            );
-
-            this.downloadStudentsCsv(rows);
-          }
-        });
+  private startExport(request: StudentCredentialExportRequest, proof?: string): void {
+    this.exporting = true;
+    this.cdr.markForCheck();
+    this.studentService.exportStudentsCsv(request, proof)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+      next: blob => {
+        this.downloadExportBlob(blob);
+        this.exporting = false;
+        this.exportSecretCodeConfirmed = false;
+        this.feedbackService.show({ kind: 'success', message: 'Student CSV downloaded.' });
+        this.closeExportDialog();
+        this.cdr.markForCheck();
       },
-
       error: () => {
-        this.attendanceRecords = [];
-
-        this.studentFeeService.getAll().subscribe({
-          next: feeResponse => {
-            this.studentFees =
-              feeResponse.data ?? [];
-
-            const rows = students.map(student =>
-              this.buildStudentListRow(student)
-            );
-
-            this.downloadStudentsCsv(rows);
-          },
-
-          error: () => {
-            this.studentFees = [];
-
-            const rows = students.map(student =>
-              this.buildStudentListRow(student)
-            );
-
-            this.downloadStudentsCsv(rows);
-          }
-        });
+        this.exporting = false;
+        this.exportErrorMessage = 'Failed to export students. Please review the selection and try again.';
+        this.cdr.markForCheck();
       }
-    });
+      });
   }
 
-  private downloadStudentsCsv(
-    students: StudentListRow[]
-  ): void {
-    const headers = [
-      'Name',
-      'Roll No.',
-      'School',
-      'Academic Year',
-      'Class',
-      'Section',
-      'Status',
-      'Email',
-      'Phone',
-      'Alternative Phone',
-      'Address',
-      'Original Fee (₹)',
-      'Discount (₹)',
-      'Payable (₹)',
-      'Paid (₹)',
-      'Remaining (₹)',
-      'Fee Status',
-      'Attendance %'
-    ];
-
-    const rows = students.map(student => [
-      student.name,
-      student.rollNumber ?? '',
-      student.schoolName ?? 'No School',
-      student.academicYearName ?? '',
-      student.className ?? '',
-      student.sectionName ?? '',
-      student.isActive ? 'Active' : 'Inactive',
-      student.email ?? '',
-      student.phone ?? '',
-      student.alternatePhone ?? '',
-      student.address ?? '',
-      student.originalFee ?? 0,
-      student.discountAmount ?? 0,
-      student.payableAmount ?? 0,
-      student.paidAmount ?? 0,
-      student.remainingAmount ?? 0,
-      this.formatFeeStatus(student.feeStatus),
-      `${student.attendancePercentage ?? 0}%`
-    ]);
-
-    const csv = [
-      headers,
-      ...rows
-    ]
-      .map(row =>
-        row
-          .map(value => this.escapeCsvValue(value))
-          .join(',')
-      )
-      .join('\r\n');
-
-    const blob = new Blob(
-      ['\uFEFF' + csv],
-      {
-        type: 'text/csv;charset=utf-8;'
-      }
-    );
-
+  private downloadExportBlob(blob: Blob): void {
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement('a');
-
     link.href = url;
     link.download = `students-${this.getExportDate()}.csv`;
-
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
-
-    URL.revokeObjectURL(url);
-  }
-
-  private formatFeeStatus(status: string): string {
-    switch (status) {
-      case 'PAID':
-        return 'Paid';
-
-      case 'PARTIALLY_PAID':
-        return 'Partially Paid';
-
-      case 'UNPAID':
-        return 'Unpaid';
-
-      default:
-        return status ?? '';
-    }
-  }
-
-  private escapeCsvValue(value: string | number | null | undefined): string {
-    const text = String(value ?? '');
-
-    if (
-      text.includes(',') ||
-      text.includes('"') ||
-      text.includes('\n') ||
-      text.includes('\r')
-    ) {
-      return `"${text.replace(/"/g, '""')}"`;
-    }
-
-    return text;
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   private getExportDate(): string {
@@ -2058,15 +2103,6 @@ private closeUnconfirmedBulkEdit(): void {
       '/admin/students',
       studentId
     ]);
-  }
-
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent): void {
-    const target = event.target as HTMLElement;
-
-    if (!target.closest('.export-wrapper')) {
-      this.exportMenuOpen = false;
-    }
   }
 
   private formatCurrency(value: number): string {

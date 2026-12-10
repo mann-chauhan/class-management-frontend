@@ -127,7 +127,7 @@
           <div class="form-field">
 
             <label for="email">
-              Email
+              Email (Optional)
             </label>
 
             <input
@@ -195,32 +195,9 @@
           }
 
 
-          <!-- PASSWORD -->
-
-          @if (!isEditMode) {
-
-            <div class="form-field">
-
-              <label for="password">
-                Password
-              </label>
-
-              <input
-                id="password"
-                type="password"
-                formControlName="password"
-                placeholder="Enter password"
-              />
-
-              @if (isFieldInvalid('password')) {
-                <small class="field-error">
-                  {{ getFieldError('password') }}
-                </small>
-              }
-
-            </div>
-
-          }
+          <p class="form-help">
+            Student login access is generated automatically.
+          </p>
 
 
           <!-- ROLL NUMBER -->

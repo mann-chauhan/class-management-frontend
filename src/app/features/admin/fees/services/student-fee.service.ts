@@ -3,7 +3,7 @@ import { HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { ApiResponse } from '../models/fee-structure.model';
-import { StudentFee } from '../models/student-fee.model';
+import { StudentFee, StudentFeePage } from '../models/student-fee.model';
 import { FeePayment } from '../models/fee-payment.model';
 
 import { ApiService } from '../../../../core/services/api.service';
@@ -19,6 +19,39 @@ export class StudentFeeService {
   // =========================================================
   // STUDENT FEES
   // =========================================================
+
+  getAdminPage(request: {
+    academicYearId?: number;
+    classId?: number;
+    search: string;
+    status: string;
+    feeRange: string;
+    sortField: string;
+    sortDirection: string;
+    page: number;
+    size: number;
+  }): Observable<ApiResponse<StudentFeePage>> {
+    let params = new HttpParams()
+      .set('search', request.search)
+      .set('status', request.status)
+      .set('feeRange', request.feeRange)
+      .set('sortField', request.sortField)
+      .set('sortDirection', request.sortDirection)
+      .set('page', request.page)
+      .set('size', request.size);
+
+    if (request.academicYearId !== undefined) {
+      params = params.set('academicYearId', request.academicYearId);
+    }
+    if (request.classId !== undefined) {
+      params = params.set('classId', request.classId);
+    }
+
+    return this.api.get<ApiResponse<StudentFeePage>>(
+      `${API_ENDPOINTS.STUDENT_FEES.BASE}/page`,
+      params
+    );
+  }
 
   getAll(
     academicYearId?: number

@@ -28,3 +28,14 @@ export interface StudentFee {
 
   status: 'PAID' | 'REMAINING' | 'UNPAID';
 }
+
+export interface StudentFeePage {
+  content: StudentFee[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  totalPayable: number;
+  totalPaid: number;
+  totalRemaining: number;
+}

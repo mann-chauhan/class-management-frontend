@@ -142,6 +142,7 @@
                   <td>{{ mark.rollNumber || '—' }}</td>
                   <td>{{ mark.enrollmentNumber }}</td>
                   <td>
+                    <span class="mobile-field-label">Status</span>
                     <span
                       class="status-badge"
                       [class.status-pending]="mark.markStatus === 'PENDING'"
@@ -153,10 +154,12 @@
                     >{{ statusLabel(mark.markStatus) }}</span>
                   </td>
                   <td>
+                    <span class="mobile-field-label">Marks</span>
                     @if (canEnterScore(mark)) {
                       <input
                         class="score-input"
                         type="number"
+                        inputmode="decimal"
                         [name]="'score-' + mark.candidateId"
                         [ngModel]="mark.score"
                         (ngModelChange)="onScoreChange(mark, $event)"

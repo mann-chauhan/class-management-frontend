@@ -76,8 +76,7 @@ export interface TeacherStudentQuery {
 
 export interface CreateStudentRequest {
   name: string;
-  email: string;
-  password: string;
+  email?: string | null;
   phone?: string;
   alternatePhone?: string;
   address?: string;

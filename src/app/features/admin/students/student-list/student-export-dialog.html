@@ -1,0 +1,180 @@
+<dialog #dialog id="studentExportDialog" class="student-export-dialog" aria-modal="true"
+  aria-labelledby="studentExportTitle" aria-describedby="studentExportDescription"
+  (cancel)="onDialogCancel($event)" (close)="onDialogClosed()" (click)="onBackdropClick($event)">
+  <header class="export-modal-header">
+    <div class="export-modal-heading">
+      <span class="export-modal-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12m0 0 4-4m-4 4-4-4" />
+          <path d="M5 16v4h14v-4" />
+        </svg>
+      </span>
+      <div>
+        <h2 id="studentExportTitle">Export Students</h2>
+        <p id="studentExportDescription">Customize your student data download.</p>
+      </div>
+    </div>
+    <button type="button" class="export-modal-close" aria-label="Close export dialog"
+      (click)="close()">×</button>
+  </header>
+
+  <div class="export-modal-body">
+    <section class="export-modal-section" aria-labelledby="exportScopeTitle">
+      <div class="export-section-heading">
+        <div>
+          <h3 id="exportScopeTitle">Download scope</h3>
+          <p>Choose which students to include.</p>
+        </div>
+      </div>
+      <div class="export-scope-options">
+        <label class="export-scope-option" [class.selected]="scope === 'INSTITUTION'">
+          <input type="radio" name="studentExportScope" value="INSTITUTION" [ngModel]="scope"
+            (ngModelChange)="selectScope($event)" [disabled]="exporting" />
+          <span><strong>All students</strong><small>In my institution</small></span>
+        </label>
+        <label class="export-scope-option" [class.selected]="scope === 'FILTERED'">
+          <input type="radio" name="studentExportScope" value="FILTERED" [ngModel]="scope"
+            (ngModelChange)="selectScope($event)" [disabled]="exporting" />
+          <span><strong>Current filters</strong><small>Match the active list filters</small></span>
+        </label>
+        <label class="export-scope-option" [class.selected]="scope === 'SELECTED'"
+          [class.disabled]="!selectedStudentCount">
+          <input type="radio" name="studentExportScope" value="SELECTED" [ngModel]="scope"
+            (ngModelChange)="selectScope($event)"
+            [disabled]="exporting || !selectedStudentCount" />
+          <span><strong>Selected students</strong>
+            <small>{{ selectedStudentCount ? selectedStudentCount + ' selected' : 'Select students in the list first' }}</small>
+          </span>
+        </label>
+        <label class="export-scope-option" [class.selected]="scope === 'CUSTOM'">
+          <input type="radio" name="studentExportScope" value="CUSTOM" [ngModel]="scope"
+            (ngModelChange)="selectScope($event)" [disabled]="exporting" />
+          <span><strong>Custom filters</strong><small>Choose criteria for this export</small></span>
+        </label>
+      </div>
+
+      @if (scope === 'CUSTOM') {
+        <div class="export-custom-filters" [attr.aria-busy]="optionsLoading || countLoading">
+          @if (optionsLoading) { <p role="status">Loading filter options…</p> }
+          @if (options) {
+            <fieldset [disabled]="exporting" class="export-filter-grid">
+              <app-searchable-selector label="Academic Year" placeholder="All academic years" [multiple]="false"
+                [options]="academicOptions('academicYears')" [values]="customFilters.academicYearId ? [customFilters.academicYearId] : []"
+                [disabled]="exporting" [loading]="optionsLoading" (valuesChange)="updateYear($event)" />
+              <app-searchable-selector label="Classes" placeholder="All classes" [options]="academicOptions('classes')"
+                [values]="customFilters.classIds ?? []" [disabled]="exporting" (valuesChange)="updateValues('classIds', $event)" />
+              <app-searchable-selector label="Sections" placeholder="All sections" [options]="academicOptions('sections')"
+                [values]="customFilters.sectionIds ?? []" [disabled]="exporting" (valuesChange)="updateValues('sectionIds', $event)" />
+              <app-searchable-selector label="Schools" placeholder="All schools" [options]="academicOptions('schools')"
+                [values]="customFilters.schoolIds ?? []" [disabled]="exporting" (valuesChange)="updateValues('schoolIds', $event)" />
+              @for (category of categories; track category.key) {
+                <app-searchable-selector [label]="category.label" [placeholder]="category.placeholder"
+                  [options]="categoryOptions[category.key]" [values]="valuesFor(category.key)" [disabled]="exporting"
+                  (valuesChange)="updateValues(category.key, $event)" />
+              }
+              <label>Name or roll number<input type="search" maxlength="100" [(ngModel)]="customFilters.search" (ngModelChange)="filtersChanged()" /></label>
+              <label class="export-missing-school"><input type="checkbox" [(ngModel)]="customFilters.missingSchool" (ngModelChange)="filtersChanged()" /> Include students with no school</label>
+            </fieldset>
+            <div class="export-applied-filters" aria-label="Applied filters">
+              @for (filter of appliedFilters; track filter.key) {
+                <button type="button" [disabled]="exporting" (click)="removeFilter(filter.key)" [attr.aria-label]="'Remove filter ' + filter.label">{{ filter.label }} ×</button>
+              }
+            </div>
+            <p class="export-filter-help">Selections within each category are combined with OR; different categories use AND. Admission date filtering is unavailable because no admission date is stored.</p>
+            <button type="button" class="export-text-action" [disabled]="exporting" (click)="resetFilters()">Reset filters</button>
+            <p role="status" aria-live="polite">{{ countLoading ? 'Counting matching students…' : matchingCount === null ? 'Matching count unavailable' : matchingCount + ' matching students' }}</p>
+            @if (matchingCount === 0) { <p>No students match these filters.</p> }
+            @if (matchingCount !== null && matchingCount > 500) { <p>Narrow filters to 500 students or fewer.</p> }
+          }
+          @if (customError) { <p class="export-error" role="alert">{{ customError }}</p><button type="button" class="export-text-action" (click)="loadCustomOptions()">Retry filters</button> }
+        </div>
+      }
+
+      @if (scope === 'FILTERED') {
+        <label class="export-status-filter">
+          <span>Student status</span>
+          <select [ngModel]="statusFilter" (ngModelChange)="statusFilterChange.emit($event); errorCleared.emit()"
+            [disabled]="exporting">
+            <option value="ALL">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+        </label>
+      }
+    </section>
+
+    <section class="export-modal-section" aria-labelledby="exportColumnsTitle">
+      <div class="export-section-heading export-columns-heading">
+        <div>
+          <h3 id="exportColumnsTitle">Export columns</h3>
+          <p>Select the student information to include.</p>
+        </div>
+        <span class="export-selected-count" aria-live="polite">{{ selectedColumns.length }} selected</span>
+      </div>
+
+      <div class="export-selection-actions">
+        <button type="button" class="export-text-action" (click)="selectAllStandard.emit(); errorCleared.emit()"
+          [disabled]="exporting">Select all standard</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" class="export-text-action" (click)="clearSelection.emit(); errorCleared.emit()"
+          [disabled]="exporting">Clear selection</button>
+      </div>
+
+      <div class="export-column-groups">
+        @for (group of columnGroups; track group.label) {
+          <fieldset class="export-column-group">
+            <legend>{{ group.label }}</legend>
+            <div class="export-column-grid">
+              @for (column of group.columns; track column.key) {
+                <label class="export-column-option" [class.sensitive]="column.key === 'SECRET_CODE'">
+                  <input type="checkbox" [attr.aria-label]="'Export ' + column.label"
+                    [checked]="isColumnSelected(column.key)" [disabled]="exporting || (column.key === 'SECRET_CODE' && (optionsLoading || !options || options.secretCodeExportAvailable === false))"
+                    (change)="columnToggle.emit(column.key); errorCleared.emit()" />
+                  <span>{{ column.label }}</span>
+                  @if (column.key === 'SECRET_CODE') { <small>{{ options?.secretCodeExportAvailable === false ? 'Unavailable' : 'Confidential' }}</small> }
+                </label>
+              }
+            </div>
+          </fieldset>
+        }
+      </div>
+
+      @if (secretCodeSelected) {
+        <div class="credential-export-warning" role="alert">
+          <strong>Confidential student credentials</strong>
+          <p>This file includes Secret Codes. Anyone with a student's Institution Code and Secret Code may access that account. Download and distribute the file securely.</p>
+          <label>
+            <input type="checkbox" aria-label="Confirm confidential Secret Code export"
+              [ngModel]="secretCodeConfirmed"
+              (ngModelChange)="secretCodeConfirmationChange.emit($event); errorCleared.emit()"
+              [disabled]="exporting" />
+            I understand and confirm this confidential export.
+          </label>
+        </div>
+      }
+    </section>
+
+    @if (errorMessage) {
+      <p class="export-error" role="alert">{{ errorMessage }}</p>
+    }
+  </div>
+
+  <footer class="export-modal-footer">
+    <div class="export-footer-summary">
+      <span><strong>{{ selectedColumns.length }}</strong> columns selected</span>
+      <span class="export-format-label">CSV</span>
+    </div>
+    <div class="export-footer-actions">
+      <button type="button" class="export-cancel-button" (click)="close()">Cancel</button>
+      <button type="button" class="export-download-button" [disabled]="downloadDisabled"
+        (click)="download.emit()">
+        @if (exporting) {
+          <span class="export-spinner" aria-hidden="true"></span> Preparing…
+        } @else {
+          <span aria-hidden="true">↓</span> Download CSV
+        }
+      </button>
+    </div>
+  </footer>
+</dialog>

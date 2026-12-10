@@ -40,7 +40,11 @@ removeAllTokens(): void {
 }
 
   hasToken(): boolean {
-    return !!this.getToken() && !this.isTokenExpired();
+    const payload = this.getPayload();
+
+    return !!payload &&
+      this.hasRequiredClaims(payload) &&
+      !this.isTokenExpired();
   }
 
   getPayload(): JwtPayload | null {
@@ -53,9 +57,22 @@ removeAllTokens(): void {
 
     try {
 
-      const payload = token.split('.')[1];
+      const segments = token.split('.');
 
-      return JSON.parse(atob(payload));
+      if (segments.length !== 3 || !segments[1]) {
+        return null;
+      }
+
+      const payload = segments[1]
+        .replace(/-/g, '+')
+        .replace(/_/g, '/');
+
+      const paddedPayload = payload.padEnd(
+        payload.length + ((4 - payload.length % 4) % 4),
+        '='
+      );
+
+      return JSON.parse(atob(paddedPayload));
 
     } catch {
 
@@ -67,7 +84,7 @@ removeAllTokens(): void {
     return this.getPayload()?.role ?? null;
   }
 
-  getEmail(): string | null {
+  getIdentitySubject(): string | null {
     return this.getPayload()?.sub ?? null;
   }
 
@@ -75,10 +92,21 @@ removeAllTokens(): void {
 
     const payload = this.getPayload();
 
-    if (!payload?.exp) {
+    if (!payload || typeof payload.exp !== 'number') {
       return true;
     }
 
     return Date.now() >= payload.exp * 1000;
+  }
+
+  private hasRequiredClaims(payload: JwtPayload): boolean {
+    return typeof payload.sub === 'string' &&
+      payload.sub.trim().length > 0 &&
+      typeof payload.role === 'string' &&
+      payload.role.trim().length > 0 &&
+      typeof payload.iat === 'number' &&
+      Number.isFinite(payload.iat) &&
+      typeof payload.exp === 'number' &&
+      Number.isFinite(payload.exp);
   }
 }

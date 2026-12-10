@@ -11,7 +11,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { ReceiptService } from '../services/receipt.service';
 import { FeeReceipt } from '../models/fee-receipt.model';
-import { environment } from '../../../../../environments/environment';
+import { ReceiptImageComponent } from '../../../../shared/components/receipt-image/receipt-image.component';
 
 import {
   DataTableComponent,
@@ -24,7 +24,8 @@ import {
   standalone: true,
   imports: [
     CommonModule,
-    DataTableComponent
+    DataTableComponent,
+    ReceiptImageComponent
   ],
   templateUrl: './receipt-list.html',
   styleUrl: './receipt-list.scss',
@@ -217,19 +218,6 @@ export class ReceiptListComponent implements OnInit {
           this.cdr.detectChanges();
         }
       });
-  }
-
-  getReceiptImageUrl(
-    path: string | null
-  ): string | null {
-
-    if (!path) {
-      return null;
-    }
-
-    return `${
-      environment.apiBaseUrl.replace('/api/v1', '')
-    }/${path.replace(/\\/g, '/')}`;
   }
 
   goBack(): void {

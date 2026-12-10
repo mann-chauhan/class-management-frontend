@@ -54,7 +54,8 @@ export interface TableColumn {
     | 'assignment-status'
     | 'attendance-teacher'
     | 'attendance-last-updated'
-    | 'resource-bars';
+    | 'resource-bars'
+    | 'secret-code';
 }
 
 export interface TableAction {
@@ -116,6 +117,7 @@ export class DataTableComponent {
   }>();
 
   @Output() studentNameClick = new EventEmitter<number>();
+  @Output() cellAction = new EventEmitter<{ action: 'reveal' | 'hide' | 'copy'; row: any }>();
 
   isRowSelected(row: any): boolean {
   return this.selectedRowIds.includes(row.id);
@@ -370,6 +372,23 @@ toggleSelectAllDisplayedRows(): void {
         sortDirection: this.sortDirection
       });
     }
+  }
+
+  getAriaSort(column: TableColumn): 'ascending' | 'descending' | null {
+    if (this.sortColumn !== column.key || !this.sortDirection) {
+      return null;
+    }
+
+    return this.sortDirection === 'asc' ? 'ascending' : 'descending';
+  }
+
+  getSortButtonLabel(column: TableColumn): string {
+    if (this.sortColumn !== column.key || !this.sortDirection) {
+      return `Sort by ${column.label}`;
+    }
+
+    const direction = this.sortDirection === 'asc' ? 'ascending' : 'descending';
+    return `Sort by ${column.label}, currently ${direction}`;
   }
 
   /* =========================================================

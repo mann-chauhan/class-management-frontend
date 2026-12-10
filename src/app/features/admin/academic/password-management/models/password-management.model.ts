@@ -1,4 +1,4 @@
-export type PasswordManagementRole = 'STUDENT' | 'TEACHER';
+export type PasswordManagementRole = 'TEACHER';
 
 export interface PasswordManagementUser {
   userId: number;

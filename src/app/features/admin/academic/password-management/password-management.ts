@@ -49,10 +49,10 @@ onSearchChange(): void {
   this.clearTemporaryPasswords();
 }
 
-  roleFilter: 'ALL' | 'STUDENT' | 'TEACHER' = 'ALL';
+  roleFilter: 'ALL' | 'TEACHER' = 'ALL';
 
 onRoleFilterChange(
-  role: 'ALL' | 'STUDENT' | 'TEACHER'
+  role: 'ALL' | 'TEACHER'
 ): void {
   this.roleFilter = role;
   this.currentPage = 1;
@@ -165,7 +165,7 @@ onPageSizeChange(): void {
 
     this.passwordManagementService.getUsers().subscribe({
       next: (response) => {
-        this.users = response.data ?? [];
+        this.users = (response.data ?? []).filter(user => user.role === 'TEACHER');
         this.loadError = '';
 
         this.loading = false;
@@ -175,7 +175,7 @@ onPageSizeChange(): void {
 
       error: () => {
         this.loadError =
-          'Unable to load student and teacher accounts. Please retry.';
+          'Unable to load teacher accounts. Please retry.';
 
         this.loading = false;
 
@@ -240,6 +240,10 @@ onPageSizeChange(): void {
   /* RESET PASSWORD */
 
   resetPassword(user: PasswordManagementUser): void {
+
+    if (user.role !== 'TEACHER') {
+      return;
+    }
 
     if (this.resettingUserId !== null) {
       return;
@@ -326,8 +330,6 @@ onPageSizeChange(): void {
   /* HELPERS */
 
   getRoleLabel(role: PasswordManagementUser['role']): string {
-    return role === 'STUDENT'
-      ? 'Student'
-      : 'Teacher';
+    return 'Teacher';
   }
 }

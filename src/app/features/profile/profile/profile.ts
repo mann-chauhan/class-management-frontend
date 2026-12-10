@@ -2,20 +2,28 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  ElementRef,
+  HostListener,
   inject,
-  output
+  AfterViewInit,
+  output,
+  ViewChild
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { A11yModule } from '@angular/cdk/a11y';
 
 import { AuthStateService } from '../../../core/auth/auth-state.service';
 import { ActionFeedbackService } from '../../../core/services/action-feedback.service';
 import { InlineFeedbackComponent } from '../../../shared/components/inline-feedback/inline-feedback.component';
+import { ConfirmationDialogComponent } from '../../../shared/components/confirmation-dialog/confirmation-dialog.component';
 import {
   ProfileService,
   Profile,
-  ChangePasswordRequest
+  ChangePasswordRequest,
+  isValidInstitutionCode,
+  normalizeInstitutionCode
 } from '../../../core/services/profile.service';
 
 @Component({
@@ -24,13 +32,17 @@ import {
   imports: [
     CommonModule,
     FormsModule,
-    InlineFeedbackComponent
+    A11yModule,
+    InlineFeedbackComponent,
+    ConfirmationDialogComponent
   ],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ProfileComponent {
+export class ProfileComponent implements AfterViewInit {
+
+  @ViewChild('profileCloseButton') private profileCloseButton?: ElementRef<HTMLButtonElement>;
 
   private readonly profileService = inject(ProfileService);
   private readonly authStateService = inject(AuthStateService);
@@ -51,8 +63,63 @@ export class ProfileComponent {
 
   errorMessage = '';
 
+  copyFeedback = '';
+  copyError = '';
+
+  institutionCodeDraft = '';
+  institutionCodeUpdating = false;
+  institutionCodeConfirmVisible = false;
+  institutionCodeError = '';
+
   ngOnInit(): void {
     this.loadProfile();
+  }
+
+  ngAfterViewInit(): void {
+    queueMicrotask(() => this.profileCloseButton?.nativeElement.focus());
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    // The nested institution-code confirmation dialog owns Escape while open.
+    if (this.institutionCodeConfirmVisible) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    this.close();
+  }
+
+  async copyInstitutionCode(): Promise<void> {
+    const institutionCode =
+      this.profile?.role === 'ADMIN'
+        ? this.profile.institutionCode?.trim()
+        : '';
+
+    if (!institutionCode) {
+      return;
+    }
+
+    this.copyFeedback = '';
+    this.copyError = '';
+
+    if (typeof navigator === 'undefined' || !navigator.clipboard) {
+      this.copyError =
+        'Copy is unavailable in this browser. Select the code manually.';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(institutionCode);
+      this.copyFeedback = 'Institution code copied.';
+      this.cdr.markForCheck();
+    } catch {
+      this.copyError =
+        'Unable to copy the institution code. Please select it manually.';
+      this.cdr.markForCheck();
+    }
   }
 
   // =====================================================
@@ -69,6 +136,7 @@ export class ProfileComponent {
       next: (response) => {
 
         this.profile = response.data;
+        this.institutionCodeDraft = response.data?.institutionCode?.trim() || '';
 
         this.loading = false;
 
@@ -86,6 +154,68 @@ export class ProfileComponent {
         this.cdr.markForCheck();
       }
 
+    });
+  }
+
+  institutionCodeIsValid(): boolean {
+    return isValidInstitutionCode(this.institutionCodeDraft);
+  }
+
+  prepareInstitutionCodeUpdate(): void {
+    if (this.institutionCodeUpdating || this.profile?.role !== 'ADMIN') {
+      return;
+    }
+
+    this.institutionCodeError = '';
+    this.institutionCodeDraft = normalizeInstitutionCode(this.institutionCodeDraft);
+
+    if (!this.institutionCodeIsValid()) {
+      this.institutionCodeError =
+        'Use 4–32 English letters or digits only.';
+      return;
+    }
+
+    if (this.institutionCodeDraft === normalizeInstitutionCode(this.profile.institutionCode)) {
+      return;
+    }
+
+    this.institutionCodeConfirmVisible = true;
+  }
+
+  cancelInstitutionCodeUpdate(): void {
+    this.institutionCodeConfirmVisible = false;
+  }
+
+  confirmInstitutionCodeUpdate(): void {
+    if (!this.institutionCodeConfirmVisible || this.institutionCodeUpdating) {
+      return;
+    }
+
+    this.institutionCodeConfirmVisible = false;
+    this.institutionCodeUpdating = true;
+    this.institutionCodeError = '';
+
+    this.profileService.updateInstitutionCode({
+      institutionCode: this.institutionCodeDraft
+    }).subscribe({
+      next: response => {
+        if (response?.data) {
+          this.profile = response.data;
+          this.institutionCodeDraft = response.data.institutionCode?.trim() || '';
+        }
+        this.institutionCodeUpdating = false;
+        this.feedbackService.show({
+          kind: 'success',
+          message: 'Institution code updated. Students must use the new code for future PIN logins.'
+        });
+        this.cdr.markForCheck();
+      },
+      error: error => {
+        this.institutionCodeUpdating = false;
+        this.institutionCodeError = error?.error?.message ||
+          'Unable to update the institution code.';
+        this.cdr.markForCheck();
+      }
     });
   }
 

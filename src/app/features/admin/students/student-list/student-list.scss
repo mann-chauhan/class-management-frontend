@@ -429,8 +429,8 @@ select.bulk-input {
 }
 
 .page-title-image img {
-  width: 160px;
-  height: 140px;
+  width: 180px;
+  height: 160px;
   object-fit: contain;
   display: block;
 }
@@ -864,124 +864,6 @@ select.bulk-input {
   font-size: 16px;
 
   line-height: 1;
-}
-
-.export-chevron {
-  margin-left: 1px;
-
-  color: #64748b;
-
-  font-size: 13px;
-
-  line-height: 1;
-}
-
-/* =========================================================
-   EXPORT MENU
-   ========================================================= */
-
-.export-menu {
-  position: absolute;
-
-  top: calc(100% + 7px);
-
-  right: 0;
-
-  z-index: 100;
-
-  width: 230px;
-
-  padding: 5px;
-
-  background: #ffffff;
-
-  border: 1px solid #e2e8f0;
-
-  border-radius: 9px;
-
-  box-shadow:
-    0 10px 25px rgba(15, 23, 42, 0.10),
-    0 3px 8px rgba(15, 23, 42, 0.06);
-}
-
-.export-menu-item {
-  width: 100%;
-
-  display: flex;
-
-  align-items: center;
-
-  gap: 10px;
-
-  padding: 9px;
-
-  border: none;
-
-  border-radius: 7px;
-
-  background: transparent;
-
-  color: #334155;
-
-  text-align: left;
-
-  cursor: pointer;
-
-  transition: background-color 0.15s ease;
-}
-
-.export-menu-item:hover:not(:disabled) {
-  background: #f8fafc;
-}
-
-.export-menu-item:disabled {
-  opacity: 0.6;
-
-  cursor: not-allowed;
-}
-
-.export-menu-icon {
-  width: 32px;
-  height: 32px;
-
-  display: inline-flex;
-
-  align-items: center;
-  justify-content: center;
-
-  flex: 0 0 32px;
-
-  border-radius: 6px;
-
-  background: #eff6ff;
-
-  color: #2563eb;
-
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.export-menu-content {
-  min-width: 0;
-
-  display: flex;
-
-  flex-direction: column;
-
-  gap: 2px;
-}
-
-.export-menu-content strong {
-  color: #1e293b;
-
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.export-menu-content small {
-  color: #64748b;
-
-  font-size: 11px;
 }
 
 .view-toggle {
@@ -2458,22 +2340,7 @@ select.bulk-input {
      EXPORT MENU
      ======================================================= */
 
-  .export-menu {
-    position: absolute;
 
-    top: calc(100% + 7px);
-
-    right: 0;
-    left: auto;
-
-    width: max-content;
-
-    max-width: calc(100vw - 24px);
-
-    box-sizing: border-box;
-
-    z-index: 2500;
-  }
 
   /* =======================================================
      DATA TABLE
@@ -2804,16 +2671,7 @@ select.bulk-input {
      EXPORT MENU
      ------------------------------------------------------- */
 
-  .export-menu {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    left: auto;
 
-    max-width: calc(100vw - 40px);
-
-    box-sizing: border-box;
-  }
 }
 
 
@@ -2977,17 +2835,7 @@ select.bulk-input {
      EXPORT MENU
      ------------------------------------------------------- */
 
-  .export-menu {
-    position: absolute;
 
-    top: calc(100% + 8px);
-    right: 0;
-    left: auto;
-
-    max-width: calc(100vw - 32px);
-
-    box-sizing: border-box;
-  }
 
   /* -------------------------------------------------------
      TABLE CARD
@@ -3323,22 +3171,7 @@ select.bulk-input {
      EXPORT MENU
      ------------------------------------------------------- */
 
-  .export-menu {
-    position: absolute;
 
-    top: calc(100% + 8px);
-
-    right: 0;
-    left: auto;
-
-    width: max-content;
-
-    max-width: calc(100vw - 32px);
-
-    box-sizing: border-box;
-
-    z-index: 2500;
-  }
 
   /* -------------------------------------------------------
      TABLE / DATA TABLE AREA
@@ -3921,22 +3754,7 @@ select.bulk-input {
      EXPORT MENU
      ======================================================= */
 
-  .export-menu {
-    position: absolute;
 
-    top: calc(100% + 8px);
-
-    right: 0;
-    left: auto;
-
-    width: max-content;
-
-    max-width: calc(100vw - 28px);
-
-    box-sizing: border-box;
-
-    z-index: 2500;
-  }
 
 
   /* =======================================================
@@ -4397,6 +4215,7 @@ select.bulk-input {
   border-color: #bfdbfe;
 }
 
+
 @media (max-width: 1024px) {
   .toolbar-primary-row {
     flex-wrap: wrap;
@@ -4460,3 +4279,31 @@ select.bulk-input {
     padding-inline: 8px;
   }
 }
+
+.page.export-modal-open { overflow-y: hidden; }
+
+.export-password-dialog {
+  width: min(440px, calc(100vw - 32px));
+  border: 1px solid var(--border-color, #d9e2ec);
+  border-radius: 16px;
+  padding: 28px;
+  color: var(--text-primary, #172b4d);
+  background: #fff;
+  box-shadow: 0 24px 72px rgb(15 36 69 / 24%);
+}
+.export-password-dialog:not([open]) { display: none; }
+.export-password-dialog::backdrop { background: rgb(12 26 48 / 58%); }
+.export-password-dialog form { display: grid; gap: 14px; }
+.export-password-dialog h2 { margin: 0; font-size: 1.25rem; }
+.export-password-dialog p { margin: 0; line-height: 1.5; }
+.export-password-dialog label { font-weight: 600; }
+.export-password-dialog input {
+  width: 100%; min-height: 44px; padding: 10px 12px;
+  border: 1px solid #aebdcf; border-radius: 8px; font: inherit;
+}
+.export-password-dialog input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.export-password-error { color: #b42318; }
+.export-password-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.export-password-actions button { min-height: 42px; padding: 8px 16px; border-radius: 8px; cursor: pointer; }
+.export-password-actions button[type='submit'] { border: 0; color: #fff; background: #174ea6; }
+.export-password-actions button:disabled { opacity: .55; cursor: not-allowed; }

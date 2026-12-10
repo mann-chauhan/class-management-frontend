@@ -10,7 +10,8 @@
     "e2e": "npm run e2e:leave",
     "e2e:leave": "playwright test --config=playwright.config.ts",
     "e2e:advertisement": "playwright test --config=playwright.advertisement.config.ts",
-    "e2e:admin-password-reset": "playwright test --config=playwright.admin-password-reset.config.ts"
+    "e2e:admin-password-reset": "playwright test --config=playwright.admin-password-reset.config.ts",
+    "e2e:v92-authenticated": "playwright test --config=playwright.v92-financial.config.ts"
   },
   "private": true,
   "packageManager": "npm@10.8.2",

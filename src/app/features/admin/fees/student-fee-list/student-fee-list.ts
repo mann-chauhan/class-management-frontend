@@ -2,6 +2,7 @@ import {
   ChangeDetectorRef,
   Component,
   OnInit,
+  OnDestroy,
   inject
 } from '@angular/core';
 
@@ -14,18 +15,20 @@ import { ClassService } from '../../academic/classes/class.service';
 
 import { StudentFeeService } from '../services/student-fee.service';
 import { StudentFee } from '../models/student-fee.model';
+import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 
 @Component({
   selector: 'app-student-fee-list',
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule
+    FormsModule,
+    PaginationComponent
   ],
   templateUrl: './student-fee-list.html',
   styleUrl: './student-fee-list.scss'
 })
-export class StudentFeeList implements OnInit {
+export class StudentFeeList implements OnInit, OnDestroy {
 
   private readonly academicYearService =
     inject(AcademicYearService);
@@ -48,6 +51,15 @@ export class StudentFeeList implements OnInit {
   // =====================================================
 
   studentFees: StudentFee[] = [];
+
+  page = 0;
+  pageSize = 25;
+  totalElements = 0;
+  totalPages = 0;
+  totalPayableAmount = 0;
+  totalPaidAmount = 0;
+  totalRemainingAmount = 0;
+  private searchTimer?: ReturnType<typeof setTimeout>;
 
   academicYears: any[] = [];
 
@@ -117,6 +129,12 @@ export class StudentFeeList implements OnInit {
 
     this.loadAcademicYears();
 
+  }
+
+  ngOnDestroy(): void {
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+    }
   }
 
 
@@ -261,6 +279,7 @@ export class StudentFeeList implements OnInit {
 
     this.filterClassesByYear();
 
+    this.page = 0;
     this.loadStudentFees();
 
   }
@@ -271,7 +290,7 @@ export class StudentFeeList implements OnInit {
   // =====================================================
 
   onClassChange(): void {
-
+    this.page = 0;
     this.loadStudentFees();
 
   }
@@ -282,117 +301,36 @@ export class StudentFeeList implements OnInit {
   // =====================================================
 
   loadStudentFees(): void {
-
     this.loading = true;
     this.errorMessage = '';
 
-
-    /*
-     * All academic years
-     */
-    if (this.academicYearFilter === 'ALL') {
-
-      this.studentFeeService.getAll().subscribe({
-
-        next: (response) => {
-
-          this.studentFees =
-            response.data ?? [];
-
-          this.loading = false;
-
-          this.cdr.detectChanges();
-
-        },
-
-        error: (error) => {
-
-          this.handleLoadError(
-            error,
-            'Failed to load student fees.'
-          );
-
-        }
-
-      });
-
-      return;
-
-    }
-
-
-    /*
-     * Selected academic year,
-     * all classes
-     */
-    if (this.classFilter === 'ALL') {
-
-      this.studentFeeService
-        .getAll(this.academicYearFilter)
-        .subscribe({
-
-          next: (response) => {
-
-            this.studentFees =
-              response.data ?? [];
-
-            this.loading = false;
-
-            this.cdr.detectChanges();
-
-          },
-
-          error: (error) => {
-
-            this.handleLoadError(
-              error,
-              'Failed to load student fees.'
-            );
-
-          }
-
-        });
-
-      return;
-
-    }
-
-
-    /*
-     * Selected academic year
-     * + selected class
-     */
-    this.studentFeeService
-      .getByClass(
-        this.academicYearFilter,
-        this.classFilter
-      )
-      .subscribe({
-
-        next: (response) => {
-
-          this.studentFees =
-            response.data ?? [];
-
-          this.loading = false;
-
-          this.cdr.detectChanges();
-
-        },
-
-        error: (error) => {
-
-          this.handleLoadError(
-            error,
-            'Failed to load student fees.'
-          );
-
-        }
-
-      });
-
+    this.studentFeeService.getAdminPage({
+      academicYearId: this.academicYearFilter === 'ALL' ? undefined : this.academicYearFilter,
+      classId: this.classFilter === 'ALL' ? undefined : this.classFilter,
+      search: this.searchTerm.trim(),
+      status: this.statusFilter,
+      feeRange: this.feeRangeFilter,
+      sortField: this.sortField,
+      sortDirection: this.sortDirection,
+      page: this.page,
+      size: this.pageSize
+    }).subscribe({
+      next: (response) => {
+        const data = response.data;
+        this.studentFees = data?.content ?? [];
+        this.page = data?.page ?? 0;
+        this.pageSize = data?.size ?? this.pageSize;
+        this.totalElements = data?.totalElements ?? 0;
+        this.totalPages = data?.totalPages ?? 0;
+        this.totalPayableAmount = Number(data?.totalPayable ?? 0);
+        this.totalPaidAmount = Number(data?.totalPaid ?? 0);
+        this.totalRemainingAmount = Number(data?.totalRemaining ?? 0);
+        this.loading = false;
+        this.cdr.detectChanges();
+      },
+      error: (error) => this.handleLoadError(error, 'Failed to load student fees.')
+    });
   }
-
 
   // =====================================================
   // LOAD ERROR
@@ -409,6 +347,11 @@ export class StudentFeeList implements OnInit {
     );
 
     this.studentFees = [];
+    this.totalElements = 0;
+    this.totalPages = 0;
+    this.totalPayableAmount = 0;
+    this.totalPaidAmount = 0;
+    this.totalRemainingAmount = 0;
 
     this.loading = false;
 
@@ -422,256 +365,35 @@ export class StudentFeeList implements OnInit {
   }
 
 
-  // =====================================================
-  // FILTERED + SORTED DATA
-  // =====================================================
-
+  // The API applies all filters and sorting to the complete matching dataset.
   get filteredStudentFees(): StudentFee[] {
-
-    let result =
-      [...this.studentFees];
-
-
-    // ===================================================
-    // SEARCH
-    // ===================================================
-
-    const search =
-      this.searchTerm
-        .trim()
-        .toLowerCase();
-
-
-    if (search) {
-
-      result =
-        result.filter(
-          fee => {
-
-            const studentName =
-              fee.studentName
-                ?.toLowerCase() ?? '';
-
-            const rollNumber =
-              fee.rollNumber
-                ?.toLowerCase() ?? '';
-
-            const className =
-              fee.className
-                ?.toLowerCase() ?? '';
-
-            const sectionName =
-              fee.sectionName
-                ?.toLowerCase() ?? '';
-
-
-            return (
-              studentName.includes(search) ||
-              rollNumber.includes(search) ||
-              className.includes(search) ||
-              sectionName.includes(search)
-            );
-
-          }
-        );
-
-    }
-
-
-    // ===================================================
-    // STATUS FILTER
-    // ===================================================
-
-    if (this.statusFilter !== 'ALL') {
-
-      result =
-        result.filter(
-          fee =>
-            fee.status ===
-            this.statusFilter
-        );
-
-    }
-
-
-    // ===================================================
-    // FEE RANGE FILTER
-    // ===================================================
-
-    if (
-      this.feeRangeFilter !== 'ALL'
-    ) {
-
-      result =
-        result.filter(
-          fee => {
-
-            const amount =
-              Number(fee.payableAmount);
-
-
-            switch (
-            this.feeRangeFilter
-            ) {
-
-              case '0_10000':
-
-                return amount >= 0 &&
-                  amount < 10000;
-
-
-              case '10000_25000':
-
-                return amount >= 10000 &&
-                  amount < 25000;
-
-
-              case '25000_PLUS':
-
-                return amount >= 25000;
-
-
-              default:
-
-                return true;
-
-            }
-
-          }
-        );
-
-    }
-
-
-    // ===================================================
-    // SORT
-    // ===================================================
-
-    if (
-      this.sortField !== 'NONE'
-    ) {
-
-      result.sort(
-        (a, b) => {
-
-          let comparison = 0;
-
-
-          switch (
-          this.sortField
-          ) {
-
-            case 'STUDENT_NAME':
-
-              comparison =
-                (a.studentName ?? '')
-                  .localeCompare(
-                    b.studentName ?? '',
-                    undefined,
-                    {
-                      sensitivity: 'base'
-                    }
-                  );
-
-              break;
-
-
-            case 'PAYABLE_AMOUNT':
-
-              comparison =
-                Number(a.payableAmount) -
-                Number(b.payableAmount);
-
-              break;
-
-
-            case 'PAID_AMOUNT':
-
-              comparison =
-                Number(a.paidAmount) -
-                Number(b.paidAmount);
-
-              break;
-
-
-            case 'REMAINING_AMOUNT':
-
-              comparison =
-                Number(a.remainingAmount) -
-                Number(b.remainingAmount);
-
-              break;
-
-          }
-
-
-          return this.sortDirection === 'ASC'
-            ? comparison
-            : -comparison;
-
-        }
-      );
-
-    }
-
-
-    return result;
-
+    return this.studentFees;
   }
-
-
-  // =====================================================
-  // TOTAL PAYABLE
-  // =====================================================
 
   get totalPayable(): number {
-
-    return this.filteredStudentFees.reduce(
-      (total, fee) =>
-        total + Number(fee.payableAmount),
-      0
-    );
-
+    return this.totalPayableAmount;
   }
-
-
-  // =====================================================
-  // TOTAL PAID
-  // =====================================================
 
   get totalPaid(): number {
-
-    return this.filteredStudentFees.reduce(
-      (total, fee) =>
-        total + Number(fee.paidAmount),
-      0
-    );
-
+    return this.totalPaidAmount;
   }
-
-
-  // =====================================================
-  // TOTAL REMAINING
-  // =====================================================
 
   get totalRemaining(): number {
-
-    return this.filteredStudentFees.reduce(
-      (total, fee) =>
-        total + Number(fee.remainingAmount),
-      0
-    );
-
+    return this.totalRemainingAmount;
   }
-
 
   // =====================================================
   // SEARCH CHANGE
   // =====================================================
 
   onSearchChange(): void {
-
-    this.cdr.detectChanges();
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+    }
+    this.searchTimer = setTimeout(() => {
+      this.page = 0;
+      this.loadStudentFees();
+    }, 250);
 
   }
 
@@ -681,8 +403,8 @@ export class StudentFeeList implements OnInit {
   // =====================================================
 
   onStatusFilterChange(): void {
-
-    this.cdr.detectChanges();
+    this.page = 0;
+    this.loadStudentFees();
 
   }
 
@@ -692,8 +414,8 @@ export class StudentFeeList implements OnInit {
   // =====================================================
 
   onFeeRangeChange(): void {
-
-    this.cdr.detectChanges();
+    this.page = 0;
+    this.loadStudentFees();
 
   }
 
@@ -712,7 +434,8 @@ export class StudentFeeList implements OnInit {
 
     }
 
-    this.cdr.detectChanges();
+    this.page = 0;
+    this.loadStudentFees();
 
   }
 
@@ -736,7 +459,17 @@ export class StudentFeeList implements OnInit {
         ? 'DESC'
         : 'ASC';
 
-    this.cdr.detectChanges();
+    this.page = 0;
+    this.loadStudentFees();
+
+  }
+
+  pageChange(uiPage: number): void {
+    if (!Number.isInteger(uiPage) || uiPage < 1 || uiPage > this.totalPages) {
+      return;
+    }
+    this.page = uiPage - 1;
+    this.loadStudentFees();
 
   }
 
@@ -759,6 +492,7 @@ export class StudentFeeList implements OnInit {
     // Reset sorting
     this.sortField = 'NONE';
     this.sortDirection = 'ASC';
+    this.page = 0;
 
     // Show all classes
     this.filterClassesByYear();

@@ -1,8 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { HttpParams } from '@angular/common/http';
+import { HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
 
 import { ApiService } from '../../../../core/services/api.service';
+import { API_ENDPOINTS } from '../../../../core/constants/api-endpoints';
+import { SKIP_AUTH_REFRESH } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   Student,
@@ -17,6 +19,59 @@ export interface StudentPage {
   totalPages: number;
   size: number;
   number: number;
+}
+
+export type StudentCredentialExportScope = 'SELECTED' | 'FILTERED' | 'INSTITUTION' | 'CUSTOM';
+export type StudentCredentialExportColumn =
+  | 'STUDENT_NAME' | 'ROLL_NUMBER' | 'SCHOOL' | 'ACADEMIC_YEAR' | 'CLASS' | 'SECTION'
+  | 'STATUS' | 'EMAIL' | 'PHONE' | 'ALTERNATE_PHONE' | 'ADDRESS' | 'ORIGINAL_FEE'
+  | 'DISCOUNT_AMOUNT' | 'PAYABLE_AMOUNT' | 'PAID_AMOUNT' | 'REMAINING_AMOUNT'
+  | 'FEE_STATUS' | 'ATTENDANCE_PERCENTAGE' | 'INSTITUTION_CODE' | 'LOGIN_METHOD'
+  | 'CREDENTIAL_STATUS' | 'SECRET_CODE';
+
+export interface StudentExportCustomFilters {
+  activeValues?: boolean[];
+  genders?: ('Male' | 'Female')[];
+  loginMethods?: ('PIN' | 'PASSWORD')[];
+  credentialStatuses?: NonNullable<StudentExportCustomFilters['credentialStatus']>[];
+  feeStatuses?: NonNullable<StudentExportCustomFilters['feeStatus']>[];
+  academicYearId?: number | null;
+  classIds?: number[];
+  sectionIds?: number[];
+  schoolIds?: number[];
+  missingSchool?: boolean;
+  active?: boolean | null;
+  search?: string;
+  gender?: 'Male' | 'Female' | null;
+  loginMethod?: 'PIN' | 'PASSWORD' | null;
+  credentialStatus?: 'ACTIVE' | 'REVOKED' | 'NOT_PROVISIONED' | 'LEGACY_REQUIRES_REPROVISIONING' | 'INELIGIBLE' | 'UNAVAILABLE' | null;
+  feeStatus?: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID' | null;
+}
+export interface StudentExportOption { id: number; name: string; parentId: number | null; }
+export interface StudentExportOptions {
+  secretCodeExportAvailable?: boolean;
+  academicYears: StudentExportOption[];
+  classes: StudentExportOption[];
+  sections: StudentExportOption[];
+  schools: StudentExportOption[];
+}
+
+export interface StudentCredentialExportRequest {
+  scope: StudentCredentialExportScope;
+  studentIds?: number[];
+  search?: string | null;
+  academicYearId?: number | null;
+  classId?: number | null;
+  sectionId?: number | null;
+  active?: boolean | null;
+  columns: StudentCredentialExportColumn[];
+  format: 'CSV';
+  customFilters?: StudentExportCustomFilters;
+}
+
+export interface StudentCreationAvailability {
+  available: boolean;
+  message: string;
 }
 
 export interface ApiResponse<T> {
@@ -149,16 +204,9 @@ export interface StudentImportValidationResponse {
   preview: StudentImportPreview;
 }
 
-export interface ImportedStudentCredential {
-  name: string;
-  email: string;
-  temporaryPassword: string;
-}
-
 export interface StudentImportResult {
   importedStudents: number;
   skippedStudents: number;
-  students: ImportedStudentCredential[];
 }
 
 export interface StudentImportSetupRequest {
@@ -225,7 +273,9 @@ getStudents(
   classId?: number,
   sectionId?: number,
   sortBy: string | null = 'name',
-  sortDirection: 'asc' | 'desc' | null = 'asc'
+  sortDirection: 'asc' | 'desc' | null = 'asc',
+  loginMethod?: 'PASSWORD' | 'PIN',
+  includeListSummary = false
 ): Observable<ApiResponse<StudentPage>> {
 
   let params = new HttpParams()
@@ -260,6 +310,14 @@ getStudents(
     );
   }
 
+  if (loginMethod) {
+    params = params.set('loginMethod', loginMethod);
+  }
+
+  if (includeListSummary) {
+    params = params.set('includeSummary', true);
+  }
+
   return this.api.get<ApiResponse<StudentPage>>(
     '/students',
     params
@@ -285,6 +343,25 @@ getStudents(
       classId,
       sectionId
     );
+  }
+
+  getExportFilterOptions(): Observable<StudentExportOptions> {
+    return this.api.get('/students/login-access/export/options');
+  }
+
+  countExportStudents(filters: StudentExportCustomFilters): Observable<{ count: number }> {
+    return this.api.post('/students/login-access/export/count', filters);
+  }
+
+  reauthenticateCredentialExport(password: string, exportRequest: StudentCredentialExportRequest): Observable<{ proof: string; expiresAt: string }> {
+    const context = new HttpContext().set(SKIP_AUTH_REFRESH, true);
+    return this.api.post('/students/login-access/export/reauthenticate',
+      { password, exportRequest }, { context });
+  }
+
+  exportStudentsCsv(request: StudentCredentialExportRequest, proof?: string): Observable<Blob> {
+    const headers = proof ? new HttpHeaders({ 'X-Admin-Reauthentication-Proof': proof }) : undefined;
+    return this.api.postBlob('/students/login-access/export', request, headers);
   }
 
 
@@ -329,6 +406,12 @@ getStudents(
     return this.api.post<ApiResponse<StudentDetails>>(
       '/students',
       request
+    );
+  }
+
+  getStudentCreationAvailability(): Observable<ApiResponse<StudentCreationAvailability>> {
+    return this.api.get<ApiResponse<StudentCreationAvailability>>(
+      API_ENDPOINTS.STUDENTS.CREATION_AVAILABILITY
     );
   }
 

@@ -39,6 +39,7 @@ import { ActionFeedbackService } from '../../../../core/services/action-feedback
 import { InlineFeedbackComponent } from '../../../../shared/components/inline-feedback/inline-feedback.component';
 import { ConfirmationDialogComponent } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.component';
 import { SearchInputComponent } from '../../../../shared/components/search-input/search-input.component';
+import { StudentLoginAccessPanelComponent } from '../student-login-access/student-login-access-panel';
 
 type WorkspaceTab =
     | 'overview'
@@ -52,7 +53,7 @@ type WorkspaceTab =
 @Component({
     selector: 'app-student-workspace',
     standalone: true,
-    imports: [DecimalPipe, StudentForm, FormsModule, AddPayment, ReceiptViewComponent, InlineFeedbackComponent, ConfirmationDialogComponent, SearchInputComponent],
+    imports: [DecimalPipe, StudentForm, FormsModule, AddPayment, ReceiptViewComponent, InlineFeedbackComponent, ConfirmationDialogComponent, SearchInputComponent, StudentLoginAccessPanelComponent],
     templateUrl: './student-workspace.html',
     styleUrl: './student-workspace.scss'
 })

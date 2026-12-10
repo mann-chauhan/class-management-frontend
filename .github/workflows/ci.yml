@@ -1,0 +1,44 @@
+name: Frontend CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-build-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run Angular unit tests
+        run: npm test -- --watch=false
+
+      - name: Scan npm dependencies
+        run: npm audit --audit-level=high
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Preserve production frontend artifact
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cms-frontend-production
+          path: dist/class-management-frontend/browser/
+          if-no-files-found: error
+          retention-days: 7

@@ -38,31 +38,33 @@
           <th [style.width]="column.width" [class.text-center]="column.align === 'center'"
             [class.text-right]="column.align === 'right'" [class.sticky-column]="stickyFirstColumn && $index === 0"
             [class.sortable-header]="column.sortable" [class.sort-active]="sortColumn === column.key"
-            (click)="toggleSort(column)">
+            [attr.aria-sort]="getAriaSort(column)">
 
-            <span class="header-content">
+            @if (column.sortable) {
+              <button
+                type="button"
+                class="header-content sort-button"
+                [class.sort-active]="sortColumn === column.key"
+                [attr.aria-label]="getSortButtonLabel(column)"
+                (click)="toggleSort(column)">
 
-              <span>
-                {{ column.label }}
+                <span>{{ column.label }}</span>
+
+                <span class="sort-indicator" [class.active]="sortColumn === column.key" aria-hidden="true">
+                  @if (sortColumn !== column.key) {
+                    ↕
+                  } @else if (sortDirection === 'asc') {
+                    ↑
+                  } @else {
+                    ↓
+                  }
+                </span>
+              </button>
+            } @else {
+              <span class="header-content">
+                <span>{{ column.label }}</span>
               </span>
-
-              @if (column.sortable) {
-
-              <span class="sort-indicator" [class.active]="sortColumn === column.key" aria-hidden="true">
-
-                @if (sortColumn !== column.key) {
-                ↕
-                } @else if (sortDirection === 'asc') {
-                ↑
-                } @else {
-                ↓
-                }
-
-              </span>
-
-              }
-
-            </span>
+            }
 
           </th>
 
@@ -857,6 +859,24 @@
                  STUDENT NAME
                  Only used by columns with type="student-name"
                  ===================================================== -->
+
+            } @else if (column.type === 'secret-code') {
+
+              @if (row.credentialStatus !== 'ACTIVE') {
+                <span class="secret-code-unavailable">{{ row.credentialStatusLabel || 'Not Provisioned' }}</span>
+              } @else if (row.secretCodeLoading) {
+                <span class="secret-code-loading" role="status">Loading…</span>
+              } @else if (row.revealedSecretCode) {
+                <span class="secret-code-value" aria-live="polite">{{ row.revealedSecretCode }}</span>
+                <button type="button" class="secret-code-action" aria-label="Hide Secret Code"
+                  title="Hide Secret Code" (click)="$event.stopPropagation(); cellAction.emit({action: 'hide', row})">◉</button>
+                <button type="button" class="secret-code-action" aria-label="Copy Secret Code"
+                  title="Copy Secret Code" (click)="$event.stopPropagation(); cellAction.emit({action: 'copy', row})">▢</button>
+              } @else {
+                <span class="secret-code-mask" aria-label="Secret Code hidden">••••••</span>
+                <button type="button" class="secret-code-action" aria-label="Reveal Secret Code"
+                  title="Reveal Secret Code" (click)="$event.stopPropagation(); cellAction.emit({action: 'reveal', row})">◉</button>
+              }
 
             } @else if (
             column.type === 'student-name'

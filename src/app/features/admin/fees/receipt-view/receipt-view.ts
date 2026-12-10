@@ -15,13 +15,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { ReceiptService } from '../services/receipt.service';
 import { FeeReceipt } from '../models/fee-receipt.model';
-
-import { environment } from '../../../../../environments/environment';
+import { ReceiptImageComponent } from '../../../../shared/components/receipt-image/receipt-image.component';
 
 @Component({
   selector: 'app-receipt-view',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ReceiptImageComponent],
   templateUrl: './receipt-view.html',
   styleUrl: './receipt-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -80,22 +79,6 @@ goBack(): void {
         this.cdr.detectChanges();
       }
     });
-  }
-
-  getMediaUrl(path: string | null): string {
-    if (!path) {
-      return '';
-    }
-
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      return path;
-    }
-
-    const normalizedPath = path.startsWith('/')
-      ? path
-      : `/${path}`;
-
-    return `${environment.apiBaseUrl.replace('/api/v1', '')}${normalizedPath}`;
   }
 
 downloadPdf(): void {

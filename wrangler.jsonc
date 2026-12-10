@@ -3,6 +3,18 @@
   "main": "worker.ts",
   "compatibility_date": "2026-09-14",
 
+  "vars": {
+    "BACKEND_URL": "http://127.0.0.1:8080"
+  },
+
+  "env": {
+    "production": {
+      "vars": {
+        "BACKEND_URL": "https://class-management-system-v357.onrender.com"
+      }
+    }
+  },
+
   "assets": {
     "directory": "./dist/class-management-frontend/browser",
     "binding": "ASSETS",

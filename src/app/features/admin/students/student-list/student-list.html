@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page" [class.export-modal-open]="exportDialogOpen">
 
   <!-- =====================================================
        PAGE HEADER
@@ -229,36 +229,12 @@
 
         <div class="export-wrapper">
 
-          <button type="button" class="export-btn" [class.open]="exportMenuOpen" [disabled]="exporting"
-            (click)="toggleExportMenu()">
-
-            <span class="export-icon">↓</span>
-
-            {{ exporting ? 'Exporting...' : 'Export' }}
-
-            <span class="export-chevron">⌄</span>
-
+          <button #exportTrigger type="button" class="export-btn" [class.open]="exportDialogOpen"
+            [disabled]="exporting" aria-haspopup="dialog" [attr.aria-expanded]="exportDialogOpen"
+            aria-controls="studentExportDialog" (click)="openExportDialog()">
+            <span class="export-icon" aria-hidden="true">↓</span>
+            Export
           </button>
-
-          @if (exportMenuOpen) {
-
-          <div class="export-menu">
-
-            <button type="button" class="export-menu-item" [disabled]="exporting" (click)="exportStudentsCsv()">
-
-              <span class="export-menu-icon">CSV</span>
-
-              <span class="export-menu-content">
-                <strong>Export CSV</strong>
-                <small>Download filtered students</small>
-              </span>
-
-            </button>
-
-          </div>
-
-          }
-
         </div>
 
         <button type="button" class="toolbar-action-btn" [class.active]="bulkSelectionMode"
@@ -352,7 +328,8 @@
       [showActions]="true" [stickyFirstColumn]="true" [enableSelection]="bulkSelectionMode" [selectedRowIds]="selectedStudentIds"
       [serverSideSorting]="true" (sortChange)="onSortChange($event)"
       (selectionChange)="onStudentSelectionChange($event)" (actionClick)="onAction($event)"
-      (studentNameClick)="openStudentWorkspace($event)">
+      (studentNameClick)="openStudentWorkspace($event)"
+      (cellAction)="onSecretCodeCellAction($event)">
     </app-data-table>
 
     }
@@ -479,6 +456,27 @@
             <span class="info-value">{{ student.address || '—' }}</span>
           </div>
 
+          <div class="info-item student-card-secret-code">
+            <span class="info-label">Secret Code</span>
+            @if (student.credentialStatus !== 'ACTIVE') {
+              <span class="info-value">{{ student.credentialStatusLabel || 'Not Provisioned' }}</span>
+            } @else if (student.secretCodeLoading) {
+              <span class="info-value" role="status">Loading…</span>
+            } @else if (student.revealedSecretCode) {
+              <span class="info-value secret-code-value" aria-live="polite">{{ student.revealedSecretCode }}</span>
+              <span class="secret-code-card-actions">
+                <button type="button" class="card-action" aria-label="Hide Secret Code"
+                  (click)="onSecretCodeCellAction({action: 'hide', row: student})">Hide</button>
+                <button type="button" class="card-action" aria-label="Copy Secret Code"
+                  (click)="onSecretCodeCellAction({action: 'copy', row: student})">Copy</button>
+              </span>
+            } @else {
+              <span class="info-value secret-code-mask" aria-label="Secret Code hidden">••••••</span>
+              <button type="button" class="card-action" aria-label="Reveal Secret Code"
+                (click)="onSecretCodeCellAction({action: 'reveal', row: student})">Reveal</button>
+            }
+          </div>
+
         </div>
 
 
@@ -563,12 +561,11 @@
           <h2 id="bulkDeleteTitle">Permanently delete students?</h2>
 
           <div id="bulkDeleteDescription" class="bulk-delete-warning">
-            <strong>Permanent linked-data deletion.</strong>
-            Receipts, payments and revisions, fee assignments, attendance,
-            enrollments, students, and linked login users may be permanently
-            deleted. Shared academic data and exam identity snapshots are
-            preserved, but restrictive audit or dependency constraints can reject
-            the entire operation.
+            <strong>Only inactive students without fee history can be deleted.</strong>
+            Students with fee assignments, payments or receipts must remain inactive
+            so their financial history stays available. For eligible students,
+            enrollment and linked login data are permanently deleted. If any
+            selected student has protected history, the entire request is rejected.
           </div>
 
           <label class="bulk-delete-label" for="bulkDeleteConfirmation">
@@ -1202,5 +1199,45 @@
   </div>
 
 }
+
+  <app-student-export-dialog
+    [exporting]="exporting"
+    [scope]="exportScope"
+    [statusFilter]="exportStatusFilter"
+    [selectedStudentCount]="selectedStudentCount"
+    [selectedColumns]="exportSelectedColumns"
+    [columnGroups]="exportColumnGroups"
+    [secretCodeConfirmed]="exportSecretCodeConfirmed"
+    [errorMessage]="exportErrorMessage"
+    (closed)="onExportDialogClosed()"
+    (scopeChange)="exportScope = $event"
+    (customFiltersChange)="exportCustomFilters = $event"
+    (statusFilterChange)="exportStatusFilter = $event"
+    (columnToggle)="toggleExportColumn($event)"
+    (selectAllStandard)="selectAllStandardExportColumns()"
+    (clearSelection)="clearExportSelection()"
+    (secretCodeConfirmationChange)="exportSecretCodeConfirmed = $event"
+    (errorCleared)="clearExportError()"
+    (download)="exportStudentsCsv()" />
+
+  <dialog #exportPasswordDialog class="export-password-dialog"
+    (cancel)="exportPasswordBusy ? $event.preventDefault() : cancelExportPassword()"
+    (close)="cancelExportPassword()">
+    <form (ngSubmit)="confirmExportPassword()">
+      <h2>Confirm confidential export</h2>
+      <p>Enter your Admin password to authorize this Secret Code file. Authorization applies only to the current selection.</p>
+      <label for="export-admin-password">Admin password</label>
+      <input id="export-admin-password" name="exportAdminPassword" type="password"
+        autocomplete="current-password" required [disabled]="exportPasswordBusy"
+        [(ngModel)]="exportPassword" />
+      @if (exportPasswordError) { <p class="export-password-error" role="alert">{{ exportPasswordError }}</p> }
+      <div class="export-password-actions">
+        <button type="button" (click)="cancelExportPassword()" [disabled]="exportPasswordBusy">Cancel</button>
+        <button type="submit" [disabled]="exportPasswordBusy || !exportPassword">
+          {{ exportPasswordBusy ? 'Verifying…' : 'Verify and download' }}
+        </button>
+      </div>
+    </form>
+  </dialog>
 
 </div>

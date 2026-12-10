@@ -9,7 +9,10 @@
     class="profile-modal"
     role="dialog"
     aria-modal="true"
-    aria-labelledby="profile-title">
+    tabindex="-1"
+    aria-labelledby="profile-title"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true">
 
     <!-- =====================================================
          MODAL HEADER
@@ -64,8 +67,10 @@
       <!-- Close -->
 
       <button
+        #profileCloseButton
         type="button"
         class="close-button"
+        cdkFocusInitial
         aria-label="Close profile"
         (click)="close()">
 
@@ -477,6 +482,103 @@
         </section>
 
 
+        @if (profile.role === 'ADMIN') {
+
+          <section class="profile-card institution-code-card">
+
+            <div class="card-header">
+
+              <div class="card-title-wrapper">
+
+                <div class="section-icon" aria-hidden="true">#</div>
+
+                <div>
+                  <h2>Institution Access</h2>
+                  <p>Your institution's code for student Quick Access</p>
+                </div>
+
+              </div>
+
+            </div>
+
+            <div class="institution-code-row">
+
+              <div>
+                <span class="detail-label">Institution Code</span>
+
+                @if (profile.institutionCode?.trim()) {
+                  <code class="institution-code-value">
+                    {{ profile.institutionCode }}
+                  </code>
+                } @else {
+                  <span class="detail-value">Not available</span>
+                }
+              </div>
+
+              @if (profile.institutionCode?.trim()) {
+                <button
+                  type="button"
+                  class="institution-code-copy"
+                  aria-label="Copy institution code"
+                  (click)="copyInstitutionCode()">
+                  Copy
+                </button>
+              }
+
+            </div>
+
+            <p class="institution-code-help">
+              Students must use this code for future PIN logins.
+            </p>
+
+            <form class="institution-code-form" (ngSubmit)="prepareInstitutionCodeUpdate()">
+              <label for="institution-code-edit">Set institution code</label>
+              <div class="institution-code-edit-row">
+                <input
+                  id="institution-code-edit"
+                  name="institutionCode"
+                  minlength="4"
+                  maxlength="32"
+                  autocomplete="off"
+                  [(ngModel)]="institutionCodeDraft"
+                  [disabled]="institutionCodeUpdating"
+                  placeholder="AB12" />
+                <button
+                  type="submit"
+                  class="institution-code-copy"
+                  [disabled]="institutionCodeUpdating || !institutionCodeDraft.trim()">
+                  {{ institutionCodeUpdating ? 'Saving…' : 'Save code' }}
+                </button>
+              </div>
+            </form>
+
+            @if (institutionCodeError) {
+              <p class="copy-error" role="alert">{{ institutionCodeError }}</p>
+            }
+
+            @if (copyFeedback) {
+              <p class="copy-feedback" role="status">{{ copyFeedback }}</p>
+            }
+
+<app-confirmation-dialog
+  [visible]="institutionCodeConfirmVisible"
+  title="Replace institution code?"
+  message="Students must use the new institution code for future PIN logins. Continue?"
+  confirmLabel="Replace code"
+  cancelLabel="Cancel"
+  [danger]="true"
+  (confirmed)="confirmInstitutionCodeUpdate()"
+  (cancelled)="cancelInstitutionCodeUpdate()" />
+
+            @if (copyError) {
+              <p class="copy-error" role="alert">{{ copyError }}</p>
+            }
+
+          </section>
+
+        }
+
+
         <!-- =================================================
              STUDENT INFORMATION
              ================================================= -->
@@ -694,11 +796,12 @@
         }
 
 
-        <!-- =================================================
-             SECURITY
-             ================================================= -->
+        @if (profile.role !== 'STUDENT') {
+          <!-- =================================================
+               SECURITY
+               ================================================= -->
 
-        <section class="profile-card security-card">
+          <section class="profile-card security-card">
 
           <div class="card-header">
 
@@ -870,7 +973,8 @@
 
           </form>
 
-        </section>
+          </section>
+        }
 
       }
 

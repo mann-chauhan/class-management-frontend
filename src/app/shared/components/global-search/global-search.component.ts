@@ -122,7 +122,11 @@ export class GlobalSearchComponent {
     quickViewTeacher:
         GlobalSearchTeacherQuickView | null = null;
 
+    quickViewTeacherName = '';
+
     isTeacherQuickViewLoading = false;
+
+    teacherQuickViewUnavailable = false;
 
 
     // =========================================================
@@ -394,7 +398,7 @@ openSearch(): void {
 
             this.openTeacherQuickView(
                 result.id,
-                result
+                result.title
             );
 
             return;
@@ -446,7 +450,7 @@ openSearch(): void {
 
     openTeacherQuickView(
         teacherId: number,
-        result?: GlobalSearchResult
+        teacherName = ''
     ): void {
 
         if (!teacherId) {
@@ -474,8 +478,9 @@ openSearch(): void {
 
         this.quickViewTeacher = null;
 
-        this.quickViewResult =
-            result ?? null;
+        this.quickViewTeacherName = teacherName;
+
+        this.teacherQuickViewUnavailable = false;
 
         this.isTeacherQuickViewLoading =
             true;
@@ -532,6 +537,12 @@ openSearch(): void {
                     this.quickViewTeacher =
                         teacher;
 
+                    this.teacherQuickViewUnavailable = !teacher;
+
+                    if (teacher) {
+                        this.quickViewTeacherName = teacher.name;
+                    }
+
 
                     this.cdr.detectChanges();
 
@@ -556,6 +567,8 @@ openSearch(): void {
                     this.quickViewTeacher =
                         null;
 
+                    this.teacherQuickViewUnavailable = true;
+
 
                     this.cdr.detectChanges();
 
@@ -576,12 +589,9 @@ openSearch(): void {
 
         this.quickViewTeacher = null;
 
-        if (!this.quickViewResult) {
+        this.quickViewTeacherName = '';
 
-            this.quickViewResult =
-                null;
-
-        }
+        this.teacherQuickViewUnavailable = false;
 
         this.isTeacherQuickViewLoading = false;
 

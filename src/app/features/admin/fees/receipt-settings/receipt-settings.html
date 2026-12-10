@@ -239,10 +239,7 @@
 
           <div class="media-preview">
             @if (settings.logoPath) {
-              <img
-                [src]="getMediaUrl(settings.logoPath)"
-                alt="Institution Logo"
-              />
+              <app-receipt-image [mediaPath]="settings.logoPath" mediaOwner="settings" mediaType="logo" alt="Institution Logo" />
             } @else {
               <span>No logo</span>
             }
@@ -276,10 +273,7 @@
 
           <div class="media-preview">
             @if (settings.signaturePath) {
-              <img
-                [src]="getMediaUrl(settings.signaturePath)"
-                alt="Signature"
-              />
+              <app-receipt-image [mediaPath]="settings.signaturePath" mediaOwner="settings" mediaType="signature" alt="Signature" />
             } @else {
               <span>No signature</span>
             }
@@ -317,10 +311,7 @@
 
           <div class="media-preview">
             @if (settings.stampPath) {
-              <img
-                [src]="getMediaUrl(settings.stampPath)"
-                alt="Stamp"
-              />
+              <app-receipt-image [mediaPath]="settings.stampPath" mediaOwner="settings" mediaType="stamp" alt="Stamp" />
             } @else {
               <span>No stamp</span>
             }
@@ -358,10 +349,7 @@
 
           <div class="media-preview">
             @if (settings.badgePath) {
-              <img
-                [src]="getMediaUrl(settings.badgePath)"
-                alt="Badge"
-              />
+              <app-receipt-image [mediaPath]="settings.badgePath" mediaOwner="settings" mediaType="badge" alt="Badge" />
             } @else {
               <span>No badge</span>
             }

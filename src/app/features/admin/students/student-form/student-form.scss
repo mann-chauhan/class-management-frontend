@@ -151,6 +151,92 @@
   overflow: hidden;
 }
 
+.creation-availability-state {
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 40px 28px;
+  text-align: left;
+}
+
+.creation-availability-loading {
+  flex-direction: column;
+  text-align: center;
+}
+
+.creation-availability-unavailable {
+  align-items: flex-start;
+  background: #f8fafc;
+}
+
+.availability-icon {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff7ed;
+  color: #c2410c;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.availability-copy {
+  max-width: 620px;
+}
+
+.availability-copy h2 {
+  margin: 0;
+  color: #111827;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.availability-copy p {
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.availability-copy .availability-detail {
+  color: #475569;
+  font-size: 13px;
+}
+
+.creation-availability-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.availability-retry {
+  height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.availability-retry:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.availability-retry:disabled,
+.creation-availability-actions .cancel-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* =========================================================
    SECTION
    ========================================================= */
@@ -765,6 +851,15 @@
 
   .form-card {
     border-radius: 10px;
+  }
+
+  .creation-availability-state {
+    align-items: flex-start;
+    padding: 28px 18px;
+  }
+
+  .creation-availability-unavailable {
+    flex-direction: column;
   }
 
   .performance-record {
