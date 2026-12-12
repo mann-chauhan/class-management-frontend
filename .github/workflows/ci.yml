@@ -9,36 +9,35 @@ permissions:
   contents: read
 
 jobs:
-  test-build-scan:
+  test-build-audit:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: package-lock.json
 
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Run Angular unit tests
-        run: npm test -- --watch=false
-
-      - name: Scan npm dependencies
+      - name: Audit dependencies for high-severity vulnerabilities
         run: npm audit --audit-level=high
+
+      - name: Run Angular tests
+        run: npm test -- --watch=false
 
       - name: Build production frontend
         run: npm run build
 
-      - name: Preserve production frontend artifact
+      - name: Preserve production build artifact
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: cms-frontend-production
-          path: dist/class-management-frontend/browser/
+          name: cms-frontend-production-build
+          path: dist/class-management-frontend/
           if-no-files-found: error
           retention-days: 7
