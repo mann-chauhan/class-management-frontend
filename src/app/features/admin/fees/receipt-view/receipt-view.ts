@@ -59,6 +59,14 @@ goBack(): void {
     return;
   }
 
+  const rawStudentFeeId = this.route.snapshot.queryParamMap.get('studentFeeId');
+  const studentFeeId = rawStudentFeeId === null ? NaN : Number(rawStudentFeeId);
+
+  if (Number.isSafeInteger(studentFeeId) && studentFeeId > 0) {
+    this.router.navigate(['/admin/fees/student-fees', studentFeeId]);
+    return;
+  }
+
   this.router.navigate(['/admin/fees/student-fees']);
 }
 
@@ -130,6 +138,14 @@ error: async (error) => {
   this.cdr.detectChanges();
 }
   });
+}
+
+printReceipt(): void {
+  if (!this.receipt) {
+    return;
+  }
+
+  window.print();
 }
 
 

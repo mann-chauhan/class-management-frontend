@@ -17,7 +17,9 @@ import { ApiService } from '../../../../core/services/api.service';
 import { API_ENDPOINTS } from '../../../../core/constants/api-endpoints';
 
 import { StudentFee } from '../models/student-fee.model';
+import { FeeReceipt } from '../models/fee-receipt.model';
 import { StudentFeeService } from '../services/student-fee.service';
+import { ReceiptService } from '../services/receipt.service';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import { InlineFeedbackComponent } from '../../../../shared/components/inline-feedback/inline-feedback.component';
 import { TokenService } from '../../../../core/auth/token.service';
@@ -66,6 +68,7 @@ export class AddPayment implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly studentFeeService = inject(StudentFeeService);
+  private readonly receiptService = inject(ReceiptService);
   private readonly api = inject(ApiService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly feedbackService = inject(ActionFeedbackService);
@@ -836,27 +839,57 @@ export class AddPayment implements OnInit {
     ).subscribe({
 
       next: (response: any) => {
-
-        this.saving = false;
         this.clearPendingIdempotencyKey();
 
         if (this.popupMode) {
+          this.saving = false;
           this.saved.emit();
           return;
         }
 
-        this.feedbackService.show({
-          kind: 'success',
-          message: reconcilingChangedRequest
-            ? 'The previous payment was confirmed. The changed details were not submitted.'
-            : response?.message || 'Payment recorded successfully.',
-          persistAcrossNavigation: true
-        });
+        const paymentId: unknown = response?.data?.id;
+        if (!this.isValidRecordId(paymentId)) {
+          this.finishWithoutReceipt(
+            'Payment was recorded successfully, but its receipt could not be opened. Review the payment history in Student Fee Details.'
+          );
+          return;
+        }
 
-        this.router.navigate([
-          '/admin/fees/student-fees',
-          this.studentFee!.id
-        ]);
+        // Keep the form locked while resolving the receipt so a second submit
+        // cannot create another payment during this follow-up request.
+        this.receiptService.getByStudentFee(this.studentFee!.id).subscribe({
+          next: (receipts) => {
+            const receipt = Array.isArray(receipts)
+              ? receipts.find((candidate: FeeReceipt) => candidate.paymentId === paymentId)
+              : undefined;
+
+            if (!receipt || !this.isValidRecordId(receipt.id)) {
+              this.finishWithoutReceipt(
+                'Payment was recorded successfully, but its receipt could not be opened. Review the payment history in Student Fee Details.'
+              );
+              return;
+            }
+
+            this.saving = false;
+            this.feedbackService.show({
+              kind: 'success',
+              message: reconcilingChangedRequest
+                ? 'The previous payment was confirmed. The changed details were not submitted.'
+                : response?.message || 'Payment recorded successfully.',
+              persistAcrossNavigation: true
+            });
+
+            this.router.navigate(
+              ['/admin/fees/receipts', receipt.id],
+              { queryParams: { studentFeeId: this.studentFee!.id } }
+            );
+          },
+          error: () => {
+            this.finishWithoutReceipt(
+              'Payment was recorded successfully, but its receipt could not be opened. Review the payment history in Student Fee Details.'
+            );
+          }
+        });
       },
 
       error: (error) => {
@@ -880,6 +913,25 @@ export class AddPayment implements OnInit {
     return this.studentFee
       ? `cms.pendingFeePayment.v2.${encodeURIComponent(role)}.${encodeURIComponent(identitySubject)}.${this.studentFee.id}`
       : null;
+  }
+
+  private isValidRecordId(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+  }
+
+  private finishWithoutReceipt(message: string): void {
+    this.saving = false;
+    this.feedbackService.show({
+      kind: 'warning',
+      message,
+      persistAcrossNavigation: true
+    });
+
+    if (this.studentFee) {
+      this.router.navigate(['/admin/fees/student-fees', this.studentFee.id]);
+    }
+
+    this.cdr.detectChanges();
   }
 
   private buildPaymentRequest(): PaymentRequest {
