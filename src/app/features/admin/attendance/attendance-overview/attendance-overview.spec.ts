@@ -234,17 +234,22 @@ describe('AttendanceOverview', () => {
     } }));
     component.selectTab('records');
     fixture.detectChanges();
-    await fixture.whenStable();
     const trigger = fixture.nativeElement.querySelector('.records-table tbody button') as HTMLButtonElement;
     trigger.click();
-    await fixture.whenStable();
+    fixture.detectChanges();
+    await Promise.resolve();
     expect(fixture.nativeElement.textContent).toContain('Teacher One');
     expect(fixture.nativeElement.textContent).toContain('Unknown');
     expect(fixture.nativeElement.textContent).toContain('14 Dec 2026');
-    component.onEscape();
-    fixture.changeDetectorRef.markForCheck();
-    await fixture.whenStable();
+    const closeButton = fixture.nativeElement.querySelector('#attendance-record-close') as HTMLButtonElement;
+    expect(document.activeElement).toBe(closeButton);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(component.selectedRecord).toBeNull();
+    fixture.detectChanges();
+    await Promise.resolve();
+    expect(fixture.nativeElement.querySelector('#attendance-record-close')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('shows the historical eligibility limitation instead of inventing unmarked totals', async () => {

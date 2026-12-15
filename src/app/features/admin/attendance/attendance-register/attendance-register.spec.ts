@@ -240,15 +240,18 @@ describe('AttendanceRegister', () => {
     };
     getRegister.mockReturnValue(of({ success: true, data }));
     fixture.detectChanges();
-    await fixture.whenStable();
     expect(component.statusFor(data.content[0], date)).toBe('U');
     expect(component.statusFor(data.content[1], date)).toBe('P');
     expect(component.statusFor(data.content[0], '2026-01-01')).toBe('—');
     expect(component.statusFor(data.content[0], '2026-12-31')).toBe('—');
     expect(fixture.nativeElement.textContent).toContain('Kiran');
-    component.showDetails(data.content[1], data.content[1].cells[0]);
-    fixture.changeDetectorRef.markForCheck();
-    await fixture.whenStable();
+    const detailTrigger = fixture.nativeElement.querySelector('button.status-cell') as HTMLButtonElement;
+    expect(detailTrigger).toBeTruthy();
+    detailTrigger.click();
+    fixture.detectChanges();
+    // showDetails queues only focus restoration; flush that microtask instead of waiting
+    // for broader Angular stability, which is unrelated to this synchronous panel update.
+    await Promise.resolve();
     expect(fixture.nativeElement.textContent).toContain('Teacher One');
     expect(fixture.nativeElement.textContent).toContain('Unknown');
   });
