@@ -32,13 +32,11 @@ import { RouterLink } from '@angular/router';
 import { PermissionService } from '../../../../core/auth/permission.service';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import { InlineFeedbackComponent } from '../../../../shared/components/inline-feedback/inline-feedback.component';
+import { environment } from '../../../../../environments/environment';
+import { calendarDateInTimeZone } from '../../../../shared/utils/calendar-date';
 
-export function formatLocalCalendarDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
+export function formatAttendanceBusinessDate(date: Date): string {
+  return calendarDateInTimeZone(date, environment.attendanceBusinessTimeZone);
 }
 
 @Component({
@@ -57,7 +55,7 @@ export function formatLocalCalendarDate(date: Date): string {
 })
 export class MarkAttendanceComponent implements OnInit {
 
-  today = formatLocalCalendarDate(new Date());
+  today = formatAttendanceBusinessDate(new Date());
 
   private readonly attendanceService =
     inject(TeacherAttendance);
@@ -404,7 +402,7 @@ getAbsentCount(): number {
   // =========================================================
 
   private getTodayDate(): string {
-    return formatLocalCalendarDate(new Date());
+    return formatAttendanceBusinessDate(new Date());
   }
 
   private mutationMessage(error: any, fallback: string): string {

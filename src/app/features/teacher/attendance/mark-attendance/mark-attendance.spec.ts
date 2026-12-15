@@ -5,18 +5,18 @@ import { of, Subject, throwError } from 'rxjs';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import { PermissionService } from '../../../../core/auth/permission.service';
 import { TeacherAttendance } from '../services/teacher-attendance';
-import { MarkAttendanceComponent, formatLocalCalendarDate } from './mark-attendance';
+import { MarkAttendanceComponent, formatAttendanceBusinessDate } from './mark-attendance';
 
-describe('formatLocalCalendarDate', () => {
+describe('formatAttendanceBusinessDate', () => {
   it('formats a local calendar date as YYYY-MM-DD', () => {
-    expect(formatLocalCalendarDate(new Date(2026, 0, 5))).toBe('2026-01-05');
+    expect(formatAttendanceBusinessDate(new Date('2026-01-05T00:00:00Z'))).toBe('2026-01-05');
   });
 
   it('preserves the local calendar day at a year boundary', () => {
-    expect(formatLocalCalendarDate(new Date(2025, 11, 31, 23, 59, 59)))
-      .toBe('2025-12-31');
-    expect(formatLocalCalendarDate(new Date(2026, 0, 1, 0, 0, 1)))
-      .toBe('2026-01-01');
+    expect(formatAttendanceBusinessDate(new Date('2026-12-31T18:29:59Z')))
+      .toBe('2026-12-31');
+    expect(formatAttendanceBusinessDate(new Date('2026-12-31T18:30:00Z')))
+      .toBe('2027-01-01');
   });
 });
 

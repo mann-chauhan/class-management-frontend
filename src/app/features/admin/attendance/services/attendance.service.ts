@@ -5,6 +5,9 @@ import { HttpParams } from '@angular/common/http';
 import { ApiService } from '../../../../core/services/api.service';
 import {
   Attendance,
+  AttendanceDailyOverview,
+  AttendanceRegisterQuery,
+  AttendanceRegisterResponse,
   AttendancePageQuery,
   AttendancePageResponse
 } from '../models/attendance.model';
@@ -57,6 +60,35 @@ export class AttendanceService {
       '/attendance/page',
       params
     );
+  }
+
+  getDailyOverview(
+    academicYearId: number,
+    date: string
+  ): Observable<ApiResponse<AttendanceDailyOverview>> {
+    const params = new HttpParams()
+      .set('academicYearId', academicYearId)
+      .set('date', date);
+
+    return this.api.get<ApiResponse<AttendanceDailyOverview>>(
+      '/attendance/overview',
+      params
+    );
+  }
+
+  getRegister(query: AttendanceRegisterQuery): Observable<ApiResponse<AttendanceRegisterResponse>> {
+    let params = new HttpParams()
+      .set('academicYearId', query.academicYearId)
+      .set('classId', query.classId)
+      .set('sectionId', query.sectionId)
+      .set('dateFrom', query.dateFrom)
+      .set('dateTo', query.dateTo)
+      .set('page', query.page)
+      .set('size', query.size);
+    if (query.search) {
+      params = params.set('search', query.search);
+    }
+    return this.api.get<ApiResponse<AttendanceRegisterResponse>>('/attendance/register', params);
   }
 
   getAttendanceByStudent(

@@ -1,9 +1,12 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   OnInit,
   inject
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, tap } from 'rxjs';
 
 import { CommonModule } from '@angular/common';
 
@@ -60,6 +63,8 @@ export class TeacherAttendanceComponent implements OnInit {
   private readonly permissionService =
     inject(PermissionService);
 
+  private readonly destroyRef = inject(DestroyRef);
+
   attendance: Attendance[] = [];
 
   page = 0;
@@ -92,7 +97,9 @@ export class TeacherAttendanceComponent implements OnInit {
 
   sortDirection: 'asc' | 'desc' = 'desc';
 
-  private requestSequence = 0;
+  private readonly attendanceQueries = new Subject<AttendancePageQuery>();
+  private readonly searchChanges = new Subject<string>();
+  private lastAttendanceQuery = '';
 
 columns: TableColumn[] = [
   {
@@ -106,7 +113,7 @@ columns: TableColumn[] = [
   {
     key: 'attendanceDate',
     label: 'Date',
-    type: 'date-time',
+    type: 'date-only',
     sortable: true
   },
   {
@@ -171,9 +178,12 @@ columns: TableColumn[] = [
   }
 
   ngOnInit(): void {
+    this.bindAttendanceRequests();
+    this.bindSearchChanges();
 
     this.permissionService
       .loadMyPermissions()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.loadAttendance();
@@ -194,14 +204,44 @@ columns: TableColumn[] = [
       });
   }
 
+  private bindSearchChanges(): void {
+    this.searchChanges.pipe(
+      debounceTime(350),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => this.resetAndLoad());
+  }
+
+  private bindAttendanceRequests(): void {
+    this.attendanceQueries.pipe(
+      tap(() => {
+        this.loading = true;
+        this.errorMessage = '';
+      }),
+      switchMap(query => this.attendanceService.getAttendancePage(query).pipe(
+        map(response => ({ kind: 'success' as const, response })),
+        catchError(error => of({ kind: 'error' as const, error }))
+      )),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(result => {
+      if (result.kind === 'error') {
+        this.lastAttendanceQuery = '';
+        this.errorMessage = 'Failed to load attendance.';
+        this.attendance = [];
+        this.totalElements = 0;
+      } else {
+        const pageResponse = result.response.data;
+        this.attendance = pageResponse?.content ?? [];
+        this.page = pageResponse?.page ?? this.page;
+        this.pageSize = pageResponse?.size ?? this.pageSize;
+        this.totalElements = pageResponse?.totalElements ?? 0;
+      }
+      this.loading = false;
+      this.cdr.detectChanges();
+    });
+  }
+
   loadAttendance(): void {
-
-    const requestId = ++this.requestSequence;
-
-    this.loading = true;
-
-    this.errorMessage = '';
-
     const query: AttendancePageQuery = {
       page: this.page,
       size: this.pageSize,
@@ -216,53 +256,18 @@ columns: TableColumn[] = [
       sortDirection: this.sortDirection
     };
 
-    this.attendanceService
-      .getAttendancePage(query)
-      .subscribe({
-
-        next: (response) => {
-
-          if (requestId !== this.requestSequence) {
-            return;
-          }
-
-          const pageResponse = response.data;
-          this.attendance = pageResponse?.content ?? [];
-          this.page = pageResponse?.page ?? this.page;
-          this.pageSize = pageResponse?.size ?? this.pageSize;
-          this.totalElements = pageResponse?.totalElements ?? 0;
-
-          this.loading = false;
-
-          this.cdr.detectChanges();
-        },
-
-        error: (error) => {
-
-          if (requestId !== this.requestSequence) {
-            return;
-          }
-
-          console.error(
-            'Failed to load teacher attendance:',
-            error
-          );
-
-          this.errorMessage =
-            'Failed to load attendance.';
-
-          this.attendance = [];
-          this.totalElements = 0;
-
-          this.loading = false;
-
-          this.cdr.detectChanges();
-        }
-      });
+    const queryKey = JSON.stringify(query);
+    if (queryKey === this.lastAttendanceQuery) {
+      return;
+    }
+    this.lastAttendanceQuery = queryKey;
+    this.attendanceQueries.next(query);
   }
 
   private loadFilterOptions(): void {
-    this.attendanceService.getMyTeacherAssignments().subscribe({
+    this.attendanceService.getMyTeacherAssignments().pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: (response) => {
         this.assignments = response.data ?? [];
         this.filterOptionsError = '';
@@ -350,8 +355,8 @@ columns: TableColumn[] = [
   }
 
   onSearchChange(value: string): void {
-    this.search = value;
-    this.resetAndLoad();
+    this.search = value.trim();
+    this.searchChanges.next(this.search);
   }
 
   onSortChange(event: {

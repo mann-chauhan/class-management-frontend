@@ -89,4 +89,32 @@ describe('AttendanceService', () => {
       'sortDirection'
     ]);
   });
+
+  it('requests the bounded daily overview for one year and calendar date', () => {
+    service.getDailyOverview(7, '2026-12-14').subscribe();
+
+    expect(api.get).toHaveBeenCalledWith(
+      '/attendance/overview',
+      expect.any(HttpParams)
+    );
+    const params = api.get.mock.calls[0][1] as HttpParams;
+    expect(params.keys()).toEqual(['academicYearId', 'date']);
+    expect(params.get('academicYearId')).toBe('7');
+    expect(params.get('date')).toBe('2026-12-14');
+  });
+
+  it('requests the student-oriented register with bounded scope and optional search', () => {
+    service.getRegister({ academicYearId: 3, classId: 4, sectionId: 5,
+      dateFrom: '2026-02-01', dateTo: '2026-02-28', search: 'Asha', page: 2, size: 25 }).subscribe();
+    expect(api.get).toHaveBeenCalledWith('/attendance/register', expect.any(HttpParams));
+    const params = api.get.mock.calls[0][1] as HttpParams;
+    expect(params.get('academicYearId')).toBe('3');
+    expect(params.get('classId')).toBe('4');
+    expect(params.get('sectionId')).toBe('5');
+    expect(params.get('dateFrom')).toBe('2026-02-01');
+    expect(params.get('dateTo')).toBe('2026-02-28');
+    expect(params.get('search')).toBe('Asha');
+    expect(params.get('page')).toBe('2');
+    expect(params.get('size')).toBe('25');
+  });
 });

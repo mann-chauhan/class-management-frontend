@@ -1,9 +1,12 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   OnInit,
   inject
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, tap } from 'rxjs';
 
 import { CommonModule } from '@angular/common';
 
@@ -44,6 +47,8 @@ export class StudentAttendanceComponent implements OnInit {
   private readonly cdr =
     inject(ChangeDetectorRef);
 
+  private readonly destroyRef = inject(DestroyRef);
+
   attendance: Attendance[] = [];
 
   page = 0;
@@ -62,7 +67,9 @@ export class StudentAttendanceComponent implements OnInit {
 
   sortDirection: 'asc' | 'desc' = 'desc';
 
-  private requestSequence = 0;
+  private readonly attendanceQueries = new Subject<AttendancePageQuery>();
+  private readonly searchChanges = new Subject<string>();
+  private lastAttendanceQuery = '';
 
   summary: AttendanceSummary | null = null;
 
@@ -75,7 +82,7 @@ export class StudentAttendanceComponent implements OnInit {
       key: 'attendanceDate',
       label: 'Date',
       width: '190px',
-      type: 'date-time',
+      type: 'date-only',
       sortable: true
     },
     {
@@ -115,15 +122,59 @@ export class StudentAttendanceComponent implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.bindAttendanceRequests();
+    this.bindSearchChanges();
     this.loadAttendance();
     this.loadSummary();
+  }
+
+  private bindSearchChanges(): void {
+    this.searchChanges.pipe(
+      debounceTime(350),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => {
+      this.page = 0;
+      this.loadAttendance();
+    });
+  }
+
+  private bindAttendanceRequests(): void {
+    this.attendanceQueries.pipe(
+      tap(() => {
+        this.loading = true;
+        this.errorMessage = '';
+      }),
+      switchMap(query => this.attendanceService.getMyAttendancePage(query).pipe(
+        map(response => ({ kind: 'success' as const, response })),
+        catchError(error => of({ kind: 'error' as const, error }))
+      )),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(result => {
+      if (result.kind === 'error') {
+        this.lastAttendanceQuery = '';
+        this.errorMessage = 'Failed to load attendance.';
+        this.attendance = [];
+        this.totalElements = 0;
+      } else {
+        const pageResponse = result.response.data;
+        this.attendance = pageResponse?.content ?? [];
+        this.page = pageResponse?.page ?? this.page;
+        this.pageSize = pageResponse?.size ?? this.pageSize;
+        this.totalElements = pageResponse?.totalElements ?? 0;
+      }
+      this.loading = false;
+      this.cdr.detectChanges();
+    });
   }
 
   loadSummary(): void {
     this.summaryLoading = true;
     this.summaryError = '';
 
-    this.attendanceService.getMyAttendanceSummary().subscribe({
+    this.attendanceService.getMyAttendanceSummary().pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: (response) => {
         this.summary = response.data ?? null;
         this.summaryLoading = false;
@@ -139,10 +190,6 @@ export class StudentAttendanceComponent implements OnInit {
   }
 
   loadAttendance(): void {
-    const requestId = ++this.requestSequence;
-    this.loading = true;
-    this.errorMessage = '';
-
     const query: AttendancePageQuery = {
       page: this.page,
       size: this.pageSize,
@@ -151,36 +198,12 @@ export class StudentAttendanceComponent implements OnInit {
       sortDirection: this.sortDirection
     };
 
-    this.attendanceService
-      .getMyAttendancePage(query)
-      .subscribe({
-        next: (response) => {
-          if (requestId !== this.requestSequence) {
-            return;
-          }
-
-          const pageResponse = response.data;
-          this.attendance = pageResponse?.content ?? [];
-          this.page = pageResponse?.page ?? this.page;
-          this.pageSize = pageResponse?.size ?? this.pageSize;
-          this.totalElements = pageResponse?.totalElements ?? 0;
-          this.loading = false;
-          this.cdr.detectChanges();
-        },
-
-        error: () => {
-          if (requestId !== this.requestSequence) {
-            return;
-          }
-
-          this.errorMessage =
-            'Failed to load attendance.';
-          this.attendance = [];
-          this.totalElements = 0;
-          this.loading = false;
-          this.cdr.detectChanges();
-        }
-      });
+    const queryKey = JSON.stringify(query);
+    if (queryKey === this.lastAttendanceQuery) {
+      return;
+    }
+    this.lastAttendanceQuery = queryKey;
+    this.attendanceQueries.next(query);
   }
 
   onPageChange(pageOneBased: number): void {
@@ -197,8 +220,7 @@ export class StudentAttendanceComponent implements OnInit {
 
   onSearchChange(value: string): void {
     this.search = value.trim();
-    this.page = 0;
-    this.loadAttendance();
+    this.searchChanges.next(this.search);
   }
 
   onSortChange(event: {

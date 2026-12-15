@@ -1,147 +1,308 @@
-<div class="page">
-
-<div class="page-header">
-
-  <div class="page-title-group">
-
-    <div class="page-title-image">
-      <img
-        src="/assets/images/attendance.png"
-        alt="Attendance"
-      />
-    </div>
-
-    <div class="page-title-content">
+<main class="page">
+  <header class="page-header">
+    <div>
       <h1>Attendance</h1>
-
-      <p>
-        View and manage student attendance records
-      </p>
+      <p>Daily attendance by class and section</p>
     </div>
+  </header>
 
+  <div class="view-tabs" role="tablist" aria-label="Attendance views" (keydown)="onTabKeydown($event)">
+    <button
+      id="attendance-tab-overview"
+      type="button"
+      role="tab"
+      aria-controls="attendance-panel-overview"
+      [attr.aria-selected]="activeTab === 'overview'"
+      [tabIndex]="activeTab === 'overview' ? 0 : -1"
+      (click)="selectTab('overview')">
+      Overview
+    </button>
+    <button
+      id="attendance-tab-register"
+      type="button"
+      role="tab"
+      aria-controls="attendance-panel-register"
+      [attr.aria-selected]="activeTab === 'register'"
+      [tabIndex]="activeTab === 'register' ? 0 : -1"
+      (click)="selectTab('register')">
+      Class Register
+    </button>
+    <button
+      id="attendance-tab-records"
+      type="button"
+      role="tab"
+      aria-controls="attendance-panel-records"
+      [attr.aria-selected]="activeTab === 'records'"
+      [tabIndex]="activeTab === 'records' ? 0 : -1"
+      (click)="selectTab('records')">
+      Detailed records
+    </button>
   </div>
 
-</div>
+  @if (activeTab === 'overview') {
+    <section id="attendance-panel-overview" class="panel" role="tabpanel" aria-labelledby="attendance-tab-overview">
+      <div class="overview-toolbar">
+        <label>
+          <span>Academic year</span>
+          <select
+            aria-label="Academic year"
+            [value]="overviewAcademicYearId ?? ''"
+            (change)="onOverviewAcademicYearChange($any($event.target).value)">
+            <option value="" disabled>Select academic year</option>
+            @for (year of academicYears; track year.id) {
+              <option [value]="year.id" [selected]="year.id === overviewAcademicYearId">{{ year.name }}</option>
+            }
+          </select>
+        </label>
 
+        <label>
+          <span>Attendance date</span>
+          <input
+            aria-label="Attendance date"
+            type="date"
+            [value]="overviewDate"
+            [max]="today"
+            (change)="onOverviewDateChange($any($event.target).value)" />
+        </label>
+      </div>
 
-  <div class="table-card">
+      @if (filterOptionsError) {
+        <div class="inline-error" role="alert">{{ filterOptionsError }}</div>
+      }
 
-    <div class="filter-area">
+      @if (overviewError) {
+        <div class="error-state" role="alert">
+          <span>{{ overviewError }}</span>
+          <button type="button" class="secondary-button" (click)="loadOverview()">Retry</button>
+        </div>
+      } @else if (!academicYears.length && !filterOptionsError) {
+        <div class="empty-state">
+          <h2>No academic year available</h2>
+          <p>Create an academic year before viewing attendance summaries.</p>
+        </div>
+      } @else if (overviewLoading) {
+        <div class="summary-grid" aria-label="Loading attendance summary" aria-busy="true">
+          @for (item of [1, 2, 3, 4, 5]; track item) {
+            <div class="summary-card skeleton-card"><span></span><span></span></div>
+          }
+        </div>
+        <div class="table-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+      } @else if (overview) {
+        @if (!overview.eligibilityAvailable && overview.eligibilityMessage) {
+          <div class="eligibility-note" role="status">{{ overview.eligibilityMessage }}</div>
+        }
 
-  <app-search-input
-    placeholder="Search attendance..."
-    (searchChange)="onSearchChange($event)">
-  </app-search-input>
+        <section class="summary-grid" aria-label="Daily attendance totals">
+          <article class="summary-card">
+            <span class="summary-label">Eligible students</span>
+            <strong>{{ overview.eligibleStudentCount ?? '—' }}</strong>
+            <small>{{ overview.eligibilityAvailable ? 'Current active enrollment' : 'Historical roster unavailable' }}</small>
+          </article>
+          <article class="summary-card present-card">
+            <span class="summary-label">Present</span>
+            <strong>{{ overview.present }}</strong>
+            <small>Recorded as present</small>
+          </article>
+          <article class="summary-card absent-card">
+            <span class="summary-label">Absent</span>
+            <strong>{{ overview.absent }}</strong>
+            <small>Recorded as absent</small>
+          </article>
+          <article class="summary-card unmarked-card">
+            <span class="summary-label">Unmarked</span>
+            <strong>{{ overview.unmarked ?? '—' }}</strong>
+            <small>{{ overview.unmarked === null ? 'Cannot be established for this date' : 'Eligible students without a record' }}</small>
+          </article>
+          <article class="summary-card rate-card">
+            <span class="summary-label">Attendance rate</span>
+            <strong>{{ displayPercent(overview.attendanceRate) }}</strong>
+            <small>{{ overview.attendanceRate === null ? 'No attendance marked' : 'Present ÷ marked' }}</small>
+          </article>
+        </section>
 
-  <select
-    class="status-filter"
-    [value]="statusFilter"
-    (change)="onStatusChange($any($event.target).value)"
-  >
-    <option value="ALL">All Status</option>
-    <option value="PRESENT">Present</option>
-    <option value="ABSENT">Absent</option>
-  </select>
+        <div class="completion-summary">
+          <div>
+            <span class="summary-label">Marking completion</span>
+            <strong>{{ displayPercent(overview.completionRate) }}</strong>
+          </div>
+          <p>{{ overview.completionRate === null ? 'Completion is unavailable without a reliable eligible roster.' : 'Marked students ÷ eligible students' }}</p>
+        </div>
 
-  <select
-    class="academic-year-filter"
-    [value]="academicYearFilter ?? 'ALL'"
-    (change)="onAcademicYearChange($any($event.target).value)"
-  >
-    <option value="ALL">All Academic Years</option>
-    @for (year of academicYears; track year.id) {
-      <option [value]="year.id">{{ year.name }}</option>
-    }
-  </select>
+        <section class="class-section-card" aria-labelledby="class-summary-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="class-summary-title">Class and section summary</h2>
+              <p>Attendance recorded for {{ formatCalendarDate(overview.date) }}</p>
+            </div>
+            <span class="row-count">{{ overview.classSections.length }} sections</span>
+          </div>
 
-  <input
-  type="date"
-  class="date-filter"
-  [value]="dateFilter"
-  (change)="onDateChange($any($event.target).value)"
-/>
+          @if (overview.classSections.length === 0) {
+            <div class="empty-state compact-empty">
+              <h3>No attendance records</h3>
+              <p>No class sections have attendance recorded for this date.</p>
+            </div>
+          } @else {
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Class</th>
+                    <th scope="col">Section</th>
+                    <th scope="col" class="number-cell">Eligible</th>
+                    <th scope="col" class="number-cell">Present</th>
+                    <th scope="col" class="number-cell">Absent</th>
+                    <th scope="col" class="number-cell">Unmarked</th>
+                    <th scope="col" class="number-cell">Attendance</th>
+                    <th scope="col">Completion</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of overview.classSections; track row.classId + ':' + row.sectionId) {
+                    <tr>
+                      <th scope="row">{{ row.className }}</th>
+                      <td>{{ row.sectionName }}</td>
+                      <td class="number-cell">{{ row.eligibleStudentCount ?? '—' }}</td>
+                      <td class="number-cell present-text">{{ row.present }}</td>
+                      <td class="number-cell absent-text">{{ row.absent }}</td>
+                      <td class="number-cell">{{ row.unmarked ?? '—' }}</td>
+                      <td class="number-cell">{{ displayPercent(row.attendanceRate) }}</td>
+                      <td>
+                        <span class="completion-badge" [class]="'completion-badge ' + row.completionStatus.toLowerCase()">
+                          {{ statusLabel(row.completionStatus) }}
+                        </span>
+                      </td>
+                      <td class="action-cell">
+                        <button type="button" class="text-button" (click)="openRegister(row)" aria-label="Open register for {{ row.className }}, {{ row.sectionName }}">
+                          Open register
+                        </button>
+                        <button type="button" class="text-button" (click)="openDetailedRecords(row)" aria-label="View records for {{ row.className }}, {{ row.sectionName }}">
+                          View records
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    </section>
+  } @else if (activeTab === 'register') {
+    <section id="attendance-panel-register" class="panel" role="tabpanel" aria-labelledby="attendance-tab-register">
+      <app-attendance-register
+        [academicYears]="academicYears"
+        [classes]="classes"
+        [initialSelection]="registerSelection"
+        (stateChange)="onRegisterStateChange($event)"
+        (classSectionsLoaded)="onClassSectionsLoaded($event)"
+        (detailedRecords)="openRegisterDetailedRecords($event)" />
+    </section>
+  } @else {
+    <section id="attendance-panel-records" class="panel" role="tabpanel" aria-labelledby="attendance-tab-records">
+      <div class="filter-area">
+        <app-search-input
+          placeholder="Search attendance..."
+          (searchChange)="onSearchChange($event)">
+        </app-search-input>
 
-<select
-  class="class-filter"
-  [value]="classFilter ?? 'ALL'"
-  (change)="onClassChange($any($event.target).value)"
->
-  <option value="ALL">All Classes</option>
+        <select class="status-filter" [value]="statusFilter" (change)="onStatusChange($any($event.target).value)" aria-label="Status filter">
+          <option value="ALL">All Status</option>
+          <option value="PRESENT">Present</option>
+          <option value="ABSENT">Absent</option>
+        </select>
 
-  @for (academicClass of classOptions; track academicClass.id) {
-    <option [value]="academicClass.id">
-      {{ academicClass.name }}
-    </option>
+        <select class="academic-year-filter" [value]="academicYearFilter ?? (yearSelectionTouched ? 'ALL' : '')" (change)="onAcademicYearChange($any($event.target).value)" aria-label="Academic year filter">
+          <option value="" disabled>Select academic year</option>
+          <option value="ALL">All Academic Years</option>
+          @for (year of academicYears; track year.id) {
+            <option [value]="year.id" [selected]="year.id === academicYearFilter">{{ year.name }}</option>
+          }
+        </select>
+
+        <input type="date" class="date-filter" [value]="dateFromFilter" (change)="onDateFromChange($any($event.target).value)" aria-label="From date filter" />
+        <input type="date" class="date-filter" [value]="dateToFilter" (change)="onDateToChange($any($event.target).value)" aria-label="To date filter" />
+
+        <select class="class-filter" [value]="classFilter ?? 'ALL'" (change)="onClassChange($any($event.target).value)" aria-label="Class filter">
+          <option value="ALL" [selected]="classFilter === null">All Classes</option>
+          @for (academicClass of classOptions; track academicClass.id) {
+            <option [value]="academicClass.id" [selected]="academicClass.id === classFilter">{{ academicClass.name }}</option>
+          }
+        </select>
+
+        <select class="section-filter" [value]="sectionFilter ?? 'ALL'" (change)="onSectionChange($any($event.target).value)" aria-label="Section filter">
+          <option value="ALL" [selected]="sectionFilter === null">All Sections</option>
+          @for (section of sectionOptions; track section.id) {
+            <option [value]="section.id" [selected]="section.id === sectionFilter">{{ section.name }}</option>
+          }
+        </select>
+
+        <button type="button" class="clear-filter-button" (click)="clearFilters()">Clear</button>
+      </div>
+
+      @if (filterOptionsError) {
+        <div class="inline-error" role="alert">{{ filterOptionsError }}</div>
+      }
+      @if (!yearSelectionTouched && academicYearFilter === null) {
+        <div class="empty-state">Select an active academic year to view attendance records. Historical years remain available in the filter.</div>
+      } @else if (errorMessage) {
+        <div class="error-state" role="alert">{{ errorMessage }}</div>
+      } @else if (!loading && attendance.length === 0) {
+        <div class="empty-state">
+          <h2>No attendance records found</h2>
+          <p>Try changing your search or filter criteria.</p>
+        </div>
+      } @else {
+        <div class="records-table-scroll" role="region" aria-label="Detailed attendance records" tabindex="0">
+          <table class="records-table">
+            <thead><tr>
+              <th scope="col"><button type="button" (click)="sortHeader('studentName')">Student <span aria-hidden="true">{{ sortBy === 'studentName' ? (sortDirection === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+              <th scope="col">Class · Section</th>
+              <th scope="col"><button type="button" (click)="sortHeader('attendanceDate')">Attendance date <span aria-hidden="true">{{ sortBy === 'attendanceDate' ? (sortDirection === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+              <th scope="col"><button type="button" (click)="sortHeader('status')">Status <span aria-hidden="true">{{ sortBy === 'status' ? (sortDirection === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+              <th scope="col">Details</th>
+            </tr></thead>
+            <tbody>
+              @for (record of attendance; track record.id) {
+                <tr>
+                  <th scope="row"><span class="record-student-name">{{ record.studentName }}</span><small>Student ID {{ record.studentId }}</small></th>
+                  <td>{{ record.className }} · {{ record.sectionName }}</td>
+                  <td>{{ formatCalendarDate(record.attendanceDate) }}</td>
+                  <td><span class="record-status" [class.present]="record.status === 'PRESENT'" [class.absent]="record.status === 'ABSENT'">{{ record.status === 'PRESENT' ? 'Present' : 'Absent' }}</span></td>
+                  <td><button type="button" class="text-button" [attr.aria-label]="'View attendance details for ' + record.studentName + ' on ' + formatCalendarDate(record.attendanceDate)" (click)="openRecordDetail(record, $event)">View details</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (totalElements > 0) {
+          <app-pagination
+            [currentPage]="page + 1"
+            [totalItems]="totalElements"
+            [pageSize]="pageSize"
+            (pageChange)="onPageChange($event)">
+          </app-pagination>
+        }
+      }
+    </section>
   }
-</select>
 
-<select
-  class="section-filter"
-  [value]="sectionFilter ?? 'ALL'"
-  (change)="onSectionChange($any($event.target).value)"
->
-  <option value="ALL">All Sections</option>
-
-  @for (section of sectionOptions; track section.id) {
-    <option [value]="section.id">
-      {{ section.name }}
-    </option>
+  @if (selectedRecord; as detail) {
+    <div class="record-detail-backdrop" (click)="closeRecordDetail()"></div>
+    <aside class="record-detail-panel" role="dialog" aria-modal="true" aria-label="Attendance details">
+      <div class="record-detail-heading"><h2>Attendance details</h2><button id="attendance-record-close" type="button" aria-label="Close attendance details" (click)="closeRecordDetail()">×</button></div>
+      <dl>
+        <dt>Student</dt><dd>{{ detail.studentName }} · ID {{ detail.studentId }}</dd>
+        <dt>Academic year</dt><dd>{{ detail.academicYearName }}</dd>
+        <dt>Recorded class</dt><dd>{{ detail.className }} · {{ detail.sectionName }}</dd>
+        <dt>Attendance date</dt><dd>{{ formatCalendarDate(detail.attendanceDate) }}</dd>
+        <dt>Status</dt><dd>{{ detail.status === 'PRESENT' ? 'Present' : 'Absent' }}</dd>
+        <dt>Marked by</dt><dd>{{ detail.markedByTeacherName || 'Unknown' }}</dd>
+        <dt>Last updated by</dt><dd>{{ detail.lastUpdatedByTeacherName || 'Unknown' }}</dd>
+      </dl>
+    </aside>
   }
-</select>
-
-<button
-  type="button"
-  class="clear-filter-button"
-  (click)="clearFilters()"
->
-  Clear
-</button>
-
-@if (filterOptionsError) {
-  <span class="filter-options-error">{{ filterOptionsError }}</span>
-}
-
-</div>
-
-@if (errorMessage) {
-
-  <div class="error-state">
-    {{ errorMessage }}
-  </div>
-
-} @else if (!loading && attendance.length === 0) {
-
-  <div class="empty-state">
-    <h3>No attendance records found</h3>
-    <p>
-      Try changing your search or filter criteria.
-    </p>
-  </div>
-
-} @else {
-
-<app-data-table
-  [columns]="columns"
-  [data]="attendance"
-  [loading]="loading"
-  [serverSideSorting]="true"
-  (sortChange)="onSortChange($event)"
-  [showActions]="false">
-</app-data-table>
-
-  @if (totalElements > 0) {
-
-    <app-pagination
-      [currentPage]="page + 1"
-      [totalItems]="totalElements"
-      [pageSize]="pageSize"
-      (pageChange)="onPageChange($event)">
-    </app-pagination>
-
-  }
-
-}
-
-  </div>
-
-</div>
+</main>

@@ -1,0 +1,150 @@
+<section class="register" aria-labelledby="register-heading">
+  <div class="heading">
+    <div>
+      <h2 id="register-heading">Class attendance register</h2>
+      <p>Recorded attendance by student and calendar date</p>
+    </div>
+    @if (data) {
+      <button type="button" class="link-button" (click)="openRecords()">View detailed records</button>
+    }
+  </div>
+
+  <div class="controls">
+    <label>Academic year
+      <select aria-label="Register academic year" [value]="yearId ?? ''" (change)="onYearChange($any($event.target).value)">
+        <option value="">Select year</option>
+        @for (yearOption of academicYears; track yearOption.id) {
+          <option [value]="yearOption.id" [selected]="yearOption.id === yearId">{{ yearOption.name }}</option>
+        }
+      </select>
+    </label>
+    <label>Class
+      <select aria-label="Register class" [value]="classId ?? ''" (change)="onClassChange($any($event.target).value)">
+        <option value="">Select class</option>
+        @for (classOption of classOptions; track classOption.id) {
+          <option [value]="classOption.id" [selected]="classOption.id === classId">{{ classOption.name }}</option>
+        }
+      </select>
+    </label>
+    <label>Section
+      <select aria-label="Register section" [value]="sectionId ?? ''" [disabled]="!classId || sectionsLoading || !!sectionError || sectionOptions.length === 0" (change)="onSectionChange($any($event.target).value)">
+        <option value="">Select section</option>
+        @for (sectionOption of sectionOptions; track sectionOption.id) {
+          <option [value]="sectionOption.id" [selected]="sectionOption.id === sectionId">{{ sectionOption.name }}</option>
+        }
+      </select>
+    </label>
+    <label>Student search
+      <input type="search" aria-label="Search register students" placeholder="Name, roll or enrollment" [value]="search"
+        (input)="onSearch($any($event.target).value)" maxlength="100" />
+    </label>
+  </div>
+
+  @if (sectionsLoading) {
+    <p class="message" role="status" aria-live="polite">Loading sections…</p>
+  } @else if (sectionError) {
+    <p class="message error" role="alert">{{ sectionError }} <button type="button" (click)="retrySections()">Retry</button></p>
+  } @else if (classId && sectionOptions.length === 0) {
+    <p class="message">No sections are configured for this class.</p>
+  }
+
+  <div class="period-bar">
+    <div class="mode-switch" role="group" aria-label="Register period">
+      <button type="button" [class.active]="mode === 'day'" [attr.aria-pressed]="mode === 'day'" (click)="onModeChange('day')">Day</button>
+      <button type="button" [class.active]="mode === 'week'" [attr.aria-pressed]="mode === 'week'" (click)="onModeChange('week')">Week</button>
+      <button type="button" [class.active]="mode === 'month'" [attr.aria-pressed]="mode === 'month'" (click)="onModeChange('month')">Month</button>
+    </div>
+    <div class="period-nav">
+      <button type="button" aria-label="Previous period" (click)="navigate(-1)">‹</button>
+      <strong aria-live="polite">{{ periodLabel }}</strong>
+      <button type="button" aria-label="Next period" (click)="navigate(1)">›</button>
+      <input type="date" aria-label="Choose register date" [value]="anchor" [min]="year?.startDate" [max]="year?.endDate"
+        (change)="onAnchorChange($any($event.target).value)" />
+    </div>
+  </div>
+
+  @if (!yearId || !classId || !sectionId) {
+    <div class="message">Select an academic year, class and section to view the register.</div>
+  } @else if (!period) {
+    <div class="message">Choose a date within the selected academic year.</div>
+  } @else if (error) {
+    <div class="message error" role="alert">{{ error }} <button type="button" (click)="load()">Retry</button></div>
+  } @else if (loading) {
+    <div class="message" role="status" aria-busy="true">Loading attendance register…</div>
+  } @else if (data) {
+    <div class="totals" aria-label="Full filtered-period attendance totals">
+      <div><span>Students</span><strong>{{ data.totalElements }}</strong></div>
+      <div><span>Present records</span><strong>{{ data.present }}</strong></div>
+      <div><span>Absent records</span><strong>{{ data.absent }}</strong></div>
+      <div><span>Recorded rate</span><strong>{{ percent(data.attendanceRate) }}</strong></div>
+      @if (data.currentEligible !== null) {
+        <div><span>Unmarked today</span><strong>{{ data.currentUnmarked }}</strong></div>
+        <div><span>Today completion</span><strong>{{ percent(data.currentCompletionRate) }}</strong></div>
+      }
+    </div>
+    <p class="scope-note">Totals cover all matching students across pages. Missing historical records mean eligibility is unknown. Future dates and unknown eligibility appear as —.</p>
+    @if (data.content.length === 0) {
+      <div class="message">No students have recorded attendance in this period. Current eligible students appear only when today is included.</div>
+    } @else {
+      <div class="grid-scroll" role="region" aria-label="Class attendance grid" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" class="identity">Student</th>
+              @for (date of dates; track date) {
+                <th scope="col" [attr.title]="formatDate(date)">{{ formatDate(date) }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (student of data.content; track student.studentId) {
+              <tr>
+                <th scope="row" class="identity">
+                  <span class="student-name">{{ student.studentName }}</span>
+                  <small>{{ student.rollNumber || student.enrollmentNumber || 'ID ' + student.studentId }}</small>
+                </th>
+                @for (date of dates; track date) {
+                  @let cell = cellFor(student, date);
+                  @let status = statusFor(student, date);
+                  <td>
+                    @if (cell) {
+                      <button type="button" class="status-cell" [class.present]="status === 'P'" [class.absent]="status === 'A'"
+                        [attr.aria-label]="student.studentName + ', ' + formatDate(date) + ', ' + cell.status + '. View record details'"
+                        (click)="showDetails(student, cell, $event)">{{ status }}</button>
+                    } @else {
+                      <span class="status-cell" [class.unmarked]="status === 'U'"
+                        [attr.aria-label]="student.studentName + ', ' + formatDate(date) + ', ' + (status === 'U' ? 'Unmarked' : 'No recorded attendance or eligibility unknown')">{{ status }}</span>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="grid-footer">
+        <div class="legend" aria-label="Attendance status legend"><span>P Present</span><span>A Absent</span><span>U Unmarked today</span><span>— Unknown or no record</span></div>
+        <div class="page-nav">
+          <button type="button" (click)="onPageChange(-1)" [disabled]="page === 0">Previous</button>
+          <span>Page {{ page + 1 }} of {{ data.totalPages }}</span>
+          <button type="button" (click)="onPageChange(1)" [disabled]="page + 1 >= data.totalPages">Next</button>
+        </div>
+      </div>
+    }
+  }
+
+  @if (selected; as detail) {
+    <div class="detail-backdrop" (click)="closeDetails()"></div>
+    <aside class="detail-panel" role="dialog" aria-modal="true" aria-label="Attendance record details">
+      <div class="detail-head"><h3>Attendance record</h3><button id="attendance-register-close" type="button" aria-label="Close details" (click)="closeDetails()">×</button></div>
+      <dl>
+        <dt>Student</dt><dd>{{ detail.student.studentName }}</dd>
+        <dt>Date</dt><dd>{{ formatDate(detail.cell.date) }}</dd>
+        <dt>Status</dt><dd>{{ detail.cell.status === 'PRESENT' ? 'Present' : 'Absent' }}</dd>
+        <dt>Recorded class</dt><dd>{{ detail.cell.className }} · {{ detail.cell.sectionName }}</dd>
+        <dt>Marked by</dt><dd>{{ detail.cell.markedByName || 'Unknown' }}</dd>
+        <dt>Last updated by</dt><dd>{{ detail.cell.lastUpdatedByName || 'Unknown' }}</dd>
+      </dl>
+    </aside>
+  }
+</section>

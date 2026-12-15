@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { finalize, of, Subject, throwError } from 'rxjs';
 
 import { StudentAttendanceComponent } from './student-attendance';
 import { StudentAttendance } from '../services/student-attendance';
@@ -187,7 +187,9 @@ describe('StudentAttendanceComponent', () => {
       .mockReturnValueOnce(secondRequest.asObservable());
 
     fixture.detectChanges();
+    vi.useFakeTimers();
     component.onSearchChange('new search');
+    vi.advanceTimersByTime(350);
     secondRequest.next(page([{ status: 'NEW' }]));
     secondRequest.complete();
     firstRequest.next(page([{ status: 'OLD' }]));
@@ -196,6 +198,54 @@ describe('StudentAttendanceComponent', () => {
 
     expect(component.attendance).toEqual([{ status: 'NEW' }]);
     expect(component.search).toBe('new search');
+    vi.useRealTimers();
+  });
+
+  it('debounces continuous search changes and cancels the obsolete page request', () => {
+    vi.useFakeTimers();
+    const firstRequest = new Subject<ReturnType<typeof page>>();
+    const secondRequest = new Subject<ReturnType<typeof page>>();
+    let firstRequestCancelled = false;
+    attendanceService.getMyAttendancePage
+      .mockReturnValueOnce(firstRequest.pipe(finalize(() => firstRequestCancelled = true)))
+      .mockReturnValueOnce(secondRequest.asObservable());
+
+    fixture.detectChanges();
+    component.onSearchChange('ash');
+    component.onSearchChange('asha');
+    component.onSearchChange('asha k');
+    expect(attendanceService.getMyAttendancePage).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(349);
+    expect(attendanceService.getMyAttendancePage).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+
+    expect(attendanceService.getMyAttendancePage).toHaveBeenCalledTimes(2);
+    expect(firstRequestCancelled).toBe(true);
+    expect(attendanceService.getMyAttendancePage.mock.calls[1][0]).toMatchObject({
+      page: 0,
+      search: 'asha k'
+    });
+
+    secondRequest.next(page([{ status: 'PRESENT' }]));
+    fixture.detectChanges();
+    expect(component.attendance).toEqual([{ status: 'PRESENT' }]);
+    vi.useRealTimers();
+  });
+
+  it('keeps page changes immediate and suppresses a duplicate query', () => {
+    fixture.detectChanges();
+    component.totalElements = 120;
+    attendanceService.getMyAttendancePage.mockReturnValueOnce(of({
+      ...page([{ status: 'PRESENT' }], 120),
+      data: { ...page([{ status: 'PRESENT' }], 120).data, page: 1 }
+    }));
+    component.onPageChange(2);
+    expect(attendanceService.getMyAttendancePage).toHaveBeenCalledTimes(2);
+    expect(attendanceService.getMyAttendancePage.mock.calls[1][0].page).toBe(1);
+
+    component.loadAttendance();
+    expect(attendanceService.getMyAttendancePage).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the list recoverable after an empty successful response', () => {
