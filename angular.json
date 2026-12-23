@@ -80,6 +80,17 @@
                 }
               ]
             },
+            "export-manual-local": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.export-manual-local.ts"
+                }
+              ]
+            },
             "quick-access-local": {
               "optimization": false,
               "extractLicenses": false,
@@ -110,6 +121,9 @@
             },
             "browser-test": {
               "buildTarget": "class-management-frontend:build:browser-test"
+            },
+            "export-manual-local": {
+              "buildTarget": "class-management-frontend:build:export-manual-local"
             },
             "quick-access-local": {
               "buildTarget": "class-management-frontend:build:quick-access-local"

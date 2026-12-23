@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { provideRouter } from '@angular/router';
 import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
 
@@ -9,6 +10,7 @@ import { GlobalSearchService } from '../../core/services/global-search.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ProfileService } from '../../core/services/profile.service';
 import { StudentOverviewWizardStateService } from '../../core/services/student-overview-wizard-state.service';
+import { InstitutionDataExportApiService } from '../../features/institution-data-export/services/institution-data-export-api.service';
 import { AppLayoutComponent } from './app-layout.component';
 
 describe('AppLayoutComponent teacher navigation', () => {
@@ -20,6 +22,7 @@ describe('AppLayoutComponent teacher navigation', () => {
     hasPermission: ReturnType<typeof vi.fn>;
   };
   let permissionState: BehaviorSubject<PermissionLoadState>;
+  let pendingExportCounts: BehaviorSubject<number | null>;
   let grantedPermissions: Set<string>;
   let profileService: { getMyProfile: ReturnType<typeof vi.fn> };
 
@@ -31,9 +34,10 @@ describe('AppLayoutComponent teacher navigation', () => {
     state: PermissionLoadState,
     permissions: string[],
     request$ = of({ success: true, message: 'ok', data: permissions }),
-    role: 'TEACHER' | 'ADMIN' = 'TEACHER'
+    role: 'TEACHER' | 'ADMIN' | 'SUPER_ADMIN' = 'TEACHER'
   ): Promise<void> => {
     permissionState = new BehaviorSubject(state);
+    pendingExportCounts = new BehaviorSubject<number | null>(null);
     grantedPermissions = new Set(permissions);
     permissionService = {
       loadState: state,
@@ -77,6 +81,17 @@ describe('AppLayoutComponent teacher navigation', () => {
         { provide: PermissionService, useValue: permissionService },
         { provide: StudentOverviewWizardStateService, useValue: { isRequiredFor: vi.fn(() => false) } },
         { provide: ProfileService, useValue: profileService },
+        { provide: InstitutionDataExportApiService, useValue: {
+          resetUnreadExportCount: vi.fn(),
+          superAdminSummary: vi.fn(() => of({ data: { counts: { PENDING: 4 } } })),
+          unreadNotificationCount: vi.fn(() => NEVER),
+          notifications: vi.fn(() => of({ data: { content: [
+            { id: 31, requestId: 7, status: 'READY', message: 'Your export files are ready.', createdAt: '2026-01-02T00:00:00Z', readAt: null }
+          ], unreadCount: 1 } })),
+          markNotificationRead: vi.fn(() => of({ data: { count: 0 } })),
+          unreadExportCount$: NEVER,
+          pendingExportCount$: pendingExportCounts.asObservable()
+        } },
         { provide: NotificationService, useValue: {
           getTodayAbsentStudents: vi.fn(() => NEVER),
           getPendingAttendance: vi.fn(() => NEVER),
@@ -101,6 +116,81 @@ describe('AppLayoutComponent teacher navigation', () => {
       'Dashboard',
       'Leave Management'
     ]);
+  });
+
+  it('shows the server-derived pending export count in the Super Admin sidebar', async () => {
+    await createLayout('loaded', [], of({ success: true, message: 'ok', data: [] }), 'SUPER_ADMIN');
+    const exportLink = fixture.nativeElement.querySelector('a[href="/super-admin/institution-data-exports"]') as HTMLAnchorElement;
+    expect(exportLink).not.toBeNull();
+    expect(exportLink.querySelector('.nav-badge')?.textContent?.trim()).toBe('4');
+    expect(exportLink.getAttribute('aria-label')).toBeNull();
+    expect(exportLink.querySelector('.nav-badge')?.getAttribute('aria-label')).toContain('4 pending export requests');
+  });
+
+  it('refreshes the Super Admin export badge when the window regains focus', async () => {
+    await createLayout('loaded', [], of({ success: true, message: 'ok', data: [] }), 'SUPER_ADMIN');
+    const exportApi = TestBed.inject(InstitutionDataExportApiService) as unknown as { superAdminSummary: ReturnType<typeof vi.fn> };
+    const initialCalls = exportApi.superAdminSummary.mock.calls.length;
+    fixture.componentInstance.onWindowFocus();
+    expect(exportApi.superAdminSummary).toHaveBeenCalledTimes(initialCalls + 1);
+  });
+
+  it('shows Admin export updates in the bell, marks them read and opens the linked request', async () => {
+    await createLayout('loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN');
+    const component = fixture.componentInstance;
+    const exportApi = TestBed.inject(InstitutionDataExportApiService) as unknown as {
+      notifications: ReturnType<typeof vi.fn>;
+      markNotificationRead: ReturnType<typeof vi.fn>;
+    };
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    component.toggleNotifications();
+    component.setNotificationTab('exports');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Your export files are ready.');
+    expect(component.unreadExportNotificationCount).toBe(1);
+    const notification = component.exportNotifications[0];
+    component.openInstitutionExportNotification(notification);
+    fixture.detectChanges();
+
+    expect(exportApi.notifications).toHaveBeenCalledWith(0, 10);
+    expect(exportApi.markNotificationRead).toHaveBeenCalledWith(31);
+    expect(notification.readAt).not.toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/admin/institution-data-exports'], { queryParams: { requestId: 7 } });
+  });
+
+  it('shows a sanitized mark-read error and keeps the Admin notification open for retry', async () => {
+    await createLayout('loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN');
+    const component = fixture.componentInstance;
+    const exportApi = TestBed.inject(InstitutionDataExportApiService) as unknown as {
+      markNotificationRead: ReturnType<typeof vi.fn>;
+    };
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    exportApi.markNotificationRead.mockReturnValue(throwError(() => new Error('private notification detail')));
+
+    component.toggleNotifications();
+    component.setNotificationTab('exports');
+    component.openInstitutionExportNotification(component.exportNotifications[0]);
+    fixture.detectChanges();
+
+    expect(component.notificationOpen).toBe(true);
+    expect(component.exportNotificationError).toContain('Unable to update this notification');
+    expect(component.exportNotificationError).not.toContain('private notification detail');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('hides a zero-count badge and caps its visible number while preserving the accessible total', async () => {
+    await createLayout('loaded', [], of({ success: true, message: 'ok', data: [] }), 'SUPER_ADMIN');
+    pendingExportCounts.next(0);
+    fixture.detectChanges();
+    let badge = fixture.nativeElement.querySelector('.nav-badge') as HTMLElement;
+    expect(badge).toBeNull();
+    pendingExportCounts.next(101);
+    fixture.detectChanges();
+    badge = fixture.nativeElement.querySelector('.nav-badge') as HTMLElement;
+    expect(badge.textContent.trim()).toBe('99+');
+    expect(badge.getAttribute('aria-label')).toBe('101 pending export requests');
   });
 
   it('renders only the restricted links granted by the loaded permission set', async () => {

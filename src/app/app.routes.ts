@@ -147,6 +147,14 @@ export const routes: Routes = [
       },
 
       {
+        path: 'super-admin/institution-data-exports',
+        loadComponent: () => import('./features/super-admin/institution-data-exports/super-admin-institution-data-exports.component')
+          .then(m => m.SuperAdminInstitutionDataExportsComponent),
+        canActivate: [roleGuard],
+        data: { roles: ['SUPER_ADMIN'] }
+      },
+
+      {
         path: 'super-admin/admins',
         component: AdminListComponent,
         canActivate: [roleGuard],
@@ -181,6 +189,13 @@ export const routes: Routes = [
       {
         path: 'admin/dashboard',
         component: AdminDashboard,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] }
+      },
+      {
+        path: 'admin/institution-data-exports',
+        loadComponent: () => import('./features/admin/institution-data-export/admin-institution-data-export.component')
+          .then(m => m.AdminInstitutionDataExportComponent),
         canActivate: [roleGuard],
         data: { roles: ['ADMIN'] }
       },

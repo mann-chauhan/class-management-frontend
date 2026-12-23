@@ -1,6 +1,6 @@
 export const environment = {
   production: false,
-  apiBaseUrl: 'http://localhost:18080/api/v1',
+  apiBaseUrl: 'http://127.0.0.1:18080/api/v1',
   attendanceBusinessTimeZone: 'Asia/Kolkata',
   showDevLoginHelper: false
 };

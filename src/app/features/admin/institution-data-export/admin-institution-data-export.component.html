@@ -1,0 +1,322 @@
+<header class="export-page-heading" aria-labelledby="institution-export-title">
+  <div class="export-page-heading-illustration">
+    <img src="/assets/images/institution-data-export.png" alt="" aria-hidden="true" />
+  </div>
+  <div class="export-page-heading-copy">
+    <span class="export-page-eyebrow">INSTITUTION DATA</span>
+    <h1 id="institution-export-title">Institution data export</h1>
+    <p>Request and securely download a copy of your institution’s supported data.</p>
+  </div>
+  <span class="export-privacy-note" role="note">Secure download</span>
+</header>
+
+<section class="profile-card export-card" aria-labelledby="export-request-title">
+  <h2 class="export-form-heading" id="export-request-title">Request an export</h2>
+  @if (loading && !featureAvailable && !pageError) {
+    <div class="export-state" role="status">Checking export availability…</div>
+  } @else if (!featureAvailable && pageError) {
+    <div class="export-state export-error" role="alert">
+      <p>{{ pageError }}</p>
+      <button type="button" class="secondary-button" (click)="retryAvailability()">Try again</button>
+    </div>
+  } @else if (!featureAvailable) {
+    <div class="export-state">
+      <strong>Export requests are currently unavailable.</strong>
+      <span>This feature is controlled by the CMS. Please try again later.</span>
+    </div>
+  } @else {
+    @if (!generationEnabled) {
+      <p class="export-notice" role="status">Export processing is currently paused. Requests can be submitted, but approved files will not be prepared until the service is enabled.</p>
+    }
+
+    <div class="export-notice">
+      Status updates are also sent to your account email. This request history refreshes automatically.
+    </div>
+
+    @if (activeRequest; as active) {
+      <div class="active-request" role="status">
+        <div>
+          <strong>An export request is already active</strong>
+          <span>Request #{{ active.id }} · {{ statusLabel(active.status) }} · {{ displayFormats(active) }}</span>
+        </div>
+        <button type="button" class="text-button" (click)="openDetails(active)">View details</button>
+      </div>
+    } @else {
+      <form class="request-form" (ngSubmit)="prepareRequest()">
+        <fieldset [disabled]="submitting">
+          <legend>Choose file formats</legend>
+          @if (formatSelectionEnabled) {
+            <div class="format-grid">
+              @for (format of formats; track format) {
+                <label class="format-option" [class.selected]="canSelectFormat(format)">
+                  <input type="checkbox" [checked]="canSelectFormat(format)"
+                    (change)="toggleFormat(format, $any($event.target).checked)" />
+                  <span class="format-copy">
+                    <strong>{{ format === 'EXCEL' ? 'Excel' : format }}</strong>
+                    <span>{{ format === 'JSON' ? 'Structured, machine-readable data.' :
+                      format === 'EXCEL' ? 'Institutional spreadsheets.' :
+                      format === 'CSV' ? 'Separate tabular files.' : 'Readable report with all exported data.' }}</span>
+                  </span>
+                </label>
+              }
+            </div>
+            <p class="form-help">Each selected format is delivered as its own ZIP. PDF includes every exported dataset and row; it is a report format, not an import or restore format.</p>
+          } @else {
+            <div class="legacy-format-note">
+              <strong>Format selection is not enabled.</strong>
+              <span>This request will use the existing combined archive format.</span>
+            </div>
+          }
+        </fieldset>
+
+        @if (formatSelectionEnabled) {
+          <fieldset class="media-policy-fieldset" [disabled]="submitting">
+            <legend>Missing historical media</legend>
+            <label class="media-policy-option">
+              <input type="radio" name="mediaPolicy" value="STRICT_COMPLETE" [(ngModel)]="mediaPolicy"
+                (ngModelChange)="acknowledgeMissingHistoricalMedia = false" />
+              <span><strong>Strict complete export</strong><small>Require every referenced receipt image to be present and valid. This is the default.</small></span>
+            </label>
+            <label class="media-policy-option">
+              <input type="radio" name="mediaPolicy" value="ALLOW_MISSING_HISTORICAL_MEDIA" [(ngModel)]="mediaPolicy"
+                (ngModelChange)="acknowledgeMissingHistoricalMedia = false" />
+              <span><strong>Allow missing historical media</strong><small>Include every receipt record and report only safely confirmed missing historical receipt images. Invalid, unsafe or cross-institution media still fails the export.</small></span>
+            </label>
+            @if (mediaPolicy === 'ALLOW_MISSING_HISTORICAL_MEDIA') {
+              <label class="media-policy-acknowledgement">
+                <input type="checkbox" name="acknowledgeMissingHistoricalMedia" [(ngModel)]="acknowledgeMissingHistoricalMedia" />
+                <span>I understand the archive may omit a genuinely missing historical image. The receipt record remains included, and no replacement image will be created.</span>
+              </label>
+            }
+          </fieldset>
+        }
+
+        <div class="reason-field">
+          <label for="export-request-reason">Reason for this request <span aria-hidden="true">*</span></label>
+          <textarea id="export-request-reason" name="exportReason" [(ngModel)]="reason" maxlength="1000"
+            rows="3" required [disabled]="submitting" aria-describedby="export-reason-help"></textarea>
+          <div class="field-footer">
+            <span id="export-reason-help">Enter 1–1000 characters. Whitespace alone is not accepted.</span>
+            <span>{{ reason.trim().length }}/1000</span>
+          </div>
+        </div>
+
+        <button type="submit" class="primary-button" [disabled]="!requestCanSubmit">
+          {{ submitting ? 'Submitting…' : 'Request data export' }}
+        </button>
+      </form>
+    }
+
+    @if (actionError) { <p class="inline-message error-message" role="alert">{{ actionError }}</p> }
+    @if (actionSuccess) { <p class="inline-message success-message" role="status">{{ actionSuccess }}</p> }
+    @if (pageError) { <p class="inline-message error-message" role="alert">{{ pageError }}</p> }
+
+    <div class="history-heading">
+      <div>
+        <button type="button" class="history-toggle" [attr.aria-expanded]="historyExpanded"
+          aria-controls="institution-export-history-content" (click)="historyExpanded = !historyExpanded">
+          <span class="history-toggle-label">Export history</span>
+          <span class="history-count">{{ totalElements }} {{ totalElements === 1 ? 'request' : 'requests' }}</span>
+          <svg class="history-chevron" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <p>Review current status, decisions, file availability and request events.</p>
+      </div>
+      <button type="button" class="text-button" [disabled]="loading" (click)="loadRequests()">Refresh</button>
+    </div>
+
+    <div id="institution-export-history-content" class="history-content" [hidden]="!historyExpanded">
+      @if (loading) {
+        <div class="export-state" role="status">Loading request history…</div>
+      } @else if (requests.length === 0) {
+        <div class="export-state"><strong>No export requests yet.</strong><span>Your submitted requests will appear here.</span></div>
+      } @else {
+        <div class="request-list">
+          @for (request of requests; track request.id) {
+            <article class="request-item">
+              <div class="request-topline">
+                <div>
+                  <strong>Request #{{ request.id }}</strong>
+                  <span class="status-badge" [class]="'status-badge ' + statusClass(request.status)">{{ requestStatusLabel(request) }}</span>
+                </div>
+                <time [attr.datetime]="request.requestedAt">{{ formatDate(request.requestedAt) }}</time>
+              </div>
+              <dl class="request-details">
+                <div><dt>Formats</dt><dd>{{ displayFormats(request) }}</dd></div>
+                <div><dt>Media policy</dt><dd>{{ mediaPolicyLabel(request.requestedMediaPolicy) }}</dd></div>
+                @if (request.status === 'READY' && request.mediaCompletenessStatus === 'INCOMPLETE') {
+                  <div class="media-warning" role="status"><strong>Ready with warnings</strong><span>{{ request.missingHistoricalMediaCount }} genuinely missing historical media file(s) were reported in the archive manifest. All receipt records are included.</span></div>
+                }
+              </dl>
+
+              <div class="request-actions">
+                <button type="button" class="secondary-button" (click)="openDetails(request)">View details</button>
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (totalPages > 1) {
+          <nav class="pagination" aria-label="Export request pages">
+            <button type="button" class="secondary-button" (click)="previousPage()" [disabled]="page === 0 || loading">Previous</button>
+            <span>Page {{ page + 1 }} of {{ totalPages }}</span>
+            <button type="button" class="secondary-button" (click)="nextPage()" [disabled]="page + 1 >= totalPages || loading">Next</button>
+          </nav>
+        }
+      }
+    </div>
+  }
+</section>
+
+@if (detailRequest) {
+  <div class="details-overlay" role="presentation" (click)="closeDetails()">
+    <aside class="details-drawer" role="dialog" aria-modal="true" aria-labelledby="export-details-title"
+      [cdkTrapFocus]="!downloadRequest && pendingConfirmation === null"
+      [attr.aria-hidden]="downloadRequest || pendingConfirmation !== null ? 'true' : null"
+      [attr.inert]="downloadRequest || pendingConfirmation !== null ? '' : null"
+      [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()">
+      <header class="details-heading">
+        <div>
+          <p class="details-eyebrow">Request details</p>
+          <h2 id="export-details-title">Request #{{ detailRequest.id }}</h2>
+        </div>
+        <button type="button" class="secondary-button" aria-label="Close request details" (click)="closeDetails()">Close</button>
+      </header>
+
+      <dl class="detail-fields">
+        <div><dt>Status</dt><dd>{{ requestStatusLabel(detailRequest) }}</dd></div>
+        <div><dt>Requested</dt><dd>{{ formatDate(detailRequest.requestedAt) }}</dd></div>
+        <div><dt>Reason</dt><dd>{{ detailRequest.reason }}</dd></div>
+        <div><dt>Formats</dt><dd>{{ displayFormats(detailRequest) }}</dd></div>
+        <div><dt>Requested media policy</dt><dd>{{ mediaPolicyLabel(detailRequest.requestedMediaPolicy) }}</dd></div>
+        <div><dt>Approved media policy</dt><dd>{{ mediaPolicyLabel(detailRequest.approvedMediaPolicy) }}</dd></div>
+        <div><dt>Media completeness</dt><dd>{{ detailRequest.mediaCompletenessStatus || 'NOT_GENERATED' }} · {{ detailRequest.missingHistoricalMediaCount || 0 }} missing historical file(s)</dd></div>
+        @if (detailRequest.reviewedAt || detailRequest.reviewedByEmail) {
+          <div><dt>Reviewed</dt><dd>{{ detailRequest.reviewedByEmail || 'Super Admin' }} · {{ formatDate(detailRequest.reviewedAt) }}</dd></div>
+        }
+        @if (detailRequest.decisionReason) { <div><dt>Review decision</dt><dd>{{ detailRequest.decisionReason }}</dd></div> }
+        @if (detailRequest.cancelledAt || detailRequest.cancelledByEmail) {
+          <div><dt>Cancelled</dt><dd>{{ detailRequest.cancelledByEmail || 'Admin' }} · {{ formatDate(detailRequest.cancelledAt) }}</dd></div>
+        }
+        @if (detailRequest.status === 'READY' && detailRequest.mediaCompletenessStatus === 'INCOMPLETE') {
+          <div class="media-warning"><strong>Ready with warnings</strong><span>{{ detailRequest.missingHistoricalMediaCount }} historical media file(s) were genuinely missing. All structured records remain included.</span></div>
+        }
+        @if (detailRequest.archiveMode === 'LEGACY_COMBINED') {
+          <div><dt>Archive size</dt><dd>{{ formatBytes(detailRequest.archiveSizeBytes) }}</dd></div>
+          <div><dt>Available until</dt><dd>{{ formatDate(detailRequest.expiresAt) }}</dd></div>
+        }
+      </dl>
+
+      @if (detailRequest.status === 'PENDING') {
+        <div class="details-actions"><button type="button" class="text-button danger-text" (click)="prepareCancel(detailRequest)">Cancel request</button></div>
+      }
+      @if (detailRequest.status === 'READY' && detailRequest.archiveMode === 'LEGACY_COMBINED') {
+        <section class="detail-artifacts" aria-label="Available archive">
+          <h3>Available archive</h3>
+          <button type="button" class="download-button" [disabled]="!canDownload(detailRequest)" (click)="openDownload(detailRequest, null)">Download combined ZIP</button>
+          @if (!canDownload(detailRequest)) { <span class="expired-label">Download expired or unavailable</span> }
+        </section>
+      }
+      @if (detailRequest.status === 'READY' && detailRequest.archiveMode === 'SEPARATE_FORMATS') {
+        <section class="detail-artifacts" aria-label="Available format archives">
+          <h3>Format archives</h3>
+          @for (format of downloadFormats(detailRequest); track format) {
+            <div class="format-download">
+              <strong>{{ format === 'EXCEL' ? 'Excel' : format }}</strong>
+              @if (artifactForFormat(detailRequest, format); as artifact) {
+                <span class="artifact-availability">{{ formatBytes(artifact.sizeBytes) }} · Available until {{ formatDate(artifact.expiresAt) }}</span>
+              }
+              <button type="button" class="download-button" [disabled]="!canDownloadFormat(detailRequest, format)" (click)="openDownload(detailRequest, format)">Download ZIP</button>
+              @if (!canDownloadFormat(detailRequest, format)) { <span class="expired-label">{{ artifactForFormat(detailRequest, format) ? 'Download expired or unavailable' : 'Artifact details unavailable' }}</span> }
+            </div>
+          }
+        </section>
+      }
+
+      <section class="activity-panel" aria-labelledby="export-detail-activity-title">
+        <h3 id="export-detail-activity-title">Activity and audit history</h3>
+        @if (historyLoading) { <p role="status">Loading activity…</p> }
+        @else if (historyError) { <p class="error-message" role="alert">{{ historyError }}</p> }
+        @else if (history.length === 0) { <p>No additional activity is available.</p> }
+        @else {
+          <ol>
+            @for (event of history; track event.id) {
+              <li><strong>{{ statusLabel(event.toStatus || event.eventType) }}</strong>
+                <span>{{ formatDate(event.createdAt) }} · {{ event.actorEmail || event.actorRole }}</span>
+                @if (event.reason) { <span>{{ event.reason }}</span> }
+              </li>
+            }
+          </ol>
+        }
+        @if (historyTotalPages > 1) {
+          <nav class="pagination" aria-label="Request audit history pages">
+            <button type="button" class="secondary-button" [disabled]="historyPage === 0 || historyLoading" (click)="previousHistoryPage()">Previous</button>
+            <span>Page {{ historyPage + 1 }} of {{ historyTotalPages }} · {{ historyTotalElements }} events</span>
+            <button type="button" class="secondary-button" [disabled]="historyPage + 1 >= historyTotalPages || historyLoading" (click)="nextHistoryPage()">Next</button>
+          </nav>
+        }
+      </section>
+    </aside>
+  </div>
+}
+
+<app-confirmation-dialog
+  [visible]="pendingConfirmation === 'request'"
+  title="Confirm export request"
+  message="Your request will be sent to a Super Admin for review."
+  confirmLabel="Submit request"
+  cancelLabel="Go back"
+  [danger]="false"
+  [busy]="submitting"
+  busyLabel="Submitting…"
+  (confirmed)="confirmRequest()"
+  (cancelled)="closeConfirmation()">
+  @if (pendingConfirmation === 'request') {
+    <div class="confirmation-summary">
+      <span><strong>Formats:</strong> {{ formatSelectionEnabled ? selectedFormats.join(', ') : 'Legacy combined ZIP' }}</span>
+      <span><strong>Reason:</strong> {{ reason.trim() }}</span>
+      <span>{{ retentionDescription() }}</span>
+    </div>
+  }
+</app-confirmation-dialog>
+
+<app-confirmation-dialog
+  [visible]="pendingConfirmation === 'cancel'"
+  title="Cancel export request?"
+  message="Only pending requests can be cancelled. This action cannot be undone."
+  confirmLabel="Cancel request"
+  cancelLabel="Keep request"
+  [danger]="true"
+  [busy]="cancelling"
+  busyLabel="Cancelling…"
+  (confirmed)="confirmCancel()"
+  (cancelled)="closeConfirmation()">
+</app-confirmation-dialog>
+
+@if (downloadRequest) {
+  <div class="download-overlay" role="presentation" (click)="closeDownload()">
+    <section class="download-dialog" role="dialog" aria-modal="true" aria-labelledby="download-title"
+      cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()">
+      <h2 id="download-title">Verify your password</h2>
+      <p>Confirm your account password to download this export. The password is used for this request only.</p>
+      <form (ngSubmit)="submitDownload()">
+        <label for="export-download-password">Account password</label>
+        <div class="password-control">
+          <input id="export-download-password" name="downloadPassword" [type]="passwordVisible ? 'text' : 'password'"
+            [(ngModel)]="downloadPassword" autocomplete="current-password" [disabled]="downloadLoading" required />
+          <button type="button" class="text-button" [disabled]="downloadLoading"
+            (click)="passwordVisible = !passwordVisible">{{ passwordVisible ? 'Hide' : 'Show' }}</button>
+        </div>
+        @if (downloadError) { <p class="inline-message error-message" role="alert">{{ downloadError }}</p> }
+        <div class="dialog-actions">
+          <button type="button" class="secondary-button" [disabled]="downloadLoading" (click)="closeDownload()">Cancel</button>
+          <button type="submit" class="primary-button" [disabled]="downloadLoading || !downloadPassword.trim()">
+            {{ downloadLoading ? 'Verifying…' : 'Verify and download' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
