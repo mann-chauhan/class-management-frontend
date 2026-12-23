@@ -1,8 +1,13 @@
 <main class="page">
   <header class="page-header">
-    <div>
-      <h1>Attendance</h1>
-      <p>Daily attendance by class and section</p>
+    <div class="page-title-group">
+      <div class="page-title-image">
+        <img src="/assets/images/attendance.png" alt="" aria-hidden="true" />
+      </div>
+      <div class="page-title-content">
+        <h1>Attendance</h1>
+        <p>Daily attendance by class and section</p>
+      </div>
     </div>
   </header>
 
@@ -174,10 +179,10 @@
                         </span>
                       </td>
                       <td class="action-cell">
-                        <button type="button" class="text-button" (click)="openRegister(row)" aria-label="Open register for {{ row.className }}, {{ row.sectionName }}">
+                        <button type="button" class="secondary-button" (click)="openRegister(row)" aria-label="Open register for {{ row.className }}, {{ row.sectionName }}">
                           Open register
                         </button>
-                        <button type="button" class="text-button" (click)="openDetailedRecords(row)" aria-label="View records for {{ row.className }}, {{ row.sectionName }}">
+                        <button type="button" class="secondary-button" (click)="openDetailedRecords(row)" aria-label="View records for {{ row.className }}, {{ row.sectionName }}">
                           View records
                         </button>
                       </td>
@@ -271,7 +276,7 @@
                   <td>{{ record.className }} · {{ record.sectionName }}</td>
                   <td>{{ formatCalendarDate(record.attendanceDate) }}</td>
                   <td><span class="record-status" [class.present]="record.status === 'PRESENT'" [class.absent]="record.status === 'ABSENT'">{{ record.status === 'PRESENT' ? 'Present' : 'Absent' }}</span></td>
-                  <td><button type="button" class="text-button" [attr.aria-label]="'View attendance details for ' + record.studentName + ' on ' + formatCalendarDate(record.attendanceDate)" (click)="openRecordDetail(record, $event)">View details</button></td>
+                  <td><button type="button" class="secondary-button" [attr.aria-label]="'View attendance details for ' + record.studentName + ' on ' + formatCalendarDate(record.attendanceDate)" (click)="openRecordDetail(record, $event)">View details</button></td>
                 </tr>
               }
             </tbody>

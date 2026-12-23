@@ -60,6 +60,7 @@ Chart.register(
 
 
 interface SubjectCoverage {
+  id: number;
   name: string;
   classCount: number;
   percentage: number;
@@ -103,6 +104,30 @@ export class AdminDashboard implements OnInit {
   expandedClassId: number | null = null;
 
   subjectCoverage: SubjectCoverage[] = [];
+
+  readonly academicStructurePreviewLimit = 6;
+
+  subjectCoverageExpanded = false;
+
+  get academicClassPreview() {
+    return (this.academicStructureDashboard?.classes ?? [])
+      .slice(0, this.academicStructurePreviewLimit);
+  }
+
+  get hasMoreAcademicClasses(): boolean {
+    return (this.academicStructureDashboard?.classes.length ?? 0) >
+      this.academicStructurePreviewLimit;
+  }
+
+  get visibleSubjectCoverage(): SubjectCoverage[] {
+    return this.subjectCoverageExpanded
+      ? this.subjectCoverage
+      : this.subjectCoverage.slice(0, this.academicStructurePreviewLimit);
+  }
+
+  get hasMoreSubjectCoverage(): boolean {
+    return this.subjectCoverage.length > this.academicStructurePreviewLimit;
+  }
 
   financeDashboard: FinanceDashboardData | null = null;
 
@@ -825,6 +850,7 @@ financeError = false;
             this.buildSubjectCoverage(
               response.data
             );
+          this.subjectCoverageExpanded = false;
 
           this.changeDetectorRef
             .detectChanges();
@@ -1206,47 +1232,46 @@ financeError = false;
     data: AcademicStructureDashboardData
   ): SubjectCoverage[] {
 
-    const coverage =
-      new Map<string, number>();
-
+    const coverageBySubjectId =
+      new Map<number, SubjectCoverage>();
 
     for (const classItem of data.classes) {
+      const subjectIdsInClass = new Set<number>();
 
       for (const subject of classItem.subjects) {
+        if (subjectIdsInClass.has(subject.id)) {
+          continue;
+        }
 
-        coverage.set(
-          subject.name,
-          (coverage.get(subject.name) ?? 0) + 1
-        );
+        subjectIdsInClass.add(subject.id);
+
+        const coverage =
+          coverageBySubjectId.get(subject.id) ?? {
+            id: subject.id,
+            name: subject.name,
+            classCount: 0,
+            percentage: 0
+          };
+
+        coverage.classCount += 1;
+        coverageBySubjectId.set(subject.id, coverage);
       }
     }
 
+    const currentYearClassCount = data.classes.length;
 
     return Array
-      .from(coverage.entries())
-
-      .map(
-        ([name, classCount]) => ({
-
-          name,
-
-          classCount,
-
-          percentage:
-            data.totalClasses > 0
-              ? Math.round(
-                  (classCount /
-                    data.totalClasses) *
-                  100
-                )
-              : 0
-        })
-      )
-
-      .sort(
-        (a, b) =>
-          b.classCount -
-          a.classCount
+      .from(coverageBySubjectId.values())
+      .map((subject) => ({
+        ...subject,
+        percentage: currentYearClassCount > 0
+          ? Math.round((subject.classCount / currentYearClassCount) * 100)
+          : 0
+      }))
+      .sort((a, b) =>
+        b.classCount - a.classCount ||
+        a.name.localeCompare(b.name) ||
+        a.id - b.id
       );
   }
 
