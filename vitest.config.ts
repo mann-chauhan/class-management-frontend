@@ -8,6 +8,9 @@ interface AngularVitestConfig {
 }
 
 export default {
+  test: {
+    fileParallelism: process.env.CI !== 'true',
+  },
   plugins: [
     {
       name: 'angular-relative-test-includes',
