@@ -213,6 +213,14 @@ describe('AttendanceOverview', () => {
     expect(attendanceService.getAttendancePage).not.toHaveBeenCalled();
   });
 
+  it('uses the existing public Attendance illustration in the shared workspace header', () => {
+    const image = fixture.nativeElement.querySelector('.page-title-image img') as HTMLImageElement;
+
+    expect(image).not.toBeNull();
+    expect(image.getAttribute('src')).toBe('/assets/images/attendance.png');
+    expect(image.getAttribute('alt')).toBe('');
+  });
+
   it('opens Detailed Records for the register period without losing scope', () => {
     component.openRegisterDetailedRecords({ academicYearId: 1, classId: 8,
       sectionId: 12, dateFrom: '2026-01-01', dateTo: '2026-01-31' });

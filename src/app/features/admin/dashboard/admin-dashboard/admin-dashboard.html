@@ -308,8 +308,8 @@
                 </div>
 
                 <button type="button" class="view-all-button" (click)="viewAcademicStructure()">
-                    View All
-                    <span>→</span>
+                    Manage academic structure
+                    <span aria-hidden="true">→</span>
                 </button>
 
             </div>
@@ -338,7 +338,7 @@
 
 
                     <div class="stat-item total-stat">
-                        <span class="stat-label">Classes</span>
+                        <span class="stat-label">Classes (all years)</span>
 
                         <strong class="stat-value">
                             {{ academic.totalClasses }}
@@ -347,7 +347,7 @@
 
 
                     <div class="stat-item total-stat">
-                        <span class="stat-label">Sections</span>
+                        <span class="stat-label">Sections (all years)</span>
 
                         <strong class="stat-value">
                             {{ academic.totalSections }}
@@ -356,7 +356,7 @@
 
 
                     <div class="stat-item total-stat">
-                        <span class="stat-label">Subjects</span>
+                        <span class="stat-label">Subjects (all years)</span>
 
                         <strong class="stat-value">
                             {{ academic.totalSubjects }}
@@ -425,7 +425,7 @@
                             </div>
 
                             <small>
-                                {{ academic.classes.length }} classes
+                                {{ academic.classes.length }} classes this year
                             </small>
 
                         </div>
@@ -443,7 +443,7 @@
                             } @else {
 
                             @for (
-                            classItem of academic.classes;
+                            classItem of academicClassPreview;
                             track classItem.id
                             ) {
 
@@ -458,7 +458,12 @@
 
 
                                 <!-- Class Header -->
-                                <button type="button" class="class-header" (click)="toggleClass(classItem.id)">
+                                <button
+                                    type="button"
+                                    class="class-header"
+                                    (click)="toggleClass(classItem.id)"
+                                    [attr.aria-expanded]="expandedClassId === classItem.id"
+                                    [attr.aria-controls]="'academic-class-details-' + classItem.id">
 
                                     <div class="class-title">
 
@@ -503,9 +508,10 @@
                                 EXPANDED CLASS DETAILS
                                 ================================================= -->
 
-                                @if (expandedClassId === classItem.id) {
-
-                                <div class="class-details">
+                                <div
+                                    class="class-details"
+                                    [id]="'academic-class-details-' + classItem.id"
+                                    [hidden]="expandedClassId !== classItem.id">
 
 
                                     <!-- ---------------------------------------------
@@ -567,7 +573,9 @@
                                             track subject.id
                                             ) {
 
-                                            <span class="subject-chip" [title]="subject.code">
+                                            <span
+                                                class="subject-chip"
+                                                [title]="subject.name + (subject.code ? ' (' + subject.code + ')' : '')">
                                                 {{ subject.name }}
                                             </span>
 
@@ -587,12 +595,22 @@
 
                                 </div>
 
-                                }
-
                             </div>
 
                             }
 
+                            }
+
+                            @if (hasMoreAcademicClasses) {
+                            <div class="academic-preview-action">
+                                <span>
+                                    Showing {{ academicClassPreview.length }} of {{ academic.classes.length }} current-year classes.
+                                </span>
+                                <button type="button" class="preview-link" (click)="viewAcademicStructure()">
+                                    View all classes
+                                    <span aria-hidden="true">→</span>
+                                </button>
+                            </div>
                             }
 
                         </div>
@@ -621,7 +639,7 @@
                             </div>
 
                             <small>
-                                {{ subjectCoverage.length }} subjects
+                                {{ subjectCoverage.length }} subjects in current year
                             </small>
 
                         </div>
@@ -636,11 +654,11 @@
                         } @else {
 
                         <!-- Subject Coverage List -->
-                        <div class="coverage-list">
+                        <div class="coverage-list" id="academic-subject-coverage-list">
 
                             @for (
-                            subject of subjectCoverage;
-                            track subject.name
+                            subject of visibleSubjectCoverage;
+                            track subject.id
                             ) {
 
                             <div class="coverage-item">
@@ -649,12 +667,14 @@
                                 <!-- Subject Name + Class Count -->
                                 <div class="coverage-header">
 
-                                    <span>
+                                    <span
+                                        [title]="subject.name"
+                                        [attr.aria-label]="subject.name + ', present in ' + subject.classCount + ' of ' + academic.classes.length + ' current-year classes'">
                                         {{ subject.name }}
                                     </span>
 
-                                    <strong>
-                                        {{ subject.classCount }}/{{ academic.totalClasses }}
+                                    <strong [attr.aria-label]="subject.classCount + ' of ' + academic.classes.length + ' current-year classes'">
+                                        {{ subject.classCount }}/{{ academic.classes.length }}
                                     </strong>
 
                                 </div>
@@ -669,7 +689,7 @@
 
 
                                 <!-- Coverage Percentage -->
-                                <span class="coverage-percentage">
+                                <span class="coverage-percentage" [attr.aria-label]="subject.percentage + ' percent coverage'">
                                     {{ subject.percentage }}%
                                 </span>
 
@@ -678,6 +698,19 @@
                             }
 
                         </div>
+
+                        @if (hasMoreSubjectCoverage) {
+                        <div class="coverage-actions">
+                            <button
+                                type="button"
+                                class="coverage-toggle"
+                                [attr.aria-expanded]="subjectCoverageExpanded"
+                                aria-controls="academic-subject-coverage-list"
+                                (click)="subjectCoverageExpanded = !subjectCoverageExpanded">
+                                {{ subjectCoverageExpanded ? 'Show fewer subjects' : 'Show all ' + subjectCoverage.length + ' subjects' }}
+                            </button>
+                        </div>
+                        }
 
                         }
 

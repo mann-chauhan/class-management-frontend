@@ -608,6 +608,7 @@
 
 
 .user-card {
+  position: relative;
   width: 100%;
 
   display: flex;
@@ -1109,6 +1110,12 @@
     background: #fff7e6;
     border-color: #f3d28b;
     color: #925c00;
+  }
+
+  &.active.leave-tab {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
   }
 
   &.active.export-tab {
