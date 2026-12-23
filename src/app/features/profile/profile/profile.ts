@@ -5,7 +5,9 @@ import {
   ElementRef,
   HostListener,
   inject,
+  Injector,
   AfterViewInit,
+  afterNextRender,
   output,
   ViewChild
 } from '@angular/core';
@@ -43,10 +45,13 @@ import {
 export class ProfileComponent implements AfterViewInit {
 
   @ViewChild('profileCloseButton') private profileCloseButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('passwordTrigger') private passwordTrigger?: ElementRef<HTMLButtonElement>;
+  @ViewChild('passwordCurrentInput') private passwordCurrentInput?: ElementRef<HTMLInputElement>;
 
   private readonly profileService = inject(ProfileService);
   private readonly authStateService = inject(AuthStateService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly feedbackService = inject(ActionFeedbackService);
 
@@ -60,6 +65,7 @@ export class ProfileComponent implements AfterViewInit {
   currentPassword = '';
   newPassword = '';
   confirmPassword = '';
+  passwordDialogOpen = false;
 
   errorMessage = '';
 
@@ -81,6 +87,15 @@ export class ProfileComponent implements AfterViewInit {
 
   @HostListener('document:keydown.escape', ['$event'])
   onEscape(event: Event): void {
+    if (this.passwordDialogOpen) {
+      if (!this.saving) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.closePasswordDialog();
+      }
+      return;
+    }
+
     // The nested institution-code confirmation dialog owns Escape while open.
     if (this.institutionCodeConfirmVisible) {
       return;
@@ -223,9 +238,40 @@ export class ProfileComponent implements AfterViewInit {
   // CHANGE PASSWORD
   // =====================================================
 
+  canManagePassword(): boolean {
+    return this.profile?.role === 'ADMIN' ||
+      this.profile?.role === 'SUPER_ADMIN' ||
+      this.profile?.role === 'TEACHER';
+  }
+
+  openPasswordDialog(): void {
+    if (!this.canManagePassword() || this.saving || this.passwordDialogOpen ||
+        this.institutionCodeConfirmVisible) return;
+    this.clearPasswordFields();
+    this.errorMessage = '';
+    this.passwordDialogOpen = true;
+    this.cdr.markForCheck();
+    afterNextRender(() => this.passwordCurrentInput?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  closePasswordDialog(): void {
+    if (this.saving || !this.passwordDialogOpen) return;
+    this.passwordDialogOpen = false;
+    this.clearPasswordFields();
+    this.errorMessage = '';
+    this.cdr.markForCheck();
+    afterNextRender(() => this.passwordTrigger?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private clearPasswordFields(): void {
+    this.currentPassword = '';
+    this.newPassword = '';
+    this.confirmPassword = '';
+  }
+
   changePassword(): void {
 
-    if (this.saving) {
+    if (this.saving || !this.canManagePassword() || !this.passwordDialogOpen) {
       return;
     }
 
@@ -265,15 +311,15 @@ export class ProfileComponent implements AfterViewInit {
 
     };
 
+    this.clearPasswordFields();
+
     this.profileService.changePassword(request).subscribe({
 
       next: () => {
 
         this.saving = false;
-
-        this.currentPassword = '';
-        this.newPassword = '';
-        this.confirmPassword = '';
+        this.passwordDialogOpen = false;
+        this.errorMessage = '';
 
         this.feedbackService.show({
           kind: 'success',
@@ -281,9 +327,10 @@ export class ProfileComponent implements AfterViewInit {
         });
 
         this.cdr.markForCheck();
+        afterNextRender(() => this.passwordTrigger?.nativeElement.focus(), { injector: this.injector });
       },
 
-      error: (error) => {
+      error: () => {
 
         this.saving = false;
 
@@ -377,6 +424,11 @@ export class ProfileComponent implements AfterViewInit {
   // =====================================================
 
   close(): void {
+    if (this.saving) return;
+    if (this.passwordDialogOpen) {
+      this.closePasswordDialog();
+      return;
+    }
     this.closeProfile.emit();
   }
 }

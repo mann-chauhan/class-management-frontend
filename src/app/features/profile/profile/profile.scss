@@ -22,6 +22,34 @@
   overflow: hidden;
 }
 
+.password-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, .58);
+}
+
+.password-dialog {
+  width: min(100%, 30rem);
+  max-height: min(90vh, 42rem);
+  overflow-y: auto;
+  padding: 1.4rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, .28);
+}
+
+.password-dialog h2 { margin: 0; color: #0f172a; font-size: 1.2rem; }
+.password-dialog > p { margin: .45rem 0 1rem; color: #64748b; font-size: .9rem; }
+.password-dialog-trigger { margin-top: .9rem; }
+.password-dialog .form-actions { display: flex; justify-content: flex-end; gap: .6rem; }
+.password-dialog .btn-secondary { min-height: 40px; padding: 0 1rem; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #334155; font: inherit; font-weight: 600; cursor: pointer; }
+.password-dialog button:disabled { opacity: .55; cursor: not-allowed; }
+
 .institution-code-help {
   color: #64748b;
   font-size: 0.85rem;
