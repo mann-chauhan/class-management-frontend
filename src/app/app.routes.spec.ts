@@ -1,9 +1,10 @@
+import { authGuard } from './core/guards/auth.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { routes } from './app.routes';
 
-describe('teacher student routes', () => {
-  const applicationRoutes = routes.find(route => route.path === '')?.children ?? [];
+const applicationRoutes = routes.find(route => route.canActivate?.includes(authGuard))?.children ?? [];
 
+describe('teacher student routes', () => {
   it('protects student list, create and edit routes with their prerequisites', () => {
     const listRoute = applicationRoutes.find(route => route.path === 'teacher/students');
     const createRoute = applicationRoutes.find(route => route.path === 'teacher/students/create');
@@ -24,8 +25,6 @@ describe('teacher student routes', () => {
 });
 
 describe('teacher assignment routes', () => {
-  const applicationRoutes = routes.find(route => route.path === '')?.children ?? [];
-
   it('protects the list and edit routes with ASSIGNMENT_VIEW', () => {
     for (const path of ['teacher/assignments', 'teacher/assignments/:id/edit']) {
       const route = applicationRoutes.find(candidate => candidate.path === path);
@@ -38,8 +37,6 @@ describe('teacher assignment routes', () => {
 });
 
 describe('Student Login Access workspace routes', () => {
-  const applicationRoutes = routes.find(route => route.path === '')?.children ?? [];
-
   it('keeps Academic Management and legacy Student Login Access ADMIN-only', () => {
     const academicRoute = applicationRoutes.find(route => route.path === 'admin/academic');
     const legacyRoute = applicationRoutes.find(route => route.path === 'admin/students/login-access');

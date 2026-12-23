@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { publicRoutes } from './features/public/public.routes';
 
 // AUTH
 import { LoginComponent } from './features/auth/login/login.component';
@@ -123,6 +124,8 @@ export const routes: Routes = [
     path: 'server-error',
     component: ServerErrorComponent
   },
+
+  ...publicRoutes,
 
   // =========================================================
   // AUTHENTICATED APPLICATION
@@ -791,16 +794,6 @@ export const routes: Routes = [
         data: { roles: ['STUDENT'] }
       }
     ]
-  },
-
-  // =========================================================
-  // DEFAULT
-  // =========================================================
-
-  {
-    path: '',
-    redirectTo: 'login',
-    pathMatch: 'full'
   },
 
   // =========================================================

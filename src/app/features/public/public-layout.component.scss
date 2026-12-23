@@ -1,0 +1,20 @@
+/* Only the public website uses document scrolling. */
+html:has(app-public-layout),
+body:has(app-public-layout) {
+  height: auto;
+  overflow: visible;
+}
+
+body:has(app-public-layout) app-root {
+  height: auto;
+}
+
+app-public-layout {
+  display: block;
+}
+
+@media (max-width: 760px) {
+  app-public-layout section[id] {
+    scroll-margin-top: 84px;
+  }
+}
