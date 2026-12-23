@@ -1,0 +1,261 @@
+<main class="export-review-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Institution management</p>
+      <h1>Data Export Requests</h1>
+      <p>Review export requests. Approved file generation runs asynchronously.</p>
+    </div>
+    <button type="button" class="secondary-button" [disabled]="loading" (click)="refresh()">Refresh queue</button>
+  </header>
+
+  @if (featureUnavailable) {
+    <section class="state-panel" role="status">
+      <h2>Export review is unavailable</h2>
+      <p>The server has this feature disabled or unavailable.</p>
+    </section>
+  } @else {
+    <section class="summary-grid" aria-label="Export request counts">
+      <article class="summary-card pending-count"><span>Pending review</span><strong>{{ counts['PENDING'] ?? 0 }}</strong></article>
+      <article class="summary-card"><span>Approved</span><strong>{{ counts['APPROVED'] ?? 0 }}</strong></article>
+      <article class="summary-card"><span>Processing</span><strong>{{ counts['PROCESSING'] ?? 0 }}</strong></article>
+      <article class="summary-card"><span>Ready</span><strong>{{ counts['READY'] ?? 0 }}</strong></article>
+      <article class="summary-card"><span>Rejected or failed</span><strong>{{ rejectedOrFailedCount }}</strong></article>
+    </section>
+
+    <section class="queue-panel" aria-labelledby="queue-heading">
+      <div class="queue-heading">
+        <div><h2 id="queue-heading">Request queue</h2><p>{{ totalElements }} matching requests · refreshed automatically</p></div>
+        <span class="auto-refresh" role="status">Refreshes every 30 seconds</span>
+      </div>
+
+      <form class="filters" (ngSubmit)="applyFilters()">
+        <div>
+          <label for="export-status-filter">Status</label>
+          <select id="export-status-filter" [ngModel]="statusFilter" name="status"
+            (ngModelChange)="changeStatusFilter($event)">
+            <option value="">All statuses</option>
+            <option value="PENDING">Pending review</option>
+            <option value="APPROVED">Approved</option>
+            <option value="PROCESSING">Processing</option>
+            <option value="READY">Ready</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="CANCELLED">Cancelled</option>
+            <option value="FAILED">Failed</option>
+            <option value="EXPIRED">Expired</option>
+          </select>
+        </div>
+        <div>
+          <label for="export-format-filter">Requested format</label>
+          <select id="export-format-filter" [ngModel]="formatFilter" name="format"
+            (ngModelChange)="changeFormatFilter($event)">
+            <option value="">All formats</option>
+            <option value="JSON">JSON</option>
+            <option value="EXCEL">Excel</option>
+            <option value="CSV">CSV</option>
+            <option value="PDF">PDF</option>
+          </select>
+        </div>
+        <div>
+          <label for="export-institution-filter">Institution ID</label>
+          <input id="export-institution-filter" name="institutionId" inputmode="numeric" pattern="[0-9]*"
+            [(ngModel)]="institutionIdFilter" (change)="changeInstitutionFilter()" placeholder="All institutions" />
+        </div>
+        <div class="search-field">
+          <label for="export-search-filter">Search institution or requester</label>
+          <input id="export-search-filter" name="search" [(ngModel)]="searchDraft"
+            placeholder="Institution name or email" />
+        </div>
+        <button type="submit" class="primary-button">Apply filters</button>
+      </form>
+
+      @if (actionSuccess) { <p class="success-banner" role="status">{{ actionSuccess }}</p> }
+      @if (actionError) { <p class="error-banner" role="alert">{{ actionError }}</p> }
+      @if (pageError) { <p class="error-banner" role="alert">{{ pageError }}</p> }
+
+      @if (loading && requests.length === 0) {
+        <div class="state-panel" role="status">Loading export requests…</div>
+      } @else if (!loading && requests.length === 0) {
+        <div class="state-panel"><h3>No matching requests</h3><p>Try another status or search.</p></div>
+      } @else {
+        <div class="request-queue">
+          @for (request of requests; track request.id) {
+            <article class="queue-item">
+              <div class="queue-item-heading">
+                <div>
+                  <h3>{{ request.institutionName || 'Institution' }}</h3>
+                  <span class="request-id">Request #{{ request.id }} · Institution #{{ request.institutionId }}</span>
+                </div>
+                <span class="status-badge" [class]="'status-badge ' + statusClass(request.status)">{{ statusLabel(request.status) }}</span>
+              </div>
+              <dl class="request-meta">
+                <div><dt>Requested by</dt><dd>{{ request.requestedByEmail || '—' }}</dd></div>
+                <div><dt>Requested</dt><dd>{{ formatDate(request.requestedAt) }}</dd></div>
+                <div><dt>Formats</dt><dd>{{ formats(request) }}</dd></div>
+                <div><dt>Requested media policy</dt><dd>{{ mediaPolicyLabel(request.requestedMediaPolicy) }}</dd></div>
+              </dl>
+              <div class="queue-item-controls">
+                <button type="button" class="text-button details-button" (click)="openDetails(request)">View details</button>
+                <button type="button" class="text-button history-toggle"
+                  [attr.aria-expanded]="expandedHistoryRequestId === request.id"
+                  [attr.aria-controls]="'request-activity-history-' + request.id"
+                  [attr.data-request-id]="request.id"
+                  (click)="toggleRequestHistory(request.id)">Activity history</button>
+              </div>
+              <section class="request-history-panel" [id]="'request-activity-history-' + request.id"
+                [hidden]="expandedHistoryRequestId !== request.id"
+                [attr.aria-labelledby]="'request-activity-title-' + request.id">
+                <h4 [id]="'request-activity-title-' + request.id">Activity history</h4>
+                @if (requestHistoryState(request.id); as history) {
+                  @if (history.loadingPage !== null) {
+                    <p class="history-state" role="status">Loading activity…</p>
+                  } @else if (history.error) {
+                    <p class="error-banner" role="alert">{{ history.error }}</p>
+                    <button type="button" class="secondary-button history-retry" (click)="retryRequestHistory(request.id)">Try again</button>
+                  } @else if (requestHistoryEvents(history).length === 0) {
+                    <p class="history-state">No activity history is available.</p>
+                  } @else {
+                    <ol class="history-events">
+                      @for (event of requestHistoryEvents(history); track event.id) {
+                        <li>
+                          <strong>{{ statusLabel(event.toStatus || event.eventType) }}</strong>
+                          <span>{{ formatDate(event.createdAt) }} · {{ actorLabel(event.actorRole) }}</span>
+                          @if (event.reason) { <span class="history-reason">{{ event.reason }}</span> }
+                        </li>
+                      }
+                    </ol>
+                  }
+                  @if (!history.error && history.totalPages > 1) {
+                    <nav class="history-pagination" [attr.aria-label]="'Activity history pages for request ' + request.id">
+                      <button type="button" class="secondary-button" [disabled]="history.page === 0 || history.loadingPage !== null"
+                        (click)="previousRequestHistoryPage(request.id)">Previous</button>
+                      <span>Page {{ history.page + 1 }} of {{ history.totalPages }} · {{ history.totalElements }} events</span>
+                      <button type="button" class="secondary-button"
+                        [disabled]="history.page + 1 >= history.totalPages || history.loadingPage !== null"
+                        (click)="nextRequestHistoryPage(request.id)">Next</button>
+                    </nav>
+                  }
+                }
+              </section>
+              @if (request.status === 'PENDING') {
+                <div class="review-actions">
+                  <button type="button" class="secondary-button" (click)="openReview(request, 'reject')">Reject</button>
+                  <button type="button" class="primary-button" (click)="openReview(request, 'approve')">Approve</button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+        @if (totalPages > 1) {
+          <nav class="pagination" aria-label="Export request pages">
+            <button type="button" class="secondary-button" (click)="previousPage()" [disabled]="page === 0 || loading">Previous</button>
+            <span>Page {{ page + 1 }} of {{ totalPages }}</span>
+            <button type="button" class="secondary-button" (click)="nextPage()" [disabled]="page + 1 >= totalPages || loading">Next</button>
+          </nav>
+        }
+      }
+    </section>
+  }
+</main>
+
+@if (detailRequest) {
+  <div class="review-overlay" role="presentation" (click)="closeDetails()">
+    <section class="review-dialog details-dialog" role="dialog" aria-modal="true" aria-labelledby="export-detail-title"
+      cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()">
+      <h2 id="export-detail-title">Export request #{{ detailRequest.id }}</h2>
+      @if (detailLoading) { <p role="status">Loading request details…</p> }
+      @if (detailError) { <p class="error-banner" role="alert">{{ detailError }}</p> }
+      <dl class="request-meta detail-meta">
+        <div><dt>Institution</dt><dd>{{ detailRequest.institutionName }} · #{{ detailRequest.institutionId }}</dd></div>
+        <div><dt>Requested by</dt><dd>{{ detailRequest.requestedByEmail }}</dd></div>
+        <div><dt>Formats</dt><dd>{{ formats(detailRequest) }}</dd></div>
+        <div><dt>Requested media policy</dt><dd>{{ mediaPolicyLabel(detailRequest.requestedMediaPolicy) }}</dd></div>
+        <div><dt>Approved media policy</dt><dd>{{ mediaPolicyLabel(detailRequest.approvedMediaPolicy) }}</dd></div>
+        <div><dt>Media completeness</dt><dd>{{ detailRequest.mediaCompletenessStatus || 'NOT_GENERATED' }} · {{ detailRequest.missingHistoricalMediaCount || 0 }} missing historical files</dd></div>
+        <div><dt>Status</dt><dd>{{ requestStatusLabel(detailRequest) }}</dd></div>
+        <div><dt>Requested</dt><dd>{{ formatDate(detailRequest.requestedAt) }}</dd></div>
+        <div><dt>Reviewed</dt><dd>{{ formatDate(detailRequest.reviewedAt) }}</dd></div>
+        <div><dt>Reviewed by</dt><dd>{{ detailRequest.reviewedByEmail || '—' }}</dd></div>
+        @if (detailRequest.cancelledAt || detailRequest.cancelledByEmail) {
+          <div><dt>Cancelled</dt><dd>{{ detailRequest.cancelledByEmail || 'Admin' }} · {{ formatDate(detailRequest.cancelledAt) }}</dd></div>
+        }
+        <div class="full-row"><dt>Reason</dt><dd>{{ detailRequest.reason }}</dd></div>
+        @if (detailRequest.decisionReason) {
+          <div class="full-row"><dt>Decision reason</dt><dd>{{ detailRequest.decisionReason }}</dd></div>
+        }
+      </dl>
+      @if (detailRequest.status === 'READY') {
+        <section class="detail-artifacts" aria-label="Generated archives">
+          <h3>Generated archives</h3>
+          @if (detailRequest.archiveMode === 'LEGACY_COMBINED') {
+            <p>Combined legacy ZIP · {{ detailRequest.archiveSizeBytes }} bytes · expires {{ formatDate(detailRequest.expiresAt) }}</p>
+          } @else {
+            @for (artifact of detailRequest.artifacts ?? []; track artifact.format) {
+              <p>{{ formatLabel(artifact.format) }} ZIP · {{ artifact.sizeBytes ?? '—' }} bytes · expires {{ formatDate(artifact.expiresAt) }}</p>
+            }
+          }
+        </section>
+      }
+      @if (detailRequest.status === 'READY' && detailRequest.mediaCompletenessStatus === 'INCOMPLETE') {
+        <p class="media-warning" role="status"><strong>Ready with warnings</strong><span>{{ detailRequest.missingHistoricalMediaCount }} historical media file(s) were genuinely missing. Structured records remain included.</span></p>
+      }
+      @if (detailRequest.status === 'PENDING') {
+        <div class="review-actions">
+          <button type="button" class="secondary-button" (click)="reviewFromDetails('reject')">Reject</button>
+          <button type="button" class="primary-button" (click)="reviewFromDetails('approve')">Approve</button>
+        </div>
+      }
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" (click)="closeDetails()">Close</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (reviewRequest && reviewAction) {
+  <div class="review-overlay" role="presentation" (click)="closeReview()">
+    <section class="review-dialog" role="dialog" aria-modal="true" aria-labelledby="review-dialog-title"
+      cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()">
+      <h2 id="review-dialog-title">{{ reviewAction === 'approve' ? 'Approve export request?' : 'Reject export request?' }}</h2>
+      <p><strong>{{ reviewRequest.institutionName }}</strong> requested <strong>{{ formats(reviewRequest) }}</strong>.</p>
+      <p>{{ reviewAction === 'approve' ? 'The export will be generated asynchronously after approval.' : 'Provide a reason that will be visible to the requesting Admin.' }}</p>
+      @if (reviewAction === 'approve') {
+        <section class="policy-review" aria-label="Requested media policy">
+          <strong>Requested media policy: {{ mediaPolicyLabel(reviewRequest.requestedMediaPolicy) }}</strong>
+          @if (reviewRequest.requestedMediaPolicy === 'ALLOW_MISSING_HISTORICAL_MEDIA') {
+            <p>This permits only safely confirmed missing historical receipt files. Every receipt record remains in the export; invalid, unsafe or cross-institution media still fails generation.</p>
+          } @else {
+            <p>Generation will fail if any required receipt image is missing or invalid.</p>
+          }
+          <label class="media-policy-acknowledgement">
+            <input type="checkbox" name="policyApprovalAcknowledged" [(ngModel)]="policyApprovalAcknowledged" />
+            <span>I have reviewed and explicitly approve this media policy.</span>
+          </label>
+        </section>
+      }
+
+      @if (reviewAction === 'reject') {
+        <label for="export-rejection-reason">Rejection reason <span aria-hidden="true">*</span></label>
+        <textarea id="export-rejection-reason" name="rejectionReason" [(ngModel)]="rejectionReason" maxlength="1000"
+          rows="4" required aria-describedby="rejection-reason-help"></textarea>
+        <div class="field-help" id="rejection-reason-help">Enter 3–1000 characters. Whitespace alone is not accepted.</div>
+      }
+
+      <label for="review-password">Your account password <span aria-hidden="true">*</span></label>
+      <div class="password-control">
+        <input id="review-password" name="reviewPassword" [type]="passwordVisible ? 'text' : 'password'"
+          [(ngModel)]="currentPassword" autocomplete="current-password" [disabled]="submitting" required />
+        <button type="button" class="text-button" [disabled]="submitting" (click)="passwordVisible = !passwordVisible">
+          {{ passwordVisible ? 'Hide' : 'Show' }}
+        </button>
+      </div>
+
+      @if (actionError) { <p class="error-banner" role="alert">{{ actionError }}</p> }
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" [disabled]="submitting" (click)="closeReview()">Cancel</button>
+        <button type="button" class="primary-button" [disabled]="!canSubmitReview" (click)="submitReview()">
+          {{ submitting ? 'Verifying…' : (reviewAction === 'approve' ? 'Verify and approve' : 'Verify and reject') }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

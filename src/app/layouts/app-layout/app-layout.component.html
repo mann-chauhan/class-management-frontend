@@ -56,6 +56,12 @@
               {{ item.label }}
             </span>
 
+            @if (item.badgeCount && item.badgeCount > 0) {
+              <span class="nav-badge" [attr.aria-label]="item.badgeCount + ' pending export requests'">
+                {{ item.badgeCount > 99 ? '99+' : item.badgeCount }}
+              </span>
+            }
+
           </a>
 
           }
@@ -205,9 +211,9 @@
           </svg>
 
           <!-- Notification count -->
-          @if (notificationCount > 0) {
+          @if (combinedNotificationCount > 0) {
           <span class="notification-badge">
-            {{ notificationCount > 99 ? '99+' : notificationCount }}
+            {{ combinedNotificationCount > 99 ? '99+' : combinedNotificationCount }}
           </span>
           }
 
@@ -220,12 +226,12 @@
           <div class="notification-dropdown-header">
             <div>
               <h3>Notifications</h3>
-              <span>Absences, attendance &amp; leave requests</span>
+              <span>Absences, attendance, leave and export updates</span>
             </div>
 
-            @if (notificationCount > 0) {
+            @if (combinedNotificationCount > 0) {
             <span class="notification-header-count">
-              {{ notificationCount }}
+              {{ combinedNotificationCount }}
             </span>
             }
           </div>
@@ -254,6 +260,11 @@
                 {{ pendingAttendanceNotifications.length }}
               </span>
             </button>
+
+            <button type="button" class="notification-tab export-tab" [class.active]="activeNotificationTab === 'exports'"
+              [attr.aria-pressed]="activeNotificationTab === 'exports'" (click)="setNotificationTab('exports')">
+              <span>Export updates</span><span class="notification-tab-count">{{ unreadExportNotificationCount }}</span>
+            </button>
           </div>
 
           <!-- Content -->
@@ -263,7 +274,8 @@
             @if (
             (activeNotificationTab === 'absent' && absentNotificationLoading) ||
             (activeNotificationTab === 'pending' && pendingAttendanceNotificationLoading) ||
-            (activeNotificationTab === 'leave' && leaveNotificationLoading)
+            (activeNotificationTab === 'leave' && leaveNotificationLoading) ||
+            (activeNotificationTab === 'exports' && exportNotificationLoading)
             ) {
 
             <div class="notification-state">
@@ -277,7 +289,8 @@
             @else if (
             (activeNotificationTab === 'absent' && absentNotificationError) ||
             (activeNotificationTab === 'pending' && pendingAttendanceNotificationError) ||
-            (activeNotificationTab === 'leave' && leaveNotificationError)
+            (activeNotificationTab === 'leave' && leaveNotificationError) ||
+            (activeNotificationTab === 'exports' && exportNotificationError)
             ) {
 
             <div class="notification-state notification-error-state">
@@ -292,7 +305,7 @@
               <span>
                 {{
                 activeNotificationTab === 'absent' ? absentNotificationError : activeNotificationTab === 'pending'
-                ? pendingAttendanceNotificationError : leaveNotificationError
+                ? pendingAttendanceNotificationError : activeNotificationTab === 'leave' ? leaveNotificationError : exportNotificationError
                 }}
               </span>
 
@@ -303,7 +316,7 @@
             <!-- Empty state for the selected tab -->
             @else if (
             activeNotificationTab === 'absent' ? absentNotifications.length === 0 : activeNotificationTab === 'pending'
-            ? pendingAttendanceNotifications.length === 0 : pendingLeaveNotifications.length === 0
+            ? pendingAttendanceNotifications.length === 0 : activeNotificationTab === 'leave' ? pendingLeaveNotifications.length === 0 : exportNotifications.length === 0
             ) {
             <div class="notification-state notification-empty-state">
               <div class="notification-empty-icon">
@@ -316,15 +329,14 @@
               <strong>
                 {{
                 activeNotificationTab === 'absent' ? 'No absent students' : activeNotificationTab === 'pending' ? 'No
-                pending attendance' : 'No pending leave requests'
+                pending attendance' : activeNotificationTab === 'leave' ? 'No pending leave requests' : 'No export updates'
                 }}
               </strong>
 
               <span>
                 {{
                 activeNotificationTab === 'absent' ? 'No students are marked absent today.' : activeNotificationTab ===
-                'pending' ? 'All class sections have completed attendance.' : 'There are no leave requests awaiting
-                review.'
+                'pending' ? 'All class sections have completed attendance.' : activeNotificationTab === 'leave' ? 'There are no leave requests awaiting review.' : 'Export request status changes will appear here.'
                 }}
               </span>
             </div>
@@ -393,7 +405,7 @@
                 </svg>
               </button>
               }
-              } @else {
+              } @else if (activeNotificationTab === 'leave') {
               @for (notification of pendingLeaveNotifications; track notification.id) {
               <button type="button" class="notification-item" (click)="goToLeave()">
                 <div class="notification-item-avatar pending-avatar">L</div>
@@ -402,6 +414,23 @@
                     notification.endDate !== notification.startDate ? ' – ' + notification.endDate : ''
                     }}</span><span>{{ notification.reason }}</span></div><span class="notification-item-arrow">→</span>
               </button>
+              }
+              } @else {
+              @for (notification of exportNotifications; track notification.id) {
+                <button type="button" class="notification-item export-notification-item" [class.unread-export]="!notification.readAt"
+                  [disabled]="markingExportNotificationId === notification.id"
+                  [attr.aria-busy]="markingExportNotificationId === notification.id"
+                  (click)="openInstitutionExportNotification(notification)">
+                  <div class="notification-item-avatar export-avatar">⇩</div>
+                  <div class="notification-item-details">
+                    <strong>Export request #{{ notification.requestId }}</strong>
+                    <span>{{ notification.message }}</span>
+                    <time [attr.datetime]="notification.createdAt">{{ formatNotificationDate(notification.createdAt) }}</time>
+                  </div>
+                  @if (markingExportNotificationId === notification.id) { <span class="export-unread-label">Opening…</span> }
+                  @else if (!notification.readAt) { <span class="export-unread-label">Unread</span> }
+                  <span class="notification-item-arrow" aria-hidden="true">→</span>
+                </button>
               }
               }
             </div>
@@ -414,16 +443,18 @@
           !(activeNotificationTab === 'absent' && absentNotificationLoading) &&
           !(activeNotificationTab === 'pending' && pendingAttendanceNotificationLoading) &&
           !(activeNotificationTab === 'leave' && leaveNotificationLoading) &&
+          !(activeNotificationTab === 'exports' && exportNotificationLoading) &&
           !(activeNotificationTab === 'absent' && absentNotificationError) &&
           !(activeNotificationTab === 'pending' && pendingAttendanceNotificationError) &&
-          !(activeNotificationTab === 'leave' && leaveNotificationError)
+          !(activeNotificationTab === 'leave' && leaveNotificationError) &&
+          !(activeNotificationTab === 'exports' && exportNotificationError)
           ) {
 
           <div class="notification-dropdown-footer">
 
             <button type="button" class="notification-view-all"
-              (click)="activeNotificationTab === 'leave' ? goToLeave() : goToAttendance()">
-              {{ activeNotificationTab === 'leave' ? 'View Leave Requests' : 'View Attendance' }}
+              (click)="activeNotificationTab === 'leave' ? goToLeave() : activeNotificationTab === 'exports' ? goToInstitutionExports() : goToAttendance()">
+              {{ activeNotificationTab === 'leave' ? 'View Leave Requests' : activeNotificationTab === 'exports' ? 'View Export Requests' : 'View Attendance' }}
 
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                 stroke-linejoin="round" aria-hidden="true">

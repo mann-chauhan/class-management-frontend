@@ -3,6 +3,7 @@ export interface NavigationItem {
     route: string;
     icon: string;
     requiredPermission?: string;
+    badgeCount?: number;
 }
 
 export interface NavigationSection {
@@ -30,6 +31,12 @@ export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
                     label: 'Admins',
                     route: '/super-admin/admins',
                     icon: '♙'
+                },
+                {
+                    label: 'Data Export Requests',
+                    route: '/super-admin/institution-data-exports',
+                    icon: '⇩',
+                    badgeCount: 0
                 }
             ]
         }
@@ -123,6 +130,11 @@ export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
                     label: 'Advertisements',
                     route: '/admin/advertisements',
                     icon: '▤'
+                },
+                {
+                    label: 'Institution Data Export',
+                    route: '/admin/institution-data-exports',
+                    icon: '⇩'
                 }
             ]
         }

@@ -37,8 +37,8 @@ export class ApiService {
   );
 }
 
-  postBlob(endpoint: string, body: unknown, headers?: HttpHeaders): Observable<Blob> {
-    return this.http.post(`${this.baseUrl}${endpoint}`, body, { responseType: 'blob', headers });
+  postBlob(endpoint: string, body: unknown, headers?: HttpHeaders, context?: HttpContext): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}${endpoint}`, body, { responseType: 'blob', headers, context });
   }
 
   post<T>(

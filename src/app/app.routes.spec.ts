@@ -1,4 +1,5 @@
 import { permissionGuard } from './core/guards/permission.guard';
+import { roleGuard } from './core/guards/role.guard';
 import { routes } from './app.routes';
 
 describe('teacher student routes', () => {
@@ -20,6 +21,22 @@ describe('teacher student routes', () => {
     expect(editRoute?.canActivate).toContain(permissionGuard);
     expect(editRoute?.data?.['roles']).toEqual(['TEACHER']);
     expect(editRoute?.data?.['permissions']).toEqual(['STUDENT_VIEW_NAME']);
+  });
+});
+
+describe('Institution data export review route', () => {
+  const applicationRoutes = routes.find(route => route.path === '')?.children ?? [];
+
+  it('keeps the Admin export page Admin only', () => {
+    const route = applicationRoutes.find(candidate => candidate.path === 'admin/institution-data-exports');
+    expect(route?.canActivate).toContain(roleGuard);
+    expect(route?.data?.['roles']).toEqual(['ADMIN']);
+  });
+
+  it('keeps the export review page Super Admin only', () => {
+    const route = applicationRoutes.find(candidate => candidate.path === 'super-admin/institution-data-exports');
+    expect(route?.canActivate).toContain(roleGuard);
+    expect(route?.data?.['roles']).toEqual(['SUPER_ADMIN']);
   });
 });
 

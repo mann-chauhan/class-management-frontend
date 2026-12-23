@@ -6,7 +6,7 @@ import {
   RouterOutlet
 } from '@angular/router';
 
-import { interval, Subscription } from 'rxjs';
+import { finalize, interval, Subscription } from 'rxjs';
 
 import { ProfileComponent } from '../../features/profile/profile/profile';
 
@@ -26,12 +26,14 @@ import { StudentOverviewWizardStateService } from '../../core/services/student-o
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   NgZone,
   OnDestroy,
   ViewChild
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   AbsentStudentNotification,
@@ -43,6 +45,8 @@ import {
   NotificationService
 } from '../../core/services/notification.service';
 import { ProfileService } from '../../core/services/profile.service';
+import { InstitutionDataExportApiService } from '../../features/institution-data-export/services/institution-data-export-api.service';
+import type { InstitutionDataExportNotification } from '../../features/institution-data-export/models/institution-data-export.model';
 
 
 
@@ -75,6 +79,18 @@ export class AppLayoutComponent implements OnDestroy {
   userInitial = 'U';
   private notificationPollingSubscription?: Subscription;
   private permissionStateSubscription?: Subscription;
+  private exportSummaryPollingSubscription?: Subscription;
+  private exportFeatureAvailable = false;
+  private pendingExportCount = 0;
+  private exportSummaryRefreshInFlight = false;
+  private exportUnreadRefreshInFlight = false;
+  private sessionClosed = false;
+  unreadExportNotificationCount = 0;
+  exportNotifications: InstitutionDataExportNotification[] = [];
+  exportNotificationLoading = false;
+  exportNotificationError = '';
+  markingExportNotificationId: number | null = null;
+  private exportNotificationsRefreshInFlight = false;
 
 private readonly notificationPollingInterval = 30_000;
 
@@ -102,7 +118,7 @@ private readonly notificationPollingInterval = 30_000;
 
   notificationError = '';
 
-  activeNotificationTab: 'absent' | 'pending' | 'leave' = 'absent';
+  activeNotificationTab: 'absent' | 'pending' | 'leave' | 'exports' = 'absent';
 
   notificationOpen = false;
   showStudentOverviewWizard = false;
@@ -115,21 +131,49 @@ private readonly notificationPollingInterval = 30_000;
   private readonly studentOverviewWizardState: StudentOverviewWizardStateService,
   private readonly notificationService: NotificationService,
   private readonly profileService: ProfileService,
+  private readonly institutionDataExportApi: InstitutionDataExportApiService,
+  private readonly destroyRef: DestroyRef,
   private readonly ngZone: NgZone,
   private readonly cdr: ChangeDetectorRef
 ) {
+  this.institutionDataExportApi.resetUnreadExportCount();
   this.loadUserInformation();
   this.loadUserProfile();
   this.loadNavigation();
   this.loadAdminNotifications();
+  this.institutionDataExportApi.unreadExportCount$
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe(count => {
+      if (count == null) return;
+      this.unreadExportNotificationCount = count;
+      this.cdr.markForCheck();
+    });
+  this.institutionDataExportApi.pendingExportCount$
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe(count => {
+      if (count == null || this.tokenService.getRole() !== 'SUPER_ADMIN') return;
+      this.exportFeatureAvailable = true;
+      this.pendingExportCount = count;
+      this.updateNavigation('SUPER_ADMIN');
+      this.cdr.markForCheck();
+    });
   this.showStudentOverviewWizard =
     this.studentOverviewWizardState.isRequiredFor(this.tokenService.getRole());
 
   if (this.userRole === 'Admin') {
+    this.loadInstitutionExportUnreadCount();
     this.notificationPollingSubscription = interval(
       this.notificationPollingInterval
     ).subscribe(() => {
       this.loadAdminNotifications();
+      this.loadInstitutionExportUnreadCount();
+    });
+  }
+
+  if (this.tokenService.getRole() === 'SUPER_ADMIN') {
+    this.loadInstitutionExportSummary();
+    this.exportSummaryPollingSubscription = interval(this.notificationPollingInterval).subscribe(() => {
+      this.loadInstitutionExportSummary();
     });
   }
 }
@@ -199,7 +243,7 @@ private readonly notificationPollingInterval = 30_000;
   if (role !== 'TEACHER') {
     this.permissionStateSubscription?.unsubscribe();
     this.permissionStateSubscription = undefined;
-    this.navigationSections = NAVIGATION_CONFIG[role] ?? [];
+    this.updateNavigation(role);
     return;
   }
 
@@ -226,14 +270,56 @@ private readonly notificationPollingInterval = 30_000;
     this.navigationSections = (NAVIGATION_CONFIG[role] ?? [])
       .map(section => ({
         ...section,
-        items: section.items.filter(item =>
-          role !== 'TEACHER' ||
-          !item.requiredPermission ||
-          (permissionStateLoaded &&
-            this.permissionService.hasPermission(item.requiredPermission))
-        )
+        items: section.items
+          .filter(item => {
+            if (role === 'SUPER_ADMIN' && item.route === '/super-admin/institution-data-exports' && !this.exportFeatureAvailable) {
+              return false;
+            }
+            return role !== 'TEACHER' || !item.requiredPermission ||
+              (permissionStateLoaded && this.permissionService.hasPermission(item.requiredPermission));
+          })
+          .map(item => item.route === '/super-admin/institution-data-exports'
+            ? { ...item, badgeCount: this.pendingExportCount }
+            : item)
       }))
       .filter(section => section.items.length > 0);
+  }
+
+  private loadInstitutionExportSummary(): void {
+    if (this.sessionClosed || this.exportSummaryRefreshInFlight) return;
+    this.exportSummaryRefreshInFlight = true;
+    this.institutionDataExportApi.superAdminSummary().pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.exportSummaryRefreshInFlight = false; })
+    ).subscribe({
+      next: response => {
+        if (this.sessionClosed) return;
+        this.exportFeatureAvailable = true;
+        this.pendingExportCount = Number(response.data?.counts?.['PENDING'] ?? 0);
+        this.updateNavigation('SUPER_ADMIN');
+        this.cdr.markForCheck();
+      },
+      error: error => {
+        if (this.sessionClosed) return;
+        if (error?.status === 404) {
+          this.exportFeatureAvailable = false;
+          this.pendingExportCount = 0;
+          this.updateNavigation('SUPER_ADMIN');
+          this.cdr.markForCheck();
+        }
+      }
+    });
+  }
+
+  private loadInstitutionExportUnreadCount(): void {
+    if (this.sessionClosed || this.exportUnreadRefreshInFlight) return;
+    this.exportUnreadRefreshInFlight = true;
+    this.institutionDataExportApi.unreadNotificationCount()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => { this.exportUnreadRefreshInFlight = false; })
+      )
+      .subscribe({ error: () => undefined });
   }
 
 
@@ -290,6 +376,18 @@ private readonly notificationPollingInterval = 30_000;
     }
   }
 
+  @HostListener('window:focus')
+  onWindowFocus(): void {
+    if (this.sessionClosed) return;
+    if (this.userRole === 'Admin') {
+      this.loadInstitutionExportUnreadCount();
+      this.loadAdminNotifications();
+      if (this.notificationOpen && this.activeNotificationTab === 'exports') this.loadInstitutionExportNotifications();
+    } else if (this.tokenService.getRole() === 'SUPER_ADMIN') {
+      this.loadInstitutionExportSummary();
+    }
+  }
+
   @HostListener('document:keydown.escape', ['$event'])
   onEscape(event: Event): void {
     if (this.profileOpen) {
@@ -317,6 +415,15 @@ private readonly notificationPollingInterval = 30_000;
   // =====================================================
 
 logout(): void {
+
+  this.sessionClosed = true;
+  this.notificationPollingSubscription?.unsubscribe();
+  this.exportSummaryPollingSubscription?.unsubscribe();
+  this.institutionDataExportApi.resetUnreadExportCount();
+  this.unreadExportNotificationCount = 0;
+  this.pendingExportCount = 0;
+  this.exportFeatureAvailable = false;
+  if (this.tokenService.getRole() === 'SUPER_ADMIN') this.updateNavigation('SUPER_ADMIN');
 
   this.authStateService.logout().subscribe({
     next: () => {
@@ -432,6 +539,65 @@ logout(): void {
       this.pendingLeaveCount;
   }
 
+  get combinedNotificationCount(): number {
+    return this.notificationCount + this.unreadExportNotificationCount;
+  }
+
+  private loadInstitutionExportNotifications(): void {
+    if (this.sessionClosed || this.exportNotificationsRefreshInFlight) return;
+    this.exportNotificationsRefreshInFlight = true;
+    this.exportNotificationLoading = true;
+    this.exportNotificationError = '';
+    this.institutionDataExportApi.notifications(0, 10).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.exportNotificationsRefreshInFlight = false; })
+    ).subscribe({
+      next: response => {
+        this.exportNotifications = response.data?.content ?? [];
+        this.unreadExportNotificationCount = response.data?.unreadCount ?? this.unreadExportNotificationCount;
+        this.exportNotificationLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.exportNotificationLoading = false;
+        this.exportNotificationError = 'Export updates are temporarily unavailable.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  openInstitutionExportNotification(notification: InstitutionDataExportNotification): void {
+    if (notification.readAt) {
+      this.goToInstitutionExportRequest(notification.requestId);
+      return;
+    }
+    if (this.markingExportNotificationId != null) return;
+    this.markingExportNotificationId = notification.id;
+    this.exportNotificationError = '';
+    this.institutionDataExportApi.markNotificationRead(notification.id).pipe(
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe({
+        next: response => {
+          notification.readAt = new Date().toISOString();
+          this.unreadExportNotificationCount = response.data?.count ?? Math.max(0, this.unreadExportNotificationCount - 1);
+          this.markingExportNotificationId = null;
+          this.goToInstitutionExportRequest(notification.requestId);
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.markingExportNotificationId = null;
+          this.exportNotificationError = 'Unable to update this notification. Refresh notifications and try again.';
+          this.loadInstitutionExportUnreadCount();
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  private goToInstitutionExportRequest(requestId: number): void {
+    this.notificationOpen = false;
+    this.router.navigate(['/admin/institution-data-exports'], { queryParams: { requestId } });
+  }
+
   private updateNotificationState(): void {
     this.notificationLoading =
       this.absentNotificationLoading ||
@@ -450,6 +616,7 @@ logout(): void {
 
   ngOnDestroy(): void {
     this.permissionStateSubscription?.unsubscribe();
+    this.exportSummaryPollingSubscription?.unsubscribe();
 
     if (this.notificationPollingSubscription) {
       this.notificationPollingSubscription.unsubscribe();
@@ -463,6 +630,7 @@ logout(): void {
 
     if (this.notificationOpen) {
       this.loadAdminNotifications();
+      this.loadInstitutionExportNotifications();
     }
   }
 
@@ -482,6 +650,16 @@ logout(): void {
   }
 
   goToLeave(): void { this.notificationOpen = false; this.router.navigate(['/admin/leave']); }
+
+  goToInstitutionExports(): void {
+    this.notificationOpen = false;
+    this.router.navigate(['/admin/institution-data-exports']);
+  }
+
+  formatNotificationDate(value: string): string {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+  }
 
   @HostListener('document:click', ['$event'])
 onDocumentClick(event: MouseEvent): void {
@@ -504,7 +682,8 @@ onDocumentClick(event: MouseEvent): void {
   }
 }
 
-  setNotificationTab(tab: 'absent' | 'pending' | 'leave'): void {
+  setNotificationTab(tab: 'absent' | 'pending' | 'leave' | 'exports'): void {
   this.activeNotificationTab = tab;
+  if (tab === 'exports') this.loadInstitutionExportNotifications();
 }
 }

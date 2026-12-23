@@ -63,3 +63,18 @@ describe('NAVIGATION_CONFIG Student Login Access', () => {
       .some(item => item.route === '/admin/students/login-access')).toBe(false);
   });
 });
+
+describe('NAVIGATION_CONFIG export review entry', () => {
+  it('adds the Super Admin export queue with a pending-count badge slot', () => {
+    const item = NAVIGATION_CONFIG['SUPER_ADMIN'].flatMap(section => section.items)
+      .find(entry => entry.route === '/super-admin/institution-data-exports');
+    expect(item?.label).toBe('Data Export Requests');
+    expect(item?.badgeCount).toBe(0);
+  });
+
+  it('adds the institution export page to Admin management navigation', () => {
+    const item = NAVIGATION_CONFIG['ADMIN'].flatMap(section => section.items)
+      .find(entry => entry.route === '/admin/institution-data-exports');
+    expect(item?.label).toBe('Institution Data Export');
+  });
+});
