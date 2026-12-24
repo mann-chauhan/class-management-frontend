@@ -1,7 +1,28 @@
+export type NavigationIcon =
+    | 'dashboard'
+    | 'chart-pie'
+    | 'chart-column'
+    | 'book-open'
+    | 'wallet'
+    | 'presentation'
+    | 'users'
+    | 'clipboard-check'
+    | 'notebook'
+    | 'calendar-check'
+    | 'video'
+    | 'calendar-clock'
+    | 'megaphone'
+    | 'database-download'
+    | 'shield-user'
+    | 'user-plus';
+
 export interface NavigationItem {
     label: string;
     route: string;
+    /** Existing text glyph retained for global search results. */
     icon: string;
+    /** Consistent semantic SVG symbol used by the application sidebar. */
+    sidebarIcon: NavigationIcon;
     requiredPermission?: string;
     badgeCount?: number;
 }
@@ -12,7 +33,6 @@ export interface NavigationSection {
 }
 
 export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
-
     SUPER_ADMIN: [
         {
             title: 'MAIN',
@@ -20,22 +40,30 @@ export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
                 {
                     label: 'Dashboard',
                     route: '/super-admin/dashboard',
-                    icon: '⌂'
+                    icon: '⌂',
+                    sidebarIcon: 'dashboard'
                 }
             ]
         },
         {
-            title: 'MANAGEMENT',
+            title: 'ACCESS',
             items: [
                 {
                     label: 'Admins',
                     route: '/super-admin/admins',
-                    icon: '♙'
-                },
+                    icon: '♙',
+                    sidebarIcon: 'shield-user'
+                }
+            ]
+        },
+        {
+            title: 'INSTITUTION',
+            items: [
                 {
                     label: 'Data Export Requests',
                     route: '/super-admin/institution-data-exports',
                     icon: '⇩',
+                    sidebarIcon: 'database-download',
                     badgeCount: 0
                 }
             ]
@@ -49,92 +77,116 @@ export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
                 {
                     label: 'Dashboard',
                     route: '/admin/dashboard',
-                    icon: '⌂'
+                    icon: '⌂',
+                    sidebarIcon: 'dashboard'
                 }
             ]
         },
         {
-            title: 'INSIDER',
+            title: 'INSIGHTS',
             items: [
                 {
                     label: 'Student Insights',
                     route: '/admin/insider/students',
-                    icon: '◉'
+                    icon: '◉',
+                    sidebarIcon: 'chart-pie'
                 },
                 {
                     label: 'Fees Insights',
                     route: '/admin/fees-insider',
-                    icon: '₹'
+                    icon: '₹',
+                    sidebarIcon: 'chart-column'
                 }
             ]
         },
         {
-            title: 'ACADEMIC',
+            title: 'ACADEMICS',
             items: [
                 {
                     label: 'Academic Management',
                     route: '/admin/academic',
-                    icon: '▦'
-                },
-            ]
-        },
-        {
-            title: 'FEES',
-            items: [
-                {
-                    label: 'Fee Management',
-                    route: '/admin/fees',
-                    icon: '₹'
-                }
-            ]
-        },
-        {
-            title: 'MANAGEMENT',
-            items: [
-                {
-                    label: 'Teachers',
-                    route: '/admin/teachers',
-                    icon: '♙'
-                },
-                {
-                    label: 'Students',
-                    route: '/admin/students',
-                    icon: '♙'
+                    icon: '▦',
+                    sidebarIcon: 'book-open'
                 },
                 {
                     label: 'Exams & Marks',
                     route: '/admin/exams',
-                    icon: '▤'
+                    icon: '▤',
+                    sidebarIcon: 'clipboard-check'
                 },
                 {
                     label: 'Assignments',
                     route: '/admin/assignments',
-                    icon: '≡'
+                    icon: '≡',
+                    sidebarIcon: 'notebook'
                 },
                 {
                     label: 'Attendance',
                     route: '/admin/attendance',
-                    icon: '✓'
+                    icon: '✓',
+                    sidebarIcon: 'calendar-check'
+                }
+            ]
+        },
+        {
+            title: 'PEOPLE',
+            items: [
+                {
+                    label: 'Teachers',
+                    route: '/admin/teachers',
+                    icon: '♙',
+                    sidebarIcon: 'presentation'
                 },
+                {
+                    label: 'Students',
+                    route: '/admin/students',
+                    icon: '♙',
+                    sidebarIcon: 'users'
+                }
+            ]
+        },
+        {
+            title: 'OPERATIONS',
+            items: [
                 {
                     label: 'Meetings',
                     route: '/admin/meetings',
-                    icon: '◷'
+                    icon: '◷',
+                    sidebarIcon: 'video'
                 },
                 {
                     label: 'Leave Requests',
                     route: '/admin/leave',
-                    icon: '▣'
-                },
+                    icon: '▣',
+                    sidebarIcon: 'calendar-clock'
+                }
+            ]
+        },
+        {
+            title: 'FINANCE',
+            items: [
+                {
+                    label: 'Fee Management',
+                    route: '/admin/fees',
+                    icon: '₹',
+                    sidebarIcon: 'wallet'
+                }
+            ]
+        },
+        {
+            title: 'INSTITUTION',
+            items: [
                 {
                     label: 'Advertisements',
                     route: '/admin/advertisements',
-                    icon: '▤'
+                    icon: '▤',
+                    sidebarIcon: 'megaphone'
                 },
                 {
                     label: 'Institution Data Export',
                     route: '/admin/institution-data-exports',
-                    icon: '⇩'
+                    icon: '⇩',
+                    sidebarIcon: 'database-download'
                 }
             ]
         }
@@ -147,7 +199,8 @@ export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
                 {
                     label: 'Dashboard',
                     route: '/teacher/dashboard',
-                    icon: '⌂'
+                    icon: '⌂',
+                    sidebarIcon: 'dashboard'
                 }
             ]
         },
@@ -158,35 +211,46 @@ export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
                     label: 'Exams & Marks',
                     route: '/teacher/exams',
                     icon: '▤',
+                    sidebarIcon: 'clipboard-check',
                     requiredPermission: 'EXAM_VIEW'
                 },
                 {
                     label: 'My Assignments',
                     route: '/teacher/assignments',
                     icon: '≡',
+                    sidebarIcon: 'notebook',
                     requiredPermission: 'ASSIGNMENT_VIEW'
                 },
                 {
                     label: 'Students',
                     route: '/teacher/students',
                     icon: '♙',
+                    sidebarIcon: 'users',
                     requiredPermission: 'STUDENT_VIEW_NAME'
                 },
                 {
                     label: 'Attendance',
                     route: '/teacher/attendance',
                     icon: '✓',
+                    sidebarIcon: 'calendar-check',
                     requiredPermission: 'ATTENDANCE_VIEW'
-                },
+                }
+            ]
+        },
+        {
+            title: 'STUDENT SUPPORT',
+            items: [
                 {
                     label: 'Leave Management',
                     route: '/teacher/leave',
-                    icon: '▣'
+                    icon: '▣',
+                    sidebarIcon: 'calendar-clock'
                 },
                 {
                     label: 'Student Leave Reviews',
                     route: '/teacher/leave/review',
                     icon: '✓',
+                    sidebarIcon: 'calendar-check',
                     requiredPermission: 'LEAVE_STUDENT_VIEW'
                 }
             ]
@@ -200,7 +264,25 @@ export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
                 {
                     label: 'Dashboard',
                     route: '/student/dashboard',
-                    icon: '⌂'
+                    icon: '⌂',
+                    sidebarIcon: 'dashboard'
+                }
+            ]
+        },
+        {
+            title: 'MY LEARNING',
+            items: [
+                {
+                    label: 'Assignments',
+                    route: '/student/assignments',
+                    icon: '≡',
+                    sidebarIcon: 'notebook'
+                },
+                {
+                    label: 'Exam Results',
+                    route: '/student/exams',
+                    icon: '▤',
+                    sidebarIcon: 'clipboard-check'
                 }
             ]
         },
@@ -210,27 +292,20 @@ export const NAVIGATION_CONFIG: Record<string, NavigationSection[]> = {
                 {
                     label: 'Attendance',
                     route: '/student/attendance',
-                    icon: '✓'
+                    icon: '✓',
+                    sidebarIcon: 'calendar-check'
                 },
                 {
                     label: 'Fees',
                     route: '/student/fees',
-                    icon: '₹'
-                },
-                {
-                    label: 'Assignments',
-                    route: '/student/assignments',
-                    icon: '≡'
-                },
-                {
-                    label: 'Exam Results',
-                    route: '/student/exams',
-                    icon: '▤'
+                    icon: '₹',
+                    sidebarIcon: 'wallet'
                 },
                 {
                     label: 'Leave Management',
                     route: '/student/leave',
-                    icon: '▣'
+                    icon: '▣',
+                    sidebarIcon: 'calendar-clock'
                 }
             ]
         }

@@ -83,6 +83,7 @@ describe('AppLayoutComponent teacher navigation', () => {
         { provide: ProfileService, useValue: profileService },
         { provide: InstitutionDataExportApiService, useValue: {
           resetUnreadExportCount: vi.fn(),
+          capabilities: vi.fn(() => of({ success: true, message: 'ok', data: {} })),
           superAdminSummary: vi.fn(() => of({ data: { counts: { PENDING: 4 } } })),
           unreadNotificationCount: vi.fn(() => NEVER),
           notifications: vi.fn(() => of({ data: { content: [
@@ -116,6 +117,26 @@ describe('AppLayoutComponent teacher navigation', () => {
       'Dashboard',
       'Leave Management'
     ]);
+  });
+
+  it('renders semantic sidebar symbols and keeps quick actions outside the scrolling navigation', async () => {
+    await createLayout('loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN');
+
+    const navigation = fixture.nativeElement.querySelector('.sidebar-nav') as HTMLElement;
+    const dashboardLink = navigation.querySelector('a[href="/admin/dashboard"]') as HTMLAnchorElement;
+    const quickActions = fixture.nativeElement.querySelector('.quick-actions') as HTMLElement;
+    const definedSymbols = new Set(
+      Array.from(fixture.nativeElement.querySelectorAll('symbol[id]'))
+        .map(symbol => (symbol as SVGSymbolElement).id)
+    );
+    const referencedSymbols = Array.from(fixture.nativeElement.querySelectorAll('use[href^="#sidebar-icon-"]'))
+      .map(symbol => (symbol as SVGUseElement).getAttribute('href')?.slice(1));
+
+    expect(dashboardLink.querySelector('use')?.getAttribute('href')).toBe('#sidebar-icon-dashboard');
+    expect(referencedSymbols.every(symbolId => symbolId && definedSymbols.has(symbolId))).toBe(true);
+    expect(quickActions).not.toBeNull();
+    expect(navigation.contains(quickActions)).toBe(false);
+    expect(quickActions.getAttribute('aria-labelledby')).toBe('quick-actions-title');
   });
 
   it('shows the server-derived pending export count in the Super Admin sidebar', async () => {
