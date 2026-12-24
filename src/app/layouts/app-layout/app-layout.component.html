@@ -15,6 +15,74 @@
     [attr.aria-hidden]="isMobileLayout && !sidebarOpen ? 'true' : null"
     [attr.inert]="isMobileLayout && !sidebarOpen ? '' : null">
 
+    <svg class="sidebar-icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="sidebar-icon-dashboard" viewBox="0 0 24 24">
+        <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+        <rect x="13.5" y="3.5" width="7" height="5" rx="1.5" />
+        <rect x="13.5" y="10.5" width="7" height="10" rx="1.5" />
+        <rect x="3.5" y="12.5" width="7" height="8" rx="1.5" />
+      </symbol>
+      <symbol id="sidebar-icon-chart-pie" viewBox="0 0 24 24">
+        <path d="M11 3.5a8.5 8.5 0 1 0 9.5 9.5H11z" />
+        <path d="M14 3.7v6.3h6.3A8.5 8.5 0 0 0 14 3.7Z" />
+      </symbol>
+      <symbol id="sidebar-icon-chart-column" viewBox="0 0 24 24">
+        <path d="M4 20V11h4v9M10 20V4h4v16M16 20v-7h4v7M3 20.5h18" />
+      </symbol>
+      <symbol id="sidebar-icon-book-open" viewBox="0 0 24 24">
+        <path d="M12 7.5c-2.2-2-5.2-2.4-8.5-1.5v13c3.4-.9 6.3-.5 8.5 1.5 2.2-2 5.1-2.4 8.5-1.5V6c-3.3-.9-6.3-.5-8.5 1.5Z" />
+        <path d="M12 7.5v13M6.5 9.5c1.4-.2 2.7.1 3.8.8M17.5 9.5c-1.4-.2-2.7.1-3.8.8" />
+      </symbol>
+      <symbol id="sidebar-icon-wallet" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="15" rx="2.5" />
+        <path d="M3.5 8h17M16 14h.01" />
+        <path d="M6 5V3.5h11" />
+      </symbol>
+      <symbol id="sidebar-icon-presentation" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="12" rx="1.8" />
+        <path d="m7 12 3-3 2.2 2.2L16 7.5M12 16v4M8.5 20h7" />
+      </symbol>
+      <symbol id="sidebar-icon-users" viewBox="0 0 24 24">
+        <path d="M16 20v-1.5a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM16 4.5a3.5 3.5 0 0 1 0 6.8M20 20v-1.5a4 4 0 0 0-3-3.9" />
+      </symbol>
+      <symbol id="sidebar-icon-clipboard-check" viewBox="0 0 24 24">
+        <rect x="5" y="4.5" width="14" height="17" rx="2" />
+        <path d="M9 4.5V3h6v1.5M8.5 13l2.2 2.2 4.8-5" />
+      </symbol>
+      <symbol id="sidebar-icon-notebook" viewBox="0 0 24 24">
+        <rect x="5" y="3" width="15" height="18" rx="2" />
+        <path d="M8.5 3v18M3.5 7h3M3.5 12h3M3.5 17h3M11 8h5M11 12h5M11 16h3" />
+      </symbol>
+      <symbol id="sidebar-icon-calendar-check" viewBox="0 0 24 24">
+        <rect x="3.5" y="5" width="17" height="16" rx="2" />
+        <path d="M7.5 3v4M16.5 3v4M3.5 9h17M8 14l2.5 2.5L16 11" />
+      </symbol>
+      <symbol id="sidebar-icon-video" viewBox="0 0 24 24">
+        <rect x="3" y="6" width="13" height="12" rx="2" />
+        <path d="m16 10 5-3v10l-5-3" />
+      </symbol>
+      <symbol id="sidebar-icon-calendar-clock" viewBox="0 0 24 24">
+        <rect x="3" y="4.5" width="14" height="16" rx="2" />
+        <path d="M7 2.5v4M13 2.5v4M3 8.5h14M20.5 15.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM16.5 13v2.8l1.8 1.1" />
+      </symbol>
+      <symbol id="sidebar-icon-megaphone" viewBox="0 0 24 24">
+        <path d="M4 10v4a2 2 0 0 0 2 2h2l9 4V4l-9 4H6a2 2 0 0 0-2 2ZM8 16l1.5 5h3L11 17M17 9a4 4 0 0 1 0 6" />
+      </symbol>
+      <symbol id="sidebar-icon-database-download" viewBox="0 0 24 24">
+        <ellipse cx="10" cy="5" rx="6.5" ry="2.5" />
+        <path d="M3.5 5v10c0 1.4 2.9 2.5 6.5 2.5M16.5 5v3M3.5 10c0 1.4 2.9 2.5 6.5 2.5M17.5 12v8M14.5 17l3 3 3-3" />
+      </symbol>
+      <symbol id="sidebar-icon-shield-user" viewBox="0 0 24 24">
+        <path d="M12 3 20 6v5.5c0 4.7-3.2 7.8-8 9.5-4.8-1.7-8-4.8-8-9.5V6z" />
+        <circle cx="12" cy="10" r="2" />
+        <path d="M8.5 15.5a3.5 3.5 0 0 1 7 0" />
+      </symbol>
+      <symbol id="sidebar-icon-user-plus" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M2.5 20v-1.5a4.5 4.5 0 0 1 4.5-4.5h4a4.5 4.5 0 0 1 4.5 4.5V20M19 8v6M16 11h6" />
+      </symbol>
+    </svg>
+
     <!-- ================= BRAND ================= -->
     <div class="sidebar-brand">
 
@@ -31,15 +99,15 @@
 
 
     <!-- ================= NAVIGATION ================= -->
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" aria-label="Primary navigation">
 
       @for (section of navigationSections; track section.title) {
 
-      <div class="nav-section">
+      <section class="nav-section" [attr.aria-label]="section.title">
 
-        <span class="nav-section-title">
+        <h2 class="nav-section-title">
           {{ section.title }}
-        </span>
+        </h2>
 
         <div class="nav-items">
 
@@ -49,7 +117,9 @@
             class="nav-item" (click)="closeSidebar()">
 
             <span class="nav-icon" aria-hidden="true">
-              {{ item.icon }}
+              <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                <use [attr.href]="'#sidebar-icon-' + item.sidebarIcon"></use>
+              </svg>
             </span>
 
             <span class="nav-label">
@@ -68,69 +138,54 @@
 
         </div>
 
-      </div>
+      </section>
 
       }
 
-
-      <!-- ================= QUICK ACTIONS ================= -->
-      @if (userRole === 'Admin') {
-
-      <div class="quick-actions">
-
-        <div class="quick-actions-header">
-          <span class="quick-actions-title">Quick Actions</span>
-          <span class="quick-actions-subtitle">Common tasks</span>
-        </div>
-
-        <div class="quick-actions-list">
-
-          <a routerLink="/admin/students/create" class="quick-action" (click)="closeSidebar()">
-
-            <span class="quick-action-icon">+</span>
-
-            <span class="quick-action-content">
-              <span class="quick-action-title">Add Student</span>
-              <span class="quick-action-description">
-                Create student profile
-              </span>
-            </span>
-
-          </a>
-
-          <a routerLink="/admin/teachers/create" class="quick-action" (click)="closeSidebar()">
-
-            <span class="quick-action-icon">+</span>
-
-            <span class="quick-action-content">
-              <span class="quick-action-title">Add Teacher</span>
-              <span class="quick-action-description">
-                Create teacher account
-              </span>
-            </span>
-
-          </a>
-
-          <a routerLink="/admin/fees" class="quick-action" (click)="closeSidebar()">
-
-            <span class="quick-action-icon">₹</span>
-
-            <span class="quick-action-content">
-              <span class="quick-action-title">Fee Management</span>
-              <span class="quick-action-description">
-                Manage student fees
-              </span>
-            </span>
-
-          </a>
-
-        </div>
-
-      </div>
-
-      }
 
     </nav>
+
+    <!-- Fixed utility area remains visible while the long navigation list scrolls. -->
+    @if (userRole === 'Admin') {
+    <section class="quick-actions" aria-labelledby="quick-actions-title">
+      <div class="quick-actions-header">
+        <h2 id="quick-actions-title" class="quick-actions-title">Quick actions</h2>
+        <span class="quick-actions-subtitle">Common tasks</span>
+      </div>
+
+      <div class="quick-actions-list">
+        <a routerLink="/admin/students/create" class="quick-action" (click)="closeSidebar()">
+          <span class="quick-action-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><use href="#sidebar-icon-user-plus"></use></svg>
+          </span>
+          <span class="quick-action-content">
+            <span class="quick-action-title">Add Student</span>
+            <span class="quick-action-description">Create student profile</span>
+          </span>
+        </a>
+
+        <a routerLink="/admin/teachers/create" class="quick-action" (click)="closeSidebar()">
+          <span class="quick-action-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><use href="#sidebar-icon-presentation"></use></svg>
+          </span>
+          <span class="quick-action-content">
+            <span class="quick-action-title">Add Teacher</span>
+            <span class="quick-action-description">Create teacher account</span>
+          </span>
+        </a>
+
+        <a routerLink="/admin/fees" class="quick-action" (click)="closeSidebar()">
+          <span class="quick-action-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><use href="#sidebar-icon-wallet"></use></svg>
+          </span>
+          <span class="quick-action-content">
+            <span class="quick-action-title">Fee Management</span>
+            <span class="quick-action-description">Manage student fees</span>
+          </span>
+        </a>
+      </div>
+    </section>
+    }
 
 
     <!-- ================= SIDEBAR BOTTOM ================= -->
