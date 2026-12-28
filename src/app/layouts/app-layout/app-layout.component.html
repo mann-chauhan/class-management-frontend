@@ -325,6 +325,11 @@
               <button type="button" class="notification-tab export-tab" disabled aria-disabled="true" aria-pressed="false">
                 <span>Export updates</span><span class="notification-tab-count">Checking</span>
               </button>
+            } @else if (showUnavailableInstitutionDataExport) {
+              <button type="button" class="notification-tab export-tab" disabled aria-disabled="true" aria-pressed="false"
+                aria-label="Export updates unavailable">
+                <span>Export updates</span><span class="notification-tab-count">Unavailable</span>
+              </button>
             }
           </div>
 

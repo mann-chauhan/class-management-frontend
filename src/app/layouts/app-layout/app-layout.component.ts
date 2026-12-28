@@ -47,6 +47,7 @@ import {
 import { ProfileService } from '../../core/services/profile.service';
 import { InstitutionDataExportApiService } from '../../features/institution-data-export/services/institution-data-export-api.service';
 import type { InstitutionDataExportNotification } from '../../features/institution-data-export/models/institution-data-export.model';
+import { environment } from '../../../environments/environment';
 
 
 
@@ -82,6 +83,7 @@ export class AppLayoutComponent implements OnDestroy {
   private exportSummaryPollingSubscription?: Subscription;
   private exportFeatureAvailable = false;
   adminExportAvailability: 'unknown' | 'available' | 'unavailable' = 'unknown';
+  readonly showUnavailableInstitutionDataExport = environment.showUnavailableInstitutionDataExport;
   private pendingExportCount = 0;
   private exportSummaryRefreshInFlight = false;
   private exportUnreadRefreshInFlight = false;
@@ -282,7 +284,8 @@ private readonly notificationPollingInterval = 30_000;
             const exportUnavailable = role === 'ADMIN'
               ? this.adminExportAvailability === 'unavailable'
               : !this.exportFeatureAvailable;
-            if (isExportEntry && exportUnavailable) {
+            if (isExportEntry && exportUnavailable &&
+              !(role === 'ADMIN' && this.showUnavailableInstitutionDataExport)) {
               return false;
             }
             return role !== 'TEACHER' || !item.requiredPermission ||

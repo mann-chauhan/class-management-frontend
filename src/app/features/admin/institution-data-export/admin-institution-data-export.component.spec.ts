@@ -79,6 +79,21 @@ describe('AdminInstitutionDataExportComponent', () => {
     expect(component.retentionDescription()).toContain('2 days');
   });
 
+  it('shows the existing unavailable state when overall capabilities returns 404', async () => {
+    fixture.destroy();
+    api.adminRequests.mockClear();
+    api.capabilities.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    fixture = TestBed.createComponent(AdminInstitutionDataExportComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.featureAvailable).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Export requests are currently unavailable.');
+    expect(api.adminRequests).not.toHaveBeenCalled();
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
   it('requires a non-empty reason and at least one selected format', () => {
     component.reason = '   ';
     expect(component.requestCanSubmit).toBe(false);

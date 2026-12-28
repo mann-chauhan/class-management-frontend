@@ -12,6 +12,7 @@ import { ProfileService } from '../../core/services/profile.service';
 import { StudentOverviewWizardStateService } from '../../core/services/student-overview-wizard-state.service';
 import { InstitutionDataExportApiService } from '../../features/institution-data-export/services/institution-data-export-api.service';
 import { AppLayoutComponent } from './app-layout.component';
+import { environment } from '../../../environments/environment';
 
 describe('AppLayoutComponent teacher navigation', () => {
   let fixture: ComponentFixture<AppLayoutComponent>;
@@ -39,7 +40,8 @@ describe('AppLayoutComponent teacher navigation', () => {
       success: true,
       message: 'ok',
       data: { formatSelectionEnabled: false, generationEnabled: false }
-    })
+    }),
+    notificationPanelOpen = false
   ): Promise<void> => {
     permissionState = new BehaviorSubject(state);
     pendingExportCounts = new BehaviorSubject<number | null>(null);
@@ -108,6 +110,7 @@ describe('AppLayoutComponent teacher navigation', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(AppLayoutComponent);
+    fixture.componentInstance.notificationOpen = notificationPanelOpen;
     fixture.detectChanges();
   };
 
@@ -159,16 +162,53 @@ describe('AppLayoutComponent teacher navigation', () => {
   });
 
   it('keeps the Admin export route hidden when capabilities returns 404 and skips export notifications', async () => {
-    await createLayout(
-      'loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN',
-      throwError(() => ({ status: 404 }))
-    );
+    const previousVisibility = environment.showUnavailableInstitutionDataExport;
+    environment.showUnavailableInstitutionDataExport = false;
+    try {
+      await createLayout(
+        'loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN',
+        throwError(() => ({ status: 404 }))
+      );
+    } finally {
+      environment.showUnavailableInstitutionDataExport = previousVisibility;
+    }
     const exportApi = TestBed.inject(InstitutionDataExportApiService) as unknown as {
       unreadNotificationCount: ReturnType<typeof vi.fn>;
       notifications: ReturnType<typeof vi.fn>;
     };
 
     expect(fixture.nativeElement.querySelector('a[href="/admin/institution-data-exports"]')).toBeNull();
+    expect(exportApi.unreadNotificationCount).not.toHaveBeenCalled();
+    expect(exportApi.notifications).not.toHaveBeenCalled();
+  });
+
+  it('shows a disabled unavailable export entry only when the explicit local visibility flag is enabled', async () => {
+    const previousVisibility = environment.showUnavailableInstitutionDataExport;
+    environment.showUnavailableInstitutionDataExport = true;
+    try {
+      await createLayout(
+        'loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN',
+        throwError(() => ({ status: 404 })), true
+      );
+    } finally {
+      environment.showUnavailableInstitutionDataExport = previousVisibility;
+    }
+
+    const component = fixture.componentInstance;
+    const exportApi = TestBed.inject(InstitutionDataExportApiService) as unknown as {
+      unreadNotificationCount: ReturnType<typeof vi.fn>;
+      notifications: ReturnType<typeof vi.fn>;
+    };
+    const exportLink = fixture.nativeElement.querySelector('a[href="/admin/institution-data-exports"]') as HTMLAnchorElement;
+    const exportTab = fixture.nativeElement.querySelector('.export-tab') as HTMLButtonElement;
+
+    expect(exportLink).not.toBeNull();
+    expect(component.adminExportAvailability).toBe('unavailable');
+    expect(exportTab).not.toBeNull();
+    expect(exportTab.disabled).toBe(true);
+    expect(exportTab.textContent).toContain('Unavailable');
+    component.setNotificationTab('exports');
+    expect(component.activeNotificationTab).toBe('absent');
     expect(exportApi.unreadNotificationCount).not.toHaveBeenCalled();
     expect(exportApi.notifications).not.toHaveBeenCalled();
   });
