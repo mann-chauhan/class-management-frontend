@@ -1,6 +1,15 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext, HttpParams } from '@angular/common/http';
-import { BehaviorSubject, Observable, finalize, shareReplay, tap } from 'rxjs';
+import { HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import {
+  BehaviorSubject,
+  Observable,
+  catchError,
+  finalize,
+  of,
+  shareReplay,
+  tap,
+  throwError
+} from 'rxjs';
 
 import { ApiService } from '../../../core/services/api.service';
 import { SKIP_AUTH_REFRESH } from '../../../core/interceptors/auth.interceptor';
@@ -26,18 +35,49 @@ export class InstitutionDataExportApiService {
   private readonly pendingExportCountSubject = new BehaviorSubject<number | null>(null);
   private sessionEpoch = 0;
   private pendingSummaryRequest: Observable<InstitutionDataExportApiResponse<InstitutionDataExportSummary>> | null = null;
+  private pendingCapabilitiesRequest: Observable<
+    InstitutionDataExportApiResponse<InstitutionDataExportCapabilities>
+  > | null = null;
+  private cachedCapabilities: InstitutionDataExportApiResponse<InstitutionDataExportCapabilities> | null = null;
+  private capabilitiesUnavailable = false;
   readonly unreadExportCount$ = this.unreadExportCountSubject.asObservable();
   readonly pendingExportCount$ = this.pendingExportCountSubject.asObservable();
 
   resetUnreadExportCount(): void {
     this.sessionEpoch++;
     this.pendingSummaryRequest = null;
+    this.pendingCapabilitiesRequest = null;
+    this.cachedCapabilities = null;
+    this.capabilitiesUnavailable = false;
     this.unreadExportCountSubject.next(0);
     this.pendingExportCountSubject.next(null);
   }
 
   capabilities(): Observable<InstitutionDataExportApiResponse<InstitutionDataExportCapabilities>> {
-    return this.api.get<InstitutionDataExportApiResponse<InstitutionDataExportCapabilities>>(`${this.adminBase}/capabilities`);
+    if (this.cachedCapabilities) return of(this.cachedCapabilities);
+    if (this.capabilitiesUnavailable) {
+      return throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' }));
+    }
+    if (this.pendingCapabilitiesRequest) return this.pendingCapabilitiesRequest;
+
+    const epoch = this.sessionEpoch;
+    let sharedRequest: Observable<InstitutionDataExportApiResponse<InstitutionDataExportCapabilities>>;
+    sharedRequest = this.api.get<InstitutionDataExportApiResponse<InstitutionDataExportCapabilities>>(`${this.adminBase}/capabilities`)
+      .pipe(
+        tap(response => {
+          if (epoch === this.sessionEpoch) this.cachedCapabilities = response;
+        }),
+        catchError(error => {
+          if (epoch === this.sessionEpoch && error?.status === 404) this.capabilitiesUnavailable = true;
+          return throwError(() => error);
+        }),
+        finalize(() => {
+          if (this.pendingCapabilitiesRequest === sharedRequest) this.pendingCapabilitiesRequest = null;
+        }),
+        shareReplay({ bufferSize: 1, refCount: true })
+      );
+    this.pendingCapabilitiesRequest = sharedRequest;
+    return sharedRequest;
   }
 
   adminRequests(page: number, size: number): Observable<InstitutionDataExportApiResponse<InstitutionDataExportPage<InstitutionDataExportRequest>>> {

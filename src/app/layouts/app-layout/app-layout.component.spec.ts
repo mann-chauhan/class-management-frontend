@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { provideRouter } from '@angular/router';
-import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, of, Subject, throwError } from 'rxjs';
 
 import { AuthStateService } from '../../core/auth/auth-state.service';
 import { PermissionLoadState, PermissionService } from '../../core/auth/permission.service';
@@ -34,7 +34,12 @@ describe('AppLayoutComponent teacher navigation', () => {
     state: PermissionLoadState,
     permissions: string[],
     request$ = of({ success: true, message: 'ok', data: permissions }),
-    role: 'TEACHER' | 'ADMIN' | 'SUPER_ADMIN' = 'TEACHER'
+    role: 'TEACHER' | 'ADMIN' | 'SUPER_ADMIN' = 'TEACHER',
+    adminCapabilities$ = of({
+      success: true,
+      message: 'ok',
+      data: { formatSelectionEnabled: false, generationEnabled: false }
+    })
   ): Promise<void> => {
     permissionState = new BehaviorSubject(state);
     pendingExportCounts = new BehaviorSubject<number | null>(null);
@@ -83,7 +88,7 @@ describe('AppLayoutComponent teacher navigation', () => {
         { provide: ProfileService, useValue: profileService },
         { provide: InstitutionDataExportApiService, useValue: {
           resetUnreadExportCount: vi.fn(),
-          capabilities: vi.fn(() => of({ success: true, message: 'ok', data: {} })),
+          capabilities: vi.fn(() => adminCapabilities$),
           superAdminSummary: vi.fn(() => of({ data: { counts: { PENDING: 4 } } })),
           unreadNotificationCount: vi.fn(() => NEVER),
           notifications: vi.fn(() => of({ data: { content: [
@@ -148,6 +153,79 @@ describe('AppLayoutComponent teacher navigation', () => {
     expect(exportLink.querySelector('.nav-badge')?.getAttribute('aria-label')).toContain('4 pending export requests');
   });
 
+  it('shows the Admin export route when the overall service is available and both subfeatures are disabled', async () => {
+    await createLayout('loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN');
+    expect(fixture.nativeElement.querySelector('a[href="/admin/institution-data-exports"]')).not.toBeNull();
+  });
+
+  it('keeps the Admin export route hidden when capabilities returns 404 and skips export notifications', async () => {
+    await createLayout(
+      'loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN',
+      throwError(() => ({ status: 404 }))
+    );
+    const exportApi = TestBed.inject(InstitutionDataExportApiService) as unknown as {
+      unreadNotificationCount: ReturnType<typeof vi.fn>;
+      notifications: ReturnType<typeof vi.fn>;
+    };
+
+    expect(fixture.nativeElement.querySelector('a[href="/admin/institution-data-exports"]')).toBeNull();
+    expect(exportApi.unreadNotificationCount).not.toHaveBeenCalled();
+    expect(exportApi.notifications).not.toHaveBeenCalled();
+  });
+
+  it('does not call export notification endpoints before capabilities are confirmed', async () => {
+    const capabilities = new Subject<{
+      success: boolean;
+      message: string;
+      data: { formatSelectionEnabled: boolean; generationEnabled: boolean };
+    }>();
+    await createLayout(
+      'loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN', capabilities.asObservable()
+    );
+    const component = fixture.componentInstance;
+    const exportApi = TestBed.inject(InstitutionDataExportApiService) as unknown as {
+      unreadNotificationCount: ReturnType<typeof vi.fn>;
+      notifications: ReturnType<typeof vi.fn>;
+    };
+
+    expect(component.adminExportAvailability).toBe('unknown');
+    component.setNotificationTab('exports');
+    component.toggleNotifications();
+    expect(exportApi.unreadNotificationCount).not.toHaveBeenCalled();
+    expect(exportApi.notifications).not.toHaveBeenCalled();
+
+    capabilities.next({
+      success: true,
+      message: 'ok',
+      data: { formatSelectionEnabled: false, generationEnabled: false }
+    });
+    expect(exportApi.unreadNotificationCount).toHaveBeenCalledOnce();
+    expect(exportApi.notifications).not.toHaveBeenCalled();
+
+    component.setNotificationTab('exports');
+    expect(exportApi.notifications).toHaveBeenCalledOnce();
+    component.setNotificationTab('exports');
+    expect(exportApi.notifications).toHaveBeenCalledOnce();
+  });
+
+  it('keeps transient capability errors unknown and does not call export notification endpoints', async () => {
+    await createLayout(
+      'loaded', [], of({ success: true, message: 'ok', data: [] }), 'ADMIN',
+      throwError(() => ({ status: 503 }))
+    );
+    const component = fixture.componentInstance;
+    const exportApi = TestBed.inject(InstitutionDataExportApiService) as unknown as {
+      unreadNotificationCount: ReturnType<typeof vi.fn>;
+      notifications: ReturnType<typeof vi.fn>;
+    };
+
+    expect(fixture.nativeElement.querySelector('a[href="/admin/institution-data-exports"]')).not.toBeNull();
+    expect(component.adminExportAvailability).toBe('unknown');
+    component.toggleNotifications();
+    expect(exportApi.unreadNotificationCount).not.toHaveBeenCalled();
+    expect(exportApi.notifications).not.toHaveBeenCalled();
+  });
+
   it('refreshes the Super Admin export badge when the window regains focus', async () => {
     await createLayout('loaded', [], of({ success: true, message: 'ok', data: [] }), 'SUPER_ADMIN');
     const exportApi = TestBed.inject(InstitutionDataExportApiService) as unknown as { superAdminSummary: ReturnType<typeof vi.fn> };
@@ -171,6 +249,7 @@ describe('AppLayoutComponent teacher navigation', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Your export files are ready.');
     expect(component.unreadExportNotificationCount).toBe(1);
+    expect(exportApi.notifications).toHaveBeenCalledOnce();
     const notification = component.exportNotifications[0];
     component.openInstitutionExportNotification(notification);
     fixture.detectChanges();

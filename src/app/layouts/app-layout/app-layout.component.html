@@ -316,10 +316,16 @@
               </span>
             </button>
 
-            <button type="button" class="notification-tab export-tab" [class.active]="activeNotificationTab === 'exports'"
-              [attr.aria-pressed]="activeNotificationTab === 'exports'" (click)="setNotificationTab('exports')">
-              <span>Export updates</span><span class="notification-tab-count">{{ unreadExportNotificationCount }}</span>
-            </button>
+            @if (adminExportAvailability === 'available') {
+              <button type="button" class="notification-tab export-tab" [class.active]="activeNotificationTab === 'exports'"
+                [attr.aria-pressed]="activeNotificationTab === 'exports'" (click)="setNotificationTab('exports')">
+                <span>Export updates</span><span class="notification-tab-count">{{ unreadExportNotificationCount }}</span>
+              </button>
+            } @else if (adminExportAvailability === 'unknown') {
+              <button type="button" class="notification-tab export-tab" disabled aria-disabled="true" aria-pressed="false">
+                <span>Export updates</span><span class="notification-tab-count">Checking</span>
+              </button>
+            }
           </div>
 
           <!-- Content -->
