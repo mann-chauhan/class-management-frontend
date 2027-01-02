@@ -4,6 +4,7 @@ import { Observable, shareReplay, tap } from 'rxjs';
 import { ApiService } from './api.service';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
 import { TokenService } from '../auth/token.service';
+import { ListNavigationContextService } from './list-navigation-context.service';
 
 export const INSTITUTION_CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 export const INSTITUTION_CODE_PATTERN =
@@ -64,6 +65,7 @@ export class ProfileService {
 
   private readonly api = inject(ApiService);
   private readonly tokenService = inject(TokenService);
+  private readonly listNavigationContext = inject(ListNavigationContextService);
   private cachedProfileKey: string | null = null;
   private cachedProfileRequest: Observable<ProfileResponse> | null = null;
 
@@ -95,7 +97,9 @@ export class ProfileService {
     return this.api.put<ProfileResponse>(
       API_ENDPOINTS.PROFILE.UPDATE_INSTITUTION_CODE,
       request
-    ).pipe(tap(() => {
+    ).pipe(tap(response => {
+      if (response?.success !== true) return;
+      this.listNavigationContext.clear();
       if (this.cachedProfileKey === profileKey) {
         this.cachedProfileRequest = null;
         this.cachedProfileKey = null;

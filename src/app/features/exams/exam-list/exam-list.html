@@ -1,104 +1,254 @@
 <section class="exam-page">
   <app-exam-hero
-    title="Exams & Marks"
+    title="Exams &amp; Marks"
     [subtitle]="isAdmin
       ? 'Manage exams, marks, and academic results.'
       : 'Create exams, record marks, and review student performance.'"
   >
     @if (canCreate) {
       <button class="primary-btn" type="button" (click)="createExam()">
-        <span aria-hidden="true">＋</span> Create Exam
+        <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        <span>Create Exam</span>
       </button>
     }
   </app-exam-hero>
 
-  <section class="filters" aria-label="Exam filters">
-    <form class="search-form" (ngSubmit)="search()">
-      <label class="sr-only" for="exam-search">Search exams</label>
-      <input
-        id="exam-search"
-        name="searchTerm"
-        [(ngModel)]="searchTerm"
-        placeholder="Search exam title..."
-        autocomplete="off"
-      />
-      <button type="submit" class="secondary-btn">Search</button>
-    </form>
-
-    <label class="status-filter">
-      <span>Status</span>
-      <select
-        name="status"
-        [(ngModel)]="selectedStatus"
-        (ngModelChange)="changeStatus($event)"
-      >
-        <option value="">All statuses</option>
-        <option value="DRAFT">Draft</option>
-        <option value="PUBLISHED">Published</option>
-        <option value="CANCELLED">Cancelled</option>
-      </select>
-    </label>
-  </section>
-
-  @if (errorMessage) {
-    <div class="alert-error" role="alert">{{ errorMessage }}</div>
-  }
-
-  <section class="table-card">
+  <section class="table-card" aria-labelledby="exam-schedule-title">
     <div class="table-heading">
       <div>
-        <h2>Exam schedule</h2>
-        <p>{{ totalElements }} exam{{ totalElements === 1 ? '' : 's' }}</p>
+        <span class="section-eyebrow">EXAMINATION RECORDS</span>
+        <h2 id="exam-schedule-title" tabindex="-1">Exam schedule</h2>
+        <p aria-live="polite">{{ totalElements }} examination{{ totalElements === 1 ? '' : 's' }} found</p>
       </div>
       <button
         type="button"
-        class="secondary-btn"
+        class="secondary-btn refresh-btn"
+        aria-label="Refresh examinations"
         (click)="loadExams()"
         [disabled]="loading"
       >
-        Refresh
+        <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M20 7v5h-5M4 17v-5h5" />
+          <path d="M5.6 9a7 7 0 0 1 11.7-2.6L20 9M4 15l2.7 2.6A7 7 0 0 0 18.4 15" />
+        </svg>
+        <span>Refresh</span>
       </button>
     </div>
 
+    <div class="list-controls">
+      <form class="exam-filter-form" (ngSubmit)="search()">
+        <div class="primary-filter-row" [class.primary-filter-row-admin]="isAdmin">
+          <label class="filter-control search-control" for="exam-search">
+            <span>Search examinations</span>
+            <div class="search-field-row">
+              <input
+                id="exam-search"
+                name="searchTerm"
+                [(ngModel)]="searchTerm"
+                placeholder="Search by title..."
+                autocomplete="off"
+              />
+              <button type="submit" class="secondary-btn search-btn">Search</button>
+            </div>
+          </label>
+
+          @if (isAdmin) {
+            <label class="filter-control" for="exam-class-filter">
+              <span>Class</span>
+              <select
+                id="exam-class-filter"
+                name="classId"
+                [ngModel]="selectedClassId"
+                (ngModelChange)="changeClass($event)"
+                [disabled]="filterOptionsLoading"
+              >
+                <option [ngValue]="null">All classes</option>
+                @for (item of availableClasses; track item.id) {
+                  <option [ngValue]="item.id">{{ item.name }}</option>
+                }
+              </select>
+            </label>
+          }
+
+          <label class="filter-control" for="exam-status-filter">
+            <span>Status</span>
+            <select
+              id="exam-status-filter"
+              name="status"
+              [ngModel]="selectedStatus"
+              (ngModelChange)="changeStatus($event)"
+            >
+              <option [ngValue]="''">All statuses</option>
+              <option [ngValue]="'DRAFT'">Draft</option>
+              <option [ngValue]="'PUBLISHED'">Published</option>
+              <option [ngValue]="'CANCELLED'">Cancelled</option>
+            </select>
+          </label>
+
+          <div class="filter-toolbar-actions">
+            @if (isAdmin) {
+              <button
+                type="button"
+                class="filter-toggle-btn"
+                [attr.aria-expanded]="showAdvancedFilters"
+                aria-controls="exam-advanced-filters"
+                (click)="showAdvancedFilters = !showAdvancedFilters"
+              >
+                <span>{{ showAdvancedFilters ? 'Fewer filters' : 'More filters' }}</span>
+                <svg class="chevron-icon" [class.chevron-icon-open]="showAdvancedFilters" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            }
+            @if (hasActiveFilters) {
+              <button type="button" class="clear-filters-btn" (click)="clearFilters()">Clear filters</button>
+            }
+          </div>
+        </div>
+
+        @if (isAdmin && showAdvancedFilters) {
+          <div id="exam-advanced-filters" class="advanced-filter-grid">
+            <label class="filter-control" for="exam-year-filter">
+              <span>Academic year</span>
+              <select
+                id="exam-year-filter"
+                name="academicYearId"
+                [ngModel]="selectedAcademicYearId"
+                (ngModelChange)="changeAcademicYear($event)"
+                [disabled]="filterOptionsLoading"
+              >
+                <option [ngValue]="null">All academic years</option>
+                @for (year of academicYears; track year.id) {
+                  <option [ngValue]="year.id">{{ year.name }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="filter-control" for="exam-section-filter">
+              <span>Section</span>
+              <select
+                id="exam-section-filter"
+                name="sectionId"
+                [ngModel]="selectedSectionId"
+                (ngModelChange)="changeSection($event)"
+                [disabled]="selectedClassId === null || sectionsLoading"
+              >
+                <option [ngValue]="null">All sections</option>
+                @for (section of sections; track section.id) {
+                  <option [ngValue]="section.id">{{ section.name }}</option>
+                }
+              </select>
+              @if (sectionsLoading) {
+                <small class="filter-hint" role="status">Loading sections…</small>
+              }
+            </label>
+
+            <label class="filter-control" for="exam-subject-filter">
+              <span>Subject</span>
+              <select
+                id="exam-subject-filter"
+                name="subjectId"
+                [ngModel]="selectedSubjectId"
+                (ngModelChange)="changeSubject($event)"
+                [disabled]="filterOptionsLoading"
+              >
+                <option [ngValue]="null">All subjects</option>
+                @for (subject of availableSubjects; track subject.id) {
+                  <option [ngValue]="subject.id">{{ subject.name }}{{ subject.code ? ' · ' + subject.code : '' }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        }
+      </form>
+
+      @if (filterOptionsError) {
+        <div class="filter-options-error" role="alert">
+          <span>{{ filterOptionsError }}</span>
+          <button type="button" class="clear-filters-btn" (click)="retryFilterOptions()">Retry filter options</button>
+        </div>
+      }
+      @if (sectionsError) {
+        <div class="filter-options-error" role="alert">
+          <span>{{ sectionsError }}</span>
+          <button type="button" class="clear-filters-btn" (click)="retrySections()">Retry sections</button>
+        </div>
+      }
+    </div>
+
     @if (loading) {
-      <div class="state-message">Loading exams...</div>
+      <div class="state-message" role="status" aria-live="polite" aria-busy="true">
+        <span class="loading-indicator" aria-hidden="true"></span>
+        Loading examinations…
+      </div>
+    } @else if (errorMessage) {
+      <div class="load-error-panel">
+        <app-inline-feedback kind="error" title="Unable to load examinations" [message]="errorMessage" announcementPriority="polite" />
+        <button type="button" class="secondary-btn" aria-label="Retry loading examinations" (click)="loadExams()">
+          Retry
+        </button>
+      </div>
     } @else if (exams.length === 0) {
       <div class="empty-state">
-        <div class="empty-icon" aria-hidden="true">▤</div>
-        <h3>No exams found</h3>
-        <p>Create an exam or change your search and status filters.</p>
-        @if (canCreate) {
-          <button type="button" class="primary-btn" (click)="createExam()">
-            Create your first exam
-          </button>
+        <span class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><use href="#sidebar-icon-notebook"></use></svg>
+        </span>
+        <h3>{{ hasActiveFilters ? 'No matching examinations' : 'No examinations yet' }}</h3>
+        <p>{{ hasActiveFilters
+          ? 'No examinations match the current search and filters.'
+          : 'Create an examination to start managing marks and results.' }}</p>
+        @if (hasActiveFilters) {
+          <button type="button" class="secondary-btn" (click)="clearFilters()">Clear filters</button>
+        } @else if (canCreate) {
+          <button type="button" class="primary-btn" (click)="createExam()">Create your first exam</button>
         }
       </div>
     } @else {
-      <div class="table-scroll">
-        <table>
+      <div class="table-scroll" aria-label="Examinations">
+        <table class="exam-table cms-data-table">
+          <caption class="sr-only">Examination schedule</caption>
           <thead>
             <tr>
-              <th>Exam</th>
-              <th>Class &amp; Section</th>
-              <th>Subject</th>
-              <th>Exam date</th>
-              <th class="numeric">Max marks</th>
-              <th>Status</th>
-              <th class="actions-heading">Actions</th>
+              <th scope="col">Examination</th>
+              <th scope="col">Class &amp; section</th>
+              <th scope="col">Subject</th>
+              <th scope="col">Exam date</th>
+              <th scope="col" class="numeric">Max marks</th>
+              <th scope="col" class="status-column">Status</th>
+              <th scope="col" class="actions-heading">Actions</th>
             </tr>
           </thead>
           <tbody>
             @for (exam of exams; track trackExam($index, exam)) {
               <tr>
-                <td>
-                  <div class="exam-title">{{ exam.title }}</div>
-                  @if (exam.description) {
-                    <div class="exam-description">{{ exam.description }}</div>
-                  }
+                <td class="examination-cell">
+                  <div class="exam-record">
+                    <span class="exam-record-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><use href="#sidebar-icon-notebook"></use></svg>
+                    </span>
+                    <div class="exam-record-copy">
+                      <div class="exam-title">{{ exam.title }}</div>
+                      @if (exam.description?.trim()) {
+                        <p class="exam-description" [title]="exam.description">{{ exam.description }}</p>
+                      }
+                      <span class="status mobile-status" [ngClass]="statusBadgeClass(exam.status)">
+                        {{ statusLabel(exam.status) }}
+                      </span>
+                    </div>
+                  </div>
                 </td>
                 <td>
                   <div class="main-cell">{{ exam.className }}</div>
-                  <div class="muted-cell">{{ exam.sectionName }} · {{ exam.academicYearName }}</div>
+                  <div class="scope-details">
+                    @if (exam.sectionName) {
+                      <span class="section-badge">{{ exam.sectionName }}</span>
+                    }
+                    @if (exam.academicYearName) {
+                      <span class="muted-cell">{{ exam.academicYearName }}</span>
+                    }
+                  </div>
                 </td>
                 <td>
                   <div class="main-cell">{{ exam.subjectName }}</div>
@@ -106,41 +256,47 @@
                     <div class="muted-cell">{{ exam.subjectCode }}</div>
                   }
                 </td>
-                <td>{{ exam.examDate | date:'dd MMM yyyy' }}</td>
-                <td class="numeric">{{ exam.maximumMarks }}</td>
-                <td>
-                  <span class="status" [ngClass]="'status-' + exam.status.toLowerCase()">
-                    {{ exam.status }}
+                <td class="date-cell">{{ formatExamDate(exam.examDate) }}</td>
+                <td class="numeric maximum-marks">{{ exam.maximumMarks }}</td>
+                <td class="status-column">
+                  <span class="status" [ngClass]="statusBadgeClass(exam.status)">
+                    {{ statusLabel(exam.status) }}
                   </span>
                 </td>
-                <td>
+                <td class="actions-cell">
                   <div class="row-actions">
                     @if (exam.status === 'PUBLISHED' && canManageMarks) {
                       <button
                         type="button"
-                        class="text-btn"
+                        class="action-btn marks-btn"
+                        [id]="'exam-marks-trigger-' + exam.id"
+                        [attr.aria-label]="'Manage marks for ' + exam.title"
                         (click)="manageMarks(exam)"
-                      >Marks</button>
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#sidebar-icon-clipboard-check"></use></svg>
+                        <span>Manage Marks</span>
+                      </button>
                     }
                     @if (exam.status === 'DRAFT' && canEdit) {
                       <button
                         type="button"
-                        class="text-btn"
+                        class="action-btn edit-btn"
+                        [attr.aria-label]="'Edit ' + exam.title"
                         (click)="editExam(exam)"
                       >Edit</button>
                     }
                     @if (exam.status === 'DRAFT' && canPublish) {
                       <button
                         type="button"
-                        class="text-btn publish-btn"
+                        class="action-btn publish-btn"
                         [disabled]="busyExamId === exam.id"
                         (click)="publishExam(exam)"
-                      >{{ busyExamId === exam.id ? 'Working...' : 'Publish' }}</button>
+                      >{{ busyExamId === exam.id ? 'Working…' : 'Publish' }}</button>
                     }
                     @if (exam.status === 'DRAFT' && canEdit) {
                       <button
                         type="button"
-                        class="text-btn danger-btn"
+                        class="action-btn delete-btn"
                         [disabled]="busyExamId === exam.id"
                         (click)="deleteExam(exam)"
                       >Delete</button>
@@ -152,15 +308,31 @@
           </tbody>
         </table>
       </div>
+    }
 
-      <footer class="pagination">
-        <span>Page {{ page + 1 }} of {{ totalPages || 1 }}</span>
-        <div class="pagination-buttons">
-          <button type="button" class="secondary-btn" [disabled]="loading || page === 0"
-            (click)="goToPage(page - 1)">Previous</button>
-          <button type="button" class="secondary-btn" [disabled]="loading || page + 1 >= totalPages"
-            (click)="goToPage(page + 1)">Next</button>
-        </div>
+    @if (!loading && !errorMessage) {
+      <footer class="table-footer">
+        <label class="page-size-control" for="exam-page-size">
+          <span>Rows per page</span>
+          <select
+            id="exam-page-size"
+            name="pageSize"
+            [ngModel]="pageSize"
+            (ngModelChange)="changePageSize($event)"
+          >
+            @for (size of pageSizeOptions; track size) {
+              <option [ngValue]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+        <app-pagination
+          [currentPage]="page + 1"
+          [totalItems]="totalElements"
+          [pageSize]="pageSize"
+          [maxVisiblePages]="5"
+          [itemLabel]="totalElements === 1 ? 'examination' : 'examinations'"
+          (pageChange)="goToPage($event - 1)"
+        />
       </footer>
     }
   </section>
@@ -181,5 +353,4 @@
       <app-inline-feedback kind="error" title="Exam action failed" [message]="mutationError" announcementPriority="polite" />
     }
   </app-confirmation-dialog>
-
 </section>

@@ -138,7 +138,10 @@ describe('MarksEntryComponent bulk selection', () => {
     fixture.detectChanges();
 
     const feedback = fixture.nativeElement.querySelector('app-inline-feedback');
+    const table = fixture.nativeElement.querySelector('table.cms-data-table') as HTMLTableElement;
     expect(feedback).not.toBeNull();
+    expect(table).not.toBeNull();
+    expect(table.querySelector('tbody > tr.row-selected')).not.toBeNull();
     expect(feedback.textContent).toContain('Bulk save failed');
     expect(component.saving).toBe(false);
     expect(component.selectedCount).toBe(1);
@@ -209,6 +212,21 @@ describe('MarksEntryComponent bulk selection', () => {
 
     expect(pendingMark.markStatus).toBe('SCORED');
     expect(pendingMark.score).toBe(0);
+  });
+
+  it('summarizes only the current page and separates invalid unsaved drafts', () => {
+    fixture.detectChanges();
+    const validZero = { ...mark(1), markStatus: 'SCORED' as const, score: 0 };
+    const pending = mark(2);
+    const invalidDraft = mark(3);
+    component.exam = exam;
+    component.marks = [validZero, pending, invalidDraft];
+    component.onScoreChange(invalidDraft, 101);
+
+    expect(component.pageValidScoreCount).toBe(1);
+    expect(component.pageMissingScoreCount).toBe(1);
+    expect(component.pageInvalidDraftCount).toBe(1);
+    expect(component.marks).toHaveLength(3);
   });
 
   it('returns a scored row to pending when its score is cleared', () => {
@@ -282,5 +300,81 @@ describe('MarksEntryComponent bulk selection', () => {
     expect(component.dirtyCount).toBe(1);
     expect(component.marks[0]).toMatchObject({ markStatus: 'SCORED', score: 42 });
     expect(feedbackService.show).not.toHaveBeenCalled();
+  });
+
+  it('accepts supported two-decimal scores and explains invalid precision near the input', () => {
+    const decimalMark = { ...mark(1), markStatus: 'SCORED' as const, score: 49.81 };
+    const invalidPrecision = { ...mark(2), markStatus: 'SCORED' as const, score: 49.811 };
+
+    fixture.detectChanges();
+
+    expect(component.scoreError(decimalMark)).toBe('');
+    expect(component.scoreError(invalidPrecision)).toBe('Scores can have at most two decimal places.');
+
+    component.exam = { ...exam, maximumMarks: 50 };
+    component.marks = [decimalMark, invalidPrecision];
+    fixture.componentRef.changeDetectorRef.detectChanges();
+    const invalidInput = fixture.nativeElement.querySelector('[data-candidate-id="2"]') as HTMLInputElement;
+    expect(invalidInput.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.querySelector('#score-error-2')?.textContent)
+      .toContain('at most two decimal places');
+  });
+
+  it('uses Enter to focus the next editable score without submitting or skipping invalid input', () => {
+    const first = mark(1);
+    const absent = { ...mark(2), markStatus: 'ABSENT' as const };
+    const third = mark(3);
+    fixture.detectChanges();
+    component.exam = exam;
+    component.marks = [first, absent, third];
+    fixture.componentRef.changeDetectorRef.detectChanges();
+
+    const firstInput = fixture.nativeElement.querySelector('[data-candidate-id="1"]') as HTMLInputElement;
+    const thirdInput = fixture.nativeElement.querySelector('[data-candidate-id="3"]') as HTMLInputElement;
+    first.score = 101;
+    first.markStatus = 'SCORED';
+    fixture.componentRef.changeDetectorRef.detectChanges();
+    firstInput.focus();
+    const invalidEnter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    firstInput.dispatchEvent(invalidEnter);
+
+    expect(invalidEnter.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(firstInput);
+    expect(component.errorMessage).toBe('Scores must be between 0 and 100.');
+    expect(thirdInput).not.toBe(document.activeElement);
+    expect(examService.saveTeacherMarks).not.toHaveBeenCalled();
+
+    component.onScoreChange(first, 50);
+    fixture.componentRef.changeDetectorRef.detectChanges();
+    firstInput.focus();
+    const validEnter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    firstInput.dispatchEvent(validEnter);
+
+    expect(validEnter.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(thirdInput);
+    expect(examService.saveTeacherMarks).not.toHaveBeenCalled();
+  });
+
+  it('does not intercept Enter while an input method editor is composing text', () => {
+    const pendingMark = mark(1);
+    fixture.detectChanges();
+    component.exam = exam;
+    component.marks = [pendingMark, mark(2)];
+    fixture.componentRef.changeDetectorRef.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('[data-candidate-id="1"]') as HTMLInputElement;
+    input.focus();
+    const composingEnter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true
+    });
+    input.dispatchEvent(composingEnter);
+
+    expect(composingEnter.isComposing).toBe(true);
+    expect(composingEnter.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(input);
+    expect(examService.saveTeacherMarks).not.toHaveBeenCalled();
   });
 });

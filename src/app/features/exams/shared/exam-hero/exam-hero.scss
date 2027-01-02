@@ -140,37 +140,38 @@ p {
 @media (max-width: 520px) {
   .exam-hero,
   .exam-hero-compact {
-    align-items: center;
-    flex-direction: column;
-    text-align: center;
+    align-items: flex-start;
+    flex-direction: row;
+    gap: 10px;
+    text-align: left;
   }
 
   .exam-hero-illustration,
   .exam-hero-compact .exam-hero-illustration {
-    flex-basis: auto;
-    width: 100px;
-    height: 76px;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
   }
 
   .exam-hero-illustration img,
   .exam-hero-compact .exam-hero-illustration img {
-    width: 100px;
-    height: 76px;
+    width: 48px;
+    height: 48px;
   }
 
   .exam-hero-content {
-    align-items: stretch;
-    width: 100%;
+    align-items: flex-start;
+    flex: 1 1 0;
+    width: auto;
     padding-top: 0;
   }
 
   .exam-hero-breadcrumb {
-    justify-content: center;
+    justify-content: flex-start;
     flex-wrap: wrap;
   }
 
-  .exam-hero-actions,
-  .exam-hero-actions ::ng-deep button {
-    width: 100%;
+  .exam-hero-actions {
+    flex-wrap: wrap;
   }
 }

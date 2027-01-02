@@ -155,7 +155,7 @@ table {
 }
 
 thead {
-  background: #f8fafc;
+  background: var(--cms-table-header-background);
 }
 
 th {
@@ -191,15 +191,11 @@ tbody tr {
 }
 
 tbody tr:nth-child(odd) {
-  background: #ffffff;
+  background: var(--cms-table-row-background);
 }
 
 tbody tr:nth-child(even) {
-  background: #f8fbff;
-}
-
-tbody tr:hover td {
-  background: #eef6ff;
+  background: var(--cms-table-row-alternate-background);
 }
 
 tbody tr:last-child td {
@@ -1108,6 +1104,8 @@ form {
   .modal,
   .combined-modal {
     max-width: 100%;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
   }
 
   .section-form-header {

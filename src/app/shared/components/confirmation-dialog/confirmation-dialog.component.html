@@ -10,6 +10,7 @@
       class="confirmation-dialog"
       role="dialog"
       aria-modal="true"
+      [attr.aria-busy]="busy ? 'true' : null"
       tabindex="-1"
       cdkTrapFocus
       [cdkTrapFocusAutoCapture]="true"
@@ -20,7 +21,9 @@
       <!-- Icon -->
       <div
         class="dialog-icon"
-        [class.dialog-icon-danger]="danger"
+        [class.dialog-icon-danger]="tone === 'danger' || (!tone && danger)"
+        [class.dialog-icon-success]="tone === 'success'"
+        [class.dialog-icon-warning]="tone === 'warning'"
         aria-hidden="true">
 
         <svg
@@ -88,7 +91,10 @@
           type="button"
           class="confirm-button"
           [disabled]="busy"
-          [class.confirm-button-normal]="!danger"
+          [class.confirm-button-normal]="tone === 'primary' || (!tone && !danger)"
+          [class.confirm-button-success]="tone === 'success'"
+          [class.confirm-button-warning]="tone === 'warning'"
+          [class.confirm-button-danger]="tone === 'danger'"
           (click)="onConfirm()">
 
           {{ confirmLabel }}

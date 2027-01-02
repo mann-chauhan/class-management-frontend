@@ -741,6 +741,22 @@ private scrollSelectedResultIntoView(): void {
         event: KeyboardEvent
     ): void {
 
+        if (event.defaultPrevented || event.isComposing) {
+            return;
+        }
+
+        const target = event.target;
+        if (target instanceof Element) {
+            const isWithinSearch = target.closest('.global-search') !== null;
+            const isEditing = target.closest(
+                'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]'
+            ) !== null;
+
+            if (isEditing && !isWithinSearch) {
+                return;
+            }
+        }
+
         const modifierPressed =
             event.ctrlKey ||
             event.metaKey;

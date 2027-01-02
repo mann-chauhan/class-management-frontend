@@ -69,7 +69,7 @@
     @else if (!requests.length) { <app-empty-state title="No leave requests found." description="Requests from your institution will appear here."></app-empty-state> }
     @else {
       <div class="request-table-wrapper">
-        <table class="request-table">
+        <table class="request-table cms-data-table">
           <caption class="visually-hidden">Institution leave requests</caption>
           <thead><tr><th scope="col">Applicant</th><th scope="col">Leave dates</th><th scope="col">Duration</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col" class="action-column">Action</th></tr></thead>
           <tbody>@for (request of requests; track request.id) { <tr><td><strong>{{ request.applicantName || (request.studentId ? 'Student #' + request.studentId : 'Teacher #' + request.teacherId) }}</strong><small>Request #{{ request.id }}</small></td><td><strong>{{ request.startDate }}</strong>@if (request.endDate !== request.startDate) { <span>to {{ request.endDate }}</span> }</td><td><strong>{{ request.dayCount }} day{{ request.dayCount === 1 ? '' : 's' }}</strong><small>{{ request.dayPortion }}</small></td><td class="reason-cell">{{ request.reason }}</td><td><app-status-badge [label]="request.status" [variant]="statusVariant(request.status)"></app-status-badge></td><td class="action-column"><div class="table-actions"><button class="review-button" type="button" (click)="open(request)">Review</button><button class="report-button" type="button" (click)="openReport(request)">Report</button></div></td></tr> }</tbody>

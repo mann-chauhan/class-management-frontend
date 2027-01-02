@@ -83,6 +83,7 @@
 }
 @media (max-width: 560px) {
   .export-review-page { padding: .8rem; }
+  .review-dialog { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); }
   .page-heading, .queue-heading { align-items: flex-start; flex-direction: column; }
   .page-heading button { align-self: stretch; }
   .filters { grid-template-columns: 1fr; }

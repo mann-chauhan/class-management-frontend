@@ -1,6 +1,8 @@
 import { A11yModule } from '@angular/cdk/a11y';
 import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, Renderer2, ViewChild, inject } from '@angular/core';
 
+export type ConfirmationTone = 'primary' | 'success' | 'warning' | 'danger';
+
 @Component({
   selector: 'app-confirmation-dialog',
   standalone: true,
@@ -39,6 +41,9 @@ export class ConfirmationDialogComponent implements AfterViewInit, OnDestroy {
   @Input() cancelLabel = 'Cancel';
 
   @Input() danger = true;
+
+  /** Optional semantic action tone. When omitted, the legacy danger input is used. */
+  @Input() tone: ConfirmationTone | null = null;
 
   @Input() busy = false;
 

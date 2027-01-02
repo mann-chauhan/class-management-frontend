@@ -36,60 +36,45 @@ text-transform:capitalize;
 /* SUCCESS */
 
 .status-success{
-color:#16a34a;
-background:#ecfdf5;
-border-color:#bbf7d0;
+color:var(--profile-success-foreground, #1d6a46);
+background:var(--profile-success-soft, #edf7f1);
+border-color:var(--profile-success-border, #cce8d7);
 }
 
 
 /* WARNING */
 
 .status-warning{
-color:#d97706;
-background:#fffbeb;
-border-color:#fde68a;
+color:var(--profile-amber-foreground, #865514);
+background:var(--profile-amber-soft, #fbf4e8);
+border-color:var(--profile-amber-border, #ead8b7);
 }
 
 
 /* DANGER */
 
 .status-danger{
-color:#dc2626;
-background:#fef2f2;
-border-color:#fecaca;
+color:var(--profile-danger-foreground, #a23f45);
+background:var(--profile-danger-soft, #fbefef);
+border-color:var(--profile-danger-border, #eecfd1);
 }
 
 
 /* INFO */
 
 .status-info{
-color:#2563eb;
-background:#eff6ff;
-border-color:#bfdbfe;
+color:var(--color-primary-active, #1d4ed8);
+background:var(--profile-primary-soft, #eff6ff);
+border-color:var(--profile-primary-border, #bfdbfe);
 }
 
 
 /* NEUTRAL */
 
 .status-neutral{
-color:#64748b;
-background:#f8fafc;
-border-color:#e2e8f0;
-}
-
-
-/* Hover */
-
-.status-badge{
-transition:transform var(--transition-fast);
-}
-
-.status-badge:hover{
-transform:translateY(-1px);
-}
-
-@media (prefers-reduced-motion: reduce){
-  .status-badge:hover{transform:none;}
+color:var(--profile-neutral-foreground, #475569);
+background:var(--profile-neutral-soft, #f8fafc);
+border-color:var(--profile-neutral-border, #e2e8f0);
 }
 
 

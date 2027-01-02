@@ -63,6 +63,8 @@ private allAssignments: Assignment[] = [];
 
   errorMessage = '';
 
+  loadFailed = false;
+
   deleting = false;
 
   search = '';
@@ -135,6 +137,7 @@ columns: TableColumn[] = [
     this.loading = true;
 
     this.errorMessage = '';
+    this.loadFailed = false;
 
     this.cdr.detectChanges();
 
@@ -151,6 +154,7 @@ this.allAssignments =
           this.applySearch();
 
           this.loading = false;
+          this.loadFailed = false;
 
           this.cdr.detectChanges();
 
@@ -168,6 +172,7 @@ this.allAssignments =
 
           this.errorMessage =
             'Failed to load assignments. Please try again.';
+          this.loadFailed = true;
 
           this.loading = false;
 
@@ -332,6 +337,7 @@ this.allAssignments =
 
     this.deleting = true;
     this.errorMessage = '';
+    this.loadFailed = false;
 
     this.showDeleteDialog = false;
 
@@ -373,6 +379,7 @@ this.allAssignments =
           this.errorMessage =
             error?.error?.message ||
             'Failed to delete assignment. Please try again.';
+          this.loadFailed = false;
 
           this.cdr.detectChanges();
 

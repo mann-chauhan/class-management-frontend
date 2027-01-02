@@ -15,6 +15,7 @@ import { BoardMediumService } from '../../academic/board-media/services/board-me
 import { StudentList } from './student-list';
 import { StudentLoginAccessService } from '../student-login-access/services/student-login-access.service';
 import { TokenService } from '../../../../core/auth/token.service';
+import { ListNavigationContextService } from '../../../../core/services/list-navigation-context.service';
 
 describe('StudentList feedback workflows', () => {
   let component: StudentList;
@@ -35,6 +36,12 @@ describe('StudentList feedback workflows', () => {
   let routerEvents: Subject<unknown>;
   let copyToClipboard: ReturnType<typeof vi.fn>;
   let tokenHasToken: ReturnType<typeof vi.fn>;
+  let routerNavigate: ReturnType<typeof vi.fn>;
+  let navigationContext: {
+    capture: ReturnType<typeof vi.fn>;
+    restoreForReturn: ReturnType<typeof vi.fn>;
+    restoreScrollAndFocus: ReturnType<typeof vi.fn>;
+  };
   let exportDialog: HTMLDialogElement;
   let showExportDialog: ReturnType<typeof vi.fn>;
   let closeExportDialog: ReturnType<typeof vi.fn>;
@@ -66,12 +73,16 @@ describe('StudentList feedback workflows', () => {
   beforeEach(async () => {
     studentService = {
       getStudents: vi.fn(() => of({
+        success: true,
+        message: 'ok',
         data: { content: [], totalElements: 0 }
       })),
-      updateStatus: vi.fn(() => of({ data: undefined })),
-      deleteStudent: vi.fn(() => of({ data: undefined })),
-      bulkUpdateStudents: vi.fn(() => of({ data: [] })),
+      updateStatus: vi.fn(() => of({ success: true, message: 'ok', data: undefined })),
+      deleteStudent: vi.fn(() => of({ success: true, message: 'ok', data: undefined })),
+      bulkUpdateStudents: vi.fn(() => of({ success: true, message: 'ok', data: [] })),
       bulkDeleteStudents: vi.fn(() => of({
+        success: true,
+        message: 'ok',
         data: { deletedCount: 0, deletedStudentIds: [] }
       })),
       getExportFilterOptions: vi.fn().mockReturnValue(of({ academicYears: [], classes: [], sections: [], schools: [] })),
@@ -83,6 +94,12 @@ describe('StudentList feedback workflows', () => {
     loginAccessService = { revealSecretCode: vi.fn(() => of({ secretCode: '001234' })) };
     tokenHasToken = vi.fn(() => true);
     routerEvents = new Subject();
+    routerNavigate = vi.fn();
+    navigationContext = {
+      capture: vi.fn(),
+      restoreForReturn: vi.fn(() => null),
+      restoreScrollAndFocus: vi.fn()
+    };
     copyToClipboard = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -95,7 +112,8 @@ describe('StudentList feedback workflows', () => {
         provideZonelessChangeDetection(),
         { provide: StudentService, useValue: studentService },
         { provide: ActionFeedbackService, useValue: feedbackService },
-        { provide: Router, useValue: { navigate: vi.fn(), events: routerEvents } },
+        { provide: Router, useValue: { navigate: routerNavigate, events: routerEvents } },
+        { provide: ListNavigationContextService, useValue: navigationContext },
         { provide: ActivatedRoute, useValue: { queryParams: of({}) } },
         { provide: StudentLoginAccessService, useValue: loginAccessService },
         { provide: TokenService, useValue: { getPayload: () => ({ exp: Math.floor(Date.now() / 1000) + 3600 }), hasToken: tokenHasToken } },
@@ -149,6 +167,8 @@ describe('StudentList feedback workflows', () => {
       feeStatus: 'PARTIALLY_PAID'
     };
     studentService.getStudents.mockReturnValue(of({
+      success: true,
+      message: 'ok',
       data: { content: [pageStudent], totalElements: 1 }
     }));
 
@@ -168,11 +188,80 @@ describe('StudentList feedback workflows', () => {
     expect(component.loading).toBe(false);
   });
 
+  it('restores list filters and pagination before making a fresh server request', () => {
+    navigationContext.restoreForReturn.mockReturnValue({
+      state: {
+        search: 'Asha',
+        page: 2,
+        size: 25,
+        sortBy: 'firstName',
+        sortDirection: 'desc',
+        selectedAcademicYearId: 1,
+        selectedClassId: 2,
+        selectedSectionId: 3,
+        viewMode: 'cards',
+        visibleColumnKeys: ['studentName', 'rollNumber']
+      },
+      scrollY: 320,
+      focusTargetId: 'admin-student-open-21'
+    });
+    component.ngOnDestroy();
+    studentService.getStudents.mockClear();
+    component.ngOnInit();
+
+    expect(studentService.getStudents).toHaveBeenCalledWith(
+      2, 25, 'Asha', 1, 2, 3, 'firstName', 'desc', undefined, true
+    );
+    expect(component.viewMode).toBe('cards');
+    expect(component.visibleColumnKeys).toEqual(['studentName', 'rollNumber']);
+    expect(navigationContext.restoreScrollAndFocus).toHaveBeenCalledWith(
+      expect.objectContaining({ scrollY: 320, focusTargetId: 'admin-student-open-21' }),
+      'admin-students-heading'
+    );
+  });
+
+  it('clamps a stale page and fetches the valid page again', () => {
+    studentService.getStudents.mockClear();
+    studentService.getStudents.mockReturnValue(of({
+      success: true,
+      message: 'ok',
+      data: { content: [], totalElements: 12 }
+    }));
+    component.size = 10;
+    component.page = 4;
+
+    component.loadStudents();
+
+    expect(studentService.getStudents).toHaveBeenCalledTimes(2);
+    expect(studentService.getStudents.mock.calls.map(call => call[0])).toEqual([4, 1]);
+    expect(component.page).toBe(1);
+  });
+
+  it('clears bulk selections before opening a student workspace and captures only list state', () => {
+    component.selectedStudentIds = [2, 3];
+    component.bulkSelectionMode = true;
+    component.search = 'Asha';
+    component.page = 1;
+
+    component.openStudentWorkspace(7);
+
+    expect(component.selectedStudentIds).toEqual([]);
+    expect(component.bulkSelectionMode).toBe(false);
+    expect(navigationContext.capture).toHaveBeenCalledWith(
+      'admin-students',
+      expect.objectContaining({ search: 'Asha', page: 1, viewMode: component.viewMode }),
+      expect.any(String),
+      'admin-students-scroll'
+    );
+    expect(navigationContext.capture.mock.calls[0][1]).not.toHaveProperty('selectedStudentIds');
+    expect(routerNavigate).toHaveBeenCalledWith(['/admin/students', 7]);
+  });
+
   it('renders a Secret Code reveal after the first HTTP response under zoneless change detection', async () => {
     const response = new Subject<{ secretCode: string }>();
     loginAccessService.revealSecretCode.mockReturnValue(response.asObservable());
     const row: any = { ...student(), credentialStatus: 'ACTIVE' as const };
-    component.students = [row];
+    component.students = [row as never];
     fixture.detectChanges();
 
     expect(component.visibleColumns.some(column => column.key === 'secretCode')).toBe(true);
@@ -619,17 +708,249 @@ describe('StudentList feedback workflows', () => {
     expect(fixture.nativeElement.querySelector('.confirmation-dialog').textContent)
       .toContain('Updating...');
 
-    pending.next({});
+    pending.next({ success: true, message: 'ok', data: undefined });
     pending.complete();
     fixture.detectChanges();
 
-    expect(row.isActive).toBe(true);
+    expect(component.students[0].isActive).toBe(true);
     expect(component.showConfirmationDialog).toBe(false);
-    expect(component.pendingStudent).toBeNull();
+    expect(component.pendingStudentId).toBeNull();
     expect(feedbackService.show).toHaveBeenCalledWith({
       kind: 'success',
       message: 'Student activated successfully.'
     });
+  });
+
+  it('updates the current row and rendered status after activation clears revealed codes', () => {
+    const response = new Subject<unknown>();
+    studentService.updateStatus.mockReturnValue(response.asObservable());
+    const originalRow = student();
+    component.students = [originalRow as never];
+    component.setViewMode('cards');
+
+    component.toggleStatus(originalRow);
+    const currentRowAfterSecretCleanup = component.students[0];
+    expect(currentRowAfterSecretCleanup).not.toBe(originalRow);
+
+    component.confirmAction();
+    expect(studentService.updateStatus).toHaveBeenCalledWith(originalRow.id, true);
+    response.next({
+      success: true,
+      message: 'Student status updated successfully',
+      data: undefined
+    });
+    response.complete();
+    fixture.detectChanges();
+
+    const displayedRow = component.students.find(row => row.id === originalRow.id);
+    expect(displayedRow?.isActive).toBe(true);
+    expect(fixture.nativeElement.querySelector('.student-status')?.textContent)
+      .toContain('Active');
+  });
+
+  it('updates the current row and rendered status after deactivation clears revealed codes', () => {
+    const response = new Subject<unknown>();
+    studentService.updateStatus.mockReturnValue(response.asObservable());
+    const originalRow = { ...student(), isActive: true };
+    component.students = [originalRow as never];
+    component.setViewMode('cards');
+
+    component.toggleStatus(originalRow);
+    const currentRowAfterSecretCleanup = component.students[0];
+    expect(currentRowAfterSecretCleanup).not.toBe(originalRow);
+
+    component.confirmAction();
+    expect(studentService.updateStatus).toHaveBeenCalledWith(originalRow.id, false);
+    response.next({
+      success: true,
+      message: 'Student status updated successfully',
+      data: undefined
+    });
+    response.complete();
+    fixture.detectChanges();
+
+    const displayedRow = component.students.find(row => row.id === originalRow.id);
+    expect(displayedRow?.isActive).toBe(false);
+    expect(fixture.nativeElement.querySelector('.student-status')?.textContent)
+      .toContain('Inactive');
+  });
+
+  it('updates a replacement row by ID and preserves unrelated row state after a delayed response', () => {
+    const response = new Subject<unknown>();
+    studentService.updateStatus.mockReturnValue(response.asObservable());
+    const originalRow = student();
+    const unrelatedRow = { ...student(2), isActive: true };
+    component.students = [originalRow as never, unrelatedRow as never];
+    component.toggleStatus(originalRow);
+    component.confirmAction();
+
+    const replacementRow = { ...component.students[0], name: 'Updated Name' };
+    component.students = [replacementRow, unrelatedRow as never];
+    response.next({ success: true, message: 'Student status updated successfully', data: undefined });
+    response.complete();
+    fixture.detectChanges();
+
+    expect(originalRow.isActive).toBe(false);
+    expect(component.students[0].id).toBe(originalRow.id);
+    expect(component.students[0].name).toBe('Updated Name');
+    expect(component.students[0].isActive).toBe(true);
+    expect(component.students[0].revealedSecretCode).toBeUndefined();
+    expect(component.students[1]).toBe(unrelatedRow);
+  });
+
+  it('does not update or report success when the status envelope says the mutation failed', () => {
+    const row = student();
+    component.students = [row as never];
+    studentService.updateStatus.mockReturnValue(of({
+      success: false,
+      message: 'Status change rejected',
+      data: undefined
+    }));
+
+    component.toggleStatus(row);
+    component.confirmAction();
+
+    expect(component.students[0].isActive).toBe(false);
+    expect(component.errorMessage).toBe('Status change rejected');
+    expect(feedbackService.show).not.toHaveBeenCalled();
+  });
+
+  it('ignores older student-list results after a newer filter request', () => {
+    const older = new Subject<unknown>();
+    const newer = new Subject<unknown>();
+    studentService.getStudents
+      .mockReturnValueOnce(older.asObservable())
+      .mockReturnValueOnce(newer.asObservable());
+
+    component.loadStudents();
+    component.search = 'current query';
+    component.page = 0;
+    component.loadStudents();
+    newer.next({
+      success: true,
+      message: 'ok',
+      data: { content: [{ ...student(), name: 'Current result' }], totalElements: 1 }
+    });
+    newer.complete();
+    older.next({
+      success: true,
+      message: 'ok',
+      data: { content: [{ ...student(), name: 'Stale result' }], totalElements: 1 }
+    });
+    older.complete();
+
+    expect(component.students[0].name).toBe('Current result');
+    expect(component.loading).toBe(false);
+  });
+
+  it('requires an authoritative reload after an uncertain status failure before another mutation', () => {
+    const row = student();
+    component.students = [row as never];
+    studentService.updateStatus.mockReturnValue(throwError(() => new Error('network failure')));
+
+    component.toggleStatus(row);
+    component.confirmAction();
+    component.toggleStatus(row);
+
+    expect(studentService.updateStatus).toHaveBeenCalledTimes(1);
+    expect(component.lifecycleVerificationRequired).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Reload student list');
+
+    studentService.getStudents.mockReturnValue(of({
+      success: true,
+      message: 'ok',
+      data: { content: [{ ...row, isActive: true }], totalElements: 1 }
+    }));
+    component.loadStudents();
+    fixture.detectChanges();
+
+    expect(component.lifecycleVerificationRequired).toBe(false);
+    expect(component.students[0].isActive).toBe(true);
+  });
+
+  it('keeps a confirmed status when a list request started before the mutation returns late', () => {
+    const staleList = new Subject<unknown>();
+    studentService.getStudents.mockReturnValue(staleList.asObservable());
+    const row = student();
+    component.students = [row as never];
+    component.setViewMode('cards');
+    component.loadStudents();
+    component.toggleStatus(component.students[0]);
+    component.confirmAction();
+
+    staleList.next({
+      success: true,
+      message: 'ok',
+      data: { content: [{ ...row, isActive: false, revealedSecretCode: '001234' }], totalElements: 1 }
+    });
+    staleList.complete();
+    fixture.detectChanges();
+
+    expect(component.students[0].isActive).toBe(true);
+    expect(component.students[0].revealedSecretCode).toBeUndefined();
+    expect(fixture.nativeElement.querySelector('.student-status')?.textContent)
+      .toContain('Active');
+  });
+
+  it('sends no request when status confirmation is cancelled', () => {
+    const row = student();
+    component.students = [row as never];
+    component.toggleStatus(row);
+    component.cancelConfirmation();
+
+    expect(studentService.updateStatus).not.toHaveBeenCalled();
+    expect(component.students[0].isActive).toBe(false);
+  });
+
+  it('ignores a late status response after the component is destroyed', () => {
+    const response = new Subject<unknown>();
+    studentService.updateStatus.mockReturnValue(response.asObservable());
+    const row = student();
+    component.students = [row as never];
+    component.toggleStatus(row);
+    component.confirmAction();
+
+    fixture.destroy();
+    response.next({ success: true, message: 'ok', data: undefined });
+    response.complete();
+
+    expect(component.students[0].isActive).toBe(false);
+    expect(feedbackService.show).not.toHaveBeenCalled();
+  });
+
+  it('shows deactivation guidance instead of sending a delete for an active student', () => {
+    const row = { ...student(), isActive: true };
+    component.students = [row as never];
+
+    component.deleteStudent(row);
+    fixture.detectChanges();
+
+    expect(component.confirmationTitle).toBe('Deactivate student first');
+    expect(component.confirmationMessage).toContain('cannot be permanently deleted');
+    component.confirmAction();
+    expect(studentService.deleteStudent).not.toHaveBeenCalled();
+    expect(component.showConfirmationDialog).toBe(false);
+  });
+
+  it('states that payment history blocks deletion while unpaid fee assignments alone do not', () => {
+    const row = student();
+    component.students = [row as never];
+    component.deleteStudent(row);
+
+    expect(component.confirmationMessage).toContain('Students with payment history cannot be deleted');
+    expect(component.confirmationMessage).toContain('unpaid fee assignments alone do not prevent deletion');
+  });
+
+  it('returns contextual student actions with existing icon symbols and semantic tones', () => {
+    const inactiveActions = component.getStudentActions(student() as never);
+    const activeActions = component.getStudentActions({ ...student(), isActive: true } as never);
+
+    expect(inactiveActions.map(action => action.label)).toEqual([
+      'View Student', 'Edit Student', 'Activate Student', 'Delete Student'
+    ]);
+    expect(inactiveActions[2]).toMatchObject({ iconSymbol: 'user-check', tone: 'success' });
+    expect(activeActions[2]).toMatchObject({ label: 'Deactivate Student', iconSymbol: 'user-minus', tone: 'warning' });
+    expect(activeActions[3]).toMatchObject({ iconSymbol: 'trash', tone: 'danger' });
   });
 
   it('shows import success, refreshes the list, and clears the message after three seconds', () => {
@@ -661,13 +982,14 @@ describe('StudentList feedback workflows', () => {
   it('keeps a student row unchanged and closes the dialog after status failure', () => {
     studentService.updateStatus.mockReturnValue(throwError(() => new Error('failure')));
     const row = student();
+    component.students = [row as never];
     component.toggleStatus(row);
     component.confirmAction();
 
     expect(row.isActive).toBe(false);
     expect(component.showConfirmationDialog).toBe(false);
-    expect(component.pendingStudent).toBeNull();
-    expect(component.errorMessage).toBe('Failed to update student status. Please try again.');
+    expect(component.pendingStudentId).toBeNull();
+    expect(component.errorMessage).toContain('Could not confirm the status update');
     expect(feedbackService.show).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('app-inline-feedback')).toBeTruthy();
   });
@@ -686,7 +1008,7 @@ describe('StudentList feedback workflows', () => {
     expect(studentService.deleteStudent).toHaveBeenCalledTimes(1);
     expect(component.students).toEqual([row]);
     expect(component.totalElements).toBe(1);
-    expect(component.errorMessage).toBe('Failed to delete student. Please try again.');
+    expect(component.errorMessage).toContain('Could not confirm deletion');
     expect(component.confirmationSubmitting).toBe(false);
     expect(feedbackService.show).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('app-inline-feedback')).toBeTruthy();
@@ -702,7 +1024,8 @@ describe('StudentList feedback workflows', () => {
     component.confirmAction();
 
     expect(component.students).toEqual([row]);
-    expect(component.errorMessage).toContain('Deactivate the student');
+    expect(component.errorMessage).toContain('payment history');
+    expect(component.errorMessage).toContain('payments and receipts remain available');
   });
 
   it('keeps the delete confirmation visible while pending and removes only after success', () => {
@@ -720,7 +1043,7 @@ describe('StudentList feedback workflows', () => {
       .toContain('Deleting...');
     expect(component.students).toHaveLength(1);
 
-    pending.next({});
+    pending.next({ success: true, message: 'ok', data: undefined });
     pending.complete();
     fixture.detectChanges();
 
@@ -733,11 +1056,59 @@ describe('StudentList feedback workflows', () => {
     });
   });
 
+  it('does not remove a student when deletion returns a failure envelope', () => {
+    const row = student();
+    component.students = [row as never];
+    component.totalElements = 1;
+    studentService.deleteStudent.mockReturnValue(of({
+      success: false,
+      message: 'Deletion rejected',
+      data: undefined
+    }));
+
+    component.deleteStudent(row);
+    component.confirmAction();
+
+    expect(component.students).toHaveLength(1);
+    expect(component.totalElements).toBe(1);
+    expect(component.errorMessage).toBe('Deletion rejected');
+    expect(feedbackService.show).not.toHaveBeenCalled();
+  });
+
+  it('moves to the nearest valid page after deleting the final row on the last page', () => {
+    const row = student(21);
+    const earlierRows = Array.from({ length: 10 }, (_, index) => ({
+      ...student(index + 1),
+      isActive: false
+    }));
+    component.students = [row as never];
+    component.page = 2;
+    component.size = 10;
+    component.totalElements = 21;
+    studentService.getStudents.mockReturnValue(of({
+      success: true,
+      message: 'ok',
+      data: { content: earlierRows, totalElements: 20 }
+    }));
+
+    component.deleteStudent(row);
+    component.confirmAction();
+
+    expect(component.page).toBe(1);
+    expect(studentService.getStudents).toHaveBeenLastCalledWith(
+      1, 10, '', undefined, undefined, undefined, null, null, undefined, true
+    );
+    expect(component.totalElements).toBe(20);
+    expect(component.students).toHaveLength(10);
+  });
+
   it('validates bulk update IDs and reports a complete result without inventing details', () => {
     component.selectedStudentIds = [1, 2];
     component.bulkSelectedFields.add('gender');
     component.bulkEditOpen = true;
     studentService.bulkUpdateStudents.mockReturnValue(of({
+      success: true,
+      message: 'ok',
       data: [{ id: 1 }, { id: 2 }]
     }));
 
@@ -756,11 +1127,40 @@ describe('StudentList feedback workflows', () => {
     });
   });
 
+  it('sends an explicit false status in a bulk update', () => {
+    component.selectedStudentIds = [1];
+    component.bulkSelectedFields.add('isActive');
+    component.bulkIsActive = false;
+    component.bulkEditOpen = true;
+    studentService.bulkUpdateStudents.mockReturnValue(of({
+      success: true,
+      message: 'ok',
+      data: [{ id: 1 }]
+    }));
+
+    component.saveBulkEdit();
+
+    expect(studentService.bulkUpdateStudents).toHaveBeenCalledWith({
+      studentIds: [1],
+      selectedFields: ['isActive'],
+      isActive: false
+    });
+  });
+
+  it('deduplicates selected student IDs before bulk requests', () => {
+    component.onStudentSelectionChange([3, 3, 7, 3]);
+
+    expect(component.selectedStudentIds).toEqual([3, 7]);
+    expect(component.selectedStudentCount).toBe(2);
+  });
+
   it('reports a valid partial bulk update with unknown remainder', () => {
     component.selectedStudentIds = [1, 2];
     component.bulkSelectedFields.add('gender');
     component.bulkEditOpen = true;
     studentService.bulkUpdateStudents.mockReturnValue(of({
+      success: true,
+      message: 'partial',
       data: [{ id: 1 }]
     }));
 
@@ -784,6 +1184,8 @@ describe('StudentList feedback workflows', () => {
     component.bulkSelectedFields.add('gender');
     component.bulkEditOpen = true;
     studentService.bulkUpdateStudents.mockReturnValue(of({
+      success: true,
+      message: 'ok',
       data: [{ id: 99 }]
     }));
 
@@ -830,6 +1232,8 @@ describe('StudentList feedback workflows', () => {
     expect(component.bulkDeleteOpen).toBe(true);
 
     pending.next({
+      success: true,
+      message: 'ok',
       data: { deletedCount: 2, deletedStudentIds: [1, 2] }
     });
     pending.complete();
@@ -847,6 +1251,8 @@ describe('StudentList feedback workflows', () => {
     component.openBulkDelete();
     component.bulkDeleteConfirmationText = component.bulkDeleteExpectedPhrase;
     studentService.bulkDeleteStudents.mockReturnValue(of({
+      success: true,
+      message: 'partial',
       data: { deletedCount: 1, deletedStudentIds: [1] }
     }));
 
@@ -894,7 +1300,18 @@ describe('StudentList feedback workflows', () => {
     component.confirmBulkDelete();
 
     expect(component.bulkDeleteOpen).toBe(true);
-    expect(component.bulkDeleteError).toContain('fee history');
+    expect(component.bulkDeleteError).toContain('payment history');
     expect(component.selectedStudentIds).toEqual([1, 2]);
+  });
+
+  it('describes payment-based eligibility in the bulk-delete confirmation', () => {
+    component.selectedStudentIds = [1];
+    component.openBulkDelete();
+    fixture.detectChanges();
+
+    const description = fixture.nativeElement.querySelector('#bulkDeleteDescription')?.textContent ?? '';
+    expect(description).toContain('inactive students with no payment records');
+    expect(description).toContain('Unpaid fee assignments alone do not prevent deletion');
+    expect(description).toContain('Any payment history blocks deletion');
   });
 });

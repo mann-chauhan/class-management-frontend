@@ -407,12 +407,12 @@ button:disabled {
 
 @media(max-width:700px) {
     .leave-page {
-        padding: 16px 8px 32px 16px
+        padding: 12px 10px 24px
     }
 
     .panel {
-        padding: var(--space-4, 16px);
-        margin: var(--space-4, 16px) 0
+        padding: 12px;
+        margin: 12px 0
     }
 
     .form-grid,
@@ -545,6 +545,7 @@ button:disabled {
 
     .leave-dialog {
         max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
         padding: var(--space-4, 16px);
         border-radius: var(--radius-lg, 12px) var(--radius-lg, 12px) 0 0
     }
@@ -919,19 +920,237 @@ button:disabled {
 @media(max-width:600px) {
     .summary-heading {
         align-items: stretch;
-        flex-direction: column
+        flex-direction: column;
+        gap: 10px;
+        padding-bottom: 12px
     }
 
     .year-select {
-        width: 100%
+        width: 100%;
+        min-width: 0
     }
 
     .summary-grid {
-        grid-template-columns: 1fr
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding-top: 12px
     }
 
     .summary-card {
-        min-height: 0
+        min-width: 0;
+        min-height: 86px;
+        padding: 10px;
+        overflow-wrap: anywhere
+    }
+
+    .summary-card strong {
+        font-size: clamp(1.25rem, 6vw, 1.55rem)
+    }
+
+    .summary-card span {
+        margin-top: 4px;
+        font-size: .78rem
+    }
+
+    .summary-card small {
+        margin-top: 3px;
+        font-size: .68rem
+    }
+
+    .deadline-note {
+        margin: 12px 0;
+        padding: 10px 11px;
+        font-size: .8rem
+    }
+
+    .form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px
+    }
+
+    .form-grid > label:first-child {
+        grid-column: 1 / -1
+    }
+
+    .form-grid > label {
+        min-width: 0;
+        overflow-wrap: anywhere
+    }
+
+    .form-grid input:not([type="radio"]),
+    .year-select select {
+        box-sizing: border-box;
+        min-width: 0;
+        min-height: 44px;
+        padding: 9px 10px;
+        font-size: 16px
+    }
+
+    fieldset {
+        margin-top: 14px
+    }
+
+    .field-help {
+        margin-bottom: 8px;
+        font-size: .78rem;
+        line-height: 1.4
+    }
+
+    .portion-options {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 8px
+    }
+
+    .portion-option {
+        min-width: 0;
+        min-height: 68px;
+        gap: 6px;
+        padding: 9px;
+        overflow-wrap: anywhere
+    }
+
+    .portion-option strong {
+        font-size: .8rem
+    }
+
+    .portion-option small {
+        font-size: .72rem
+    }
+
+    .reason-field {
+        margin-top: 12px
+    }
+
+    .reason-field textarea {
+        box-sizing: border-box;
+        min-height: 96px;
+        height: 96px;
+        margin-top: 6px;
+        padding: 10px 11px;
+        font-size: 16px
+    }
+
+    .character-count {
+        margin-top: 4px;
+        font-size: .72rem
+    }
+
+    .submit-button {
+        width: 100%;
+        min-height: 46px;
+        margin-top: 10px
+    }
+
+    .requests-panel {
+        padding: 12px
+    }
+
+    .request-list {
+        gap: 8px;
+        margin-top: 12px
+    }
+
+    .request-card {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 9px;
+        padding: 10px
+    }
+
+    .request-card-info {
+        grid-column: 1 / -1
+    }
+
+    .request-card-status {
+        grid-column: 1;
+        grid-row: 2
+    }
+
+    .request-card .details-button {
+        grid-column: 2;
+        grid-row: 2;
+        width: auto;
+        min-width: 112px;
+        min-height: 44px
+    }
+
+    .request-meta {
+        gap: 8px;
+        margin-top: 8px
+    }
+
+    .reason-preview {
+        display: block;
+        max-width: 100%;
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal
+    }
+
+    .requests-panel app-pagination {
+        display: block;
+        margin-top: 12px
+    }
+
+    .leave-filters {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        margin-top: 12px;
+        padding: 10px
+    }
+
+    .filter-primary,
+    .filter-toolbar-row {
+        display: contents
+    }
+
+    .filter-primary > label {
+        grid-column: 1
+    }
+
+    .advanced-filters {
+        grid-column: 2;
+        align-self: end;
+        max-width: 136px
+    }
+
+    .advanced-filters summary {
+        min-height: 44px;
+        flex-wrap: wrap;
+        gap: 4px
+    }
+
+    .advanced-filters[open] {
+        grid-column: 1 / -1;
+        max-width: none
+    }
+
+    .advanced-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px
+    }
+
+    .sort-group,
+    .filter-actions {
+        grid-column: 1 / -1
+    }
+
+    .filter-actions {
+        gap: 8px
+    }
+
+    .filter-actions button {
+        min-height: 44px
+    }
+
+    .modal-backdrop {
+        align-items: flex-end;
+        padding: 0
+    }
+
+    .leave-dialog {
+        max-height: calc(100dvh - 12px);
+        padding: 12px
     }
 }
 
@@ -1170,13 +1389,35 @@ button:disabled {
 
 @media(max-width:600px) {
     .leave-hero-image {
-        width: 105px;
-        height: 90px;
-        flex-basis: 105px;
+        width: 60px;
+        height: 50px;
+        flex-basis: 60px;
     }
 
     .leave-hero-image img {
-        width: 125px;
-        height: 105px;
+        width: 72px;
+        height: 60px;
+    }
+}
+
+@media(max-width:360px) {
+    .form-grid {
+        grid-template-columns: 1fr
+    }
+
+    .form-grid > label:first-child {
+        grid-column: auto
+    }
+
+    .portion-options {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+
+    .portion-option:first-child {
+        grid-column: 1 / -1
+    }
+
+    .request-card .details-button {
+        min-width: 104px
     }
 }

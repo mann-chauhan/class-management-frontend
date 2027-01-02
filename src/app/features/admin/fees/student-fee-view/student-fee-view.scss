@@ -310,7 +310,7 @@ table {
 }
 
 thead {
-  background: #f8fafc;
+  background: var(--cms-table-header-background);
 }
 
 th {
@@ -348,16 +348,13 @@ tbody tr {
 }
 
 tbody tr:nth-child(odd) {
-  background: #ffffff;
+  background: var(--cms-table-row-background);
 }
 
 tbody tr:nth-child(even) {
-  background: #f8fbff;
+  background: var(--cms-table-row-alternate-background);
 }
 
-tbody tr:hover {
-  background: #eef6ff;
-}
 .amount-cell {
   color: #0f172a;
 
@@ -783,6 +780,7 @@ tbody tr:hover {
 
   .payment-edit-modal {
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
 
     border-radius: 12px;
   }

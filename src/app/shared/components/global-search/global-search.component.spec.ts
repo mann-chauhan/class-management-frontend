@@ -121,3 +121,77 @@ describe('GlobalSearchComponent teacher quick view', () => {
     expect(service.getTeacherQuickView).not.toHaveBeenCalled();
   });
 });
+
+describe('GlobalSearchComponent keyboard shortcut', () => {
+  let fixture: ComponentFixture<GlobalSearchComponent>;
+  let component: GlobalSearchComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [GlobalSearchComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: GlobalSearchService,
+          useValue: {
+            getTeacherQuickView: vi.fn(() => of(null)),
+            getStudentQuickView: vi.fn(() => of(null)),
+            searchRecords: vi.fn(() => of([])),
+            searchActions: vi.fn(() => []),
+            searchPages: vi.fn(() => [])
+          }
+        }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(GlobalSearchComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('does not intercept Ctrl+K while typing in an unrelated control', () => {
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    const event = new KeyboardEvent('keydown', {
+      key: 'k',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true
+    });
+
+    input.dispatchEvent(event);
+
+    expect(component.isOpen).toBe(false);
+    expect(event.defaultPrevented).toBe(false);
+    input.remove();
+  });
+
+  it('does not open search during IME composition', () => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'k',
+      ctrlKey: true,
+      isComposing: true,
+      bubbles: true,
+      cancelable: true
+    });
+
+    document.body.dispatchEvent(event);
+
+    expect(component.isOpen).toBe(false);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('still opens from a non-editable part of the page', () => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'k',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true
+    });
+
+    document.body.dispatchEvent(event);
+
+    expect(component.isOpen).toBe(true);
+    expect(event.defaultPrevented).toBe(true);
+  });
+});

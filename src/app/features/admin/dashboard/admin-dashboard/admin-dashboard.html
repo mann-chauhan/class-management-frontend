@@ -812,14 +812,14 @@
 
                     @if (assignmentDashboard.assignmentsByTeacher.length > 0) {
 
-                    <div class="assignment-list">
+                    <div class="assignment-list cms-data-list">
 
                         @for (
                         teacher of assignmentDashboard.assignmentsByTeacher;
                         track teacher.teacherId
                         ) {
 
-                        <div class="assignment-row">
+                        <div class="assignment-row cms-data-row">
 
                             <div class="assignment-teacher">
 
@@ -1080,12 +1080,13 @@
                                 <span>Rate</span>
                             </div>
 
+                            <div class="cms-data-list">
                             @for (
                             classSummary of attendanceDashboard.classSummaries;
                             track classSummary.classId
                             ) {
 
-                            <div class="attendance-table-row">
+                            <div class="attendance-table-row cms-data-row">
 
                                 <span class="attendance-class-name">
                                     {{ classSummary.className }}
@@ -1115,6 +1116,7 @@
                             </div>
 
                             }
+                            </div>
 
                         </div>
 
@@ -1270,12 +1272,13 @@
                             <span>Status</span>
                         </div>
 
+                        <div class="cms-data-list">
                         @for (
                         record of attendanceDashboard.recentRecords;
                         track record.studentId + '-' + record.attendanceDate
                         ) {
 
-                        <div class="recent-table-row">
+                        <div class="recent-table-row cms-data-row">
 
                             <span>{{ record.studentName }}</span>
 
@@ -1295,6 +1298,7 @@
                         </div>
 
                         }
+                        </div>
 
                     </div>
 

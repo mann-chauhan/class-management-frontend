@@ -79,7 +79,8 @@
         <select id="assignment" class="form-control" [(ngModel)]="selectedAssignmentId"
           (ngModelChange)="onAssignmentChange()" [disabled]="
             loadingAssignments ||
-            markingAttendance
+            markingAttendance ||
+            !canMarkAttendance()
           ">
 
           <option [ngValue]="null">
@@ -117,6 +118,10 @@
           No attendance assignments are available.
         </span>
 
+        } @else if (!canMarkAttendance()) {
+        <span class="field-hint warning">
+          Attendance marking permission is unavailable.
+        </span>
         } @else {
 
         <span class="field-hint">
@@ -235,6 +240,39 @@
       </div>
 
 
+      @if (!loadingStudents && students.length > 0) {
+      <div class="roster-controls">
+        <label class="roster-search">
+          <span>Find a student</span>
+          <input
+            type="search"
+            [(ngModel)]="studentSearch"
+            [disabled]="markingAttendance"
+            placeholder="Name or roll number"
+            aria-label="Search students by name or roll number" />
+        </label>
+
+        <div class="roster-status-filter" role="group" aria-label="Filter students by attendance status">
+          <button type="button" [class.active]="attendanceFilter === 'ALL'"
+            [attr.aria-pressed]="attendanceFilter === 'ALL'" [disabled]="markingAttendance"
+            (click)="setAttendanceFilter('ALL')">
+            All <span>{{ getAttendanceFilterCount('ALL') }}</span>
+          </button>
+          <button type="button" [class.active]="attendanceFilter === 'PRESENT'"
+            [attr.aria-pressed]="attendanceFilter === 'PRESENT'" [disabled]="markingAttendance"
+            (click)="setAttendanceFilter('PRESENT')">
+            Present <span>{{ getAttendanceFilterCount('PRESENT') }}</span>
+          </button>
+          <button type="button" [class.active]="attendanceFilter === 'ABSENT'"
+            [attr.aria-pressed]="attendanceFilter === 'ABSENT'" [disabled]="markingAttendance"
+            (click)="setAttendanceFilter('ABSENT')">
+            Absent <span>{{ getAttendanceFilterCount('ABSENT') }}</span>
+          </button>
+        </div>
+      </div>
+      }
+
+
       <!-- Loading -->
 
       @if (loadingStudents) {
@@ -283,11 +321,23 @@
       }
 
 
+      @if (
+      !loadingStudents &&
+      students.length > 0 &&
+      visibleStudents.length === 0
+      ) {
+      <div class="empty-state filtered-empty-state">
+        <h3>No students match these filters</h3>
+        <p>Change the search or attendance status filter to see another student.</p>
+      </div>
+      }
+
+
       <!-- Student Table -->
 
       @if (
       !loadingStudents &&
-      students.length > 0
+      visibleStudents.length > 0
       ) {
 
       <div class="student-table">
@@ -313,12 +363,13 @@
 
         <!-- Student Rows -->
 
+        <div class="cms-data-list">
         @for (
-        student of students;
+        student of visibleStudents;
         track student.studentId
         ) {
 
-        <div class="student-row">
+        <div class="student-row cms-data-row">
 
           <!-- Roll Number -->
 
@@ -432,6 +483,7 @@
         </div>
 
         }
+        </div>
 
       </div>
 

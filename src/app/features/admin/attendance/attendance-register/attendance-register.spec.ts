@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach } from 'vitest';
 import { Subject, of } from 'rxjs';
 import { AttendanceService } from '../services/attendance.service';
 import { SectionService } from '../../academic/classes/section.service';
@@ -11,7 +12,11 @@ describe('AttendanceRegister', () => {
   let getRegister: ReturnType<typeof vi.fn>;
   let getSections: ReturnType<typeof vi.fn>;
 
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T12:00:00.000Z'));
     getRegister = vi.fn().mockReturnValue(of({ success: true, data: null }));
     getSections = vi.fn().mockReturnValue(of({ success: true, data: [
       { id: 3, classId: 2, name: 'A', createdAt: '', updatedAt: '' }
@@ -242,8 +247,8 @@ describe('AttendanceRegister', () => {
     fixture.detectChanges();
     expect(component.statusFor(data.content[0], date)).toBe('U');
     expect(component.statusFor(data.content[1], date)).toBe('P');
-    expect(component.statusFor(data.content[0], '2026-01-01')).toBe('—');
-    expect(component.statusFor(data.content[0], '2026-12-31')).toBe('—');
+    expect(component.statusFor(data.content[0], '2026-12-30')).toBe('—');
+    expect(component.statusFor(data.content[0], '2027-01-01')).toBe('—');
     expect(fixture.nativeElement.textContent).toContain('Kiran');
     const detailTrigger = fixture.nativeElement.querySelector('button.status-cell') as HTMLButtonElement;
     expect(detailTrigger).toBeTruthy();

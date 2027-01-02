@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Router } from '@angular/router';
 
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
@@ -40,6 +40,26 @@ describe('TeacherAssignmentList confirmation flow', () => {
     (fixture.nativeElement.querySelector('.cancel-button') as HTMLButtonElement).click();
     expect(component.pendingDelete).toBeNull();
     expect(feedback.show).not.toHaveBeenCalled();
+  });
+
+  it('offers a safe retry when loading authorized assignments fails', () => {
+    service.getMyAssignments
+      .mockReturnValueOnce(throwError(() => new Error('offline')))
+      .mockReturnValueOnce(of({ data: [assignment] }));
+
+    component.loadAssignments();
+    fixture.detectChanges();
+
+    expect(component.loadFailed).toBe(true);
+    const retry = fixture.nativeElement.querySelector('.error-state .assignment-retry-button') as HTMLButtonElement;
+    expect(retry).not.toBeNull();
+    retry.click();
+    fixture.detectChanges();
+
+    expect(service.getMyAssignments).toHaveBeenCalledTimes(3);
+    expect(component.loadFailed).toBe(false);
+    expect(component.assignments).toEqual([assignment]);
+    expect(fixture.nativeElement.querySelector('.error-state')).toBeNull();
   });
 
   it('shows busy state and prevents duplicate deletion', () => {

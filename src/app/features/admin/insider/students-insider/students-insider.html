@@ -1422,7 +1422,7 @@
 
             <div class="table-wrapper" *ngIf="!reportLoading">
 
-                <table>
+                <table class="cms-data-table">
 
                     <thead>
 
@@ -1698,7 +1698,7 @@
 
                         <!-- Empty -->
 
-                        <tr *ngIf="reportPaginatedRows.length === 0">
+                        <tr class="cms-table-empty-row" *ngIf="reportPaginatedRows.length === 0">
 
                             <td [attr.colspan]="12" class="table-empty">
 

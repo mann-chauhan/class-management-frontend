@@ -27,9 +27,14 @@
 .grid-scroll { max-width: 100%; max-height: 64vh; overflow: auto; border: 1px solid #dbe3ed; border-radius: 8px; background: #fff; }
 table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 12px; }
 th, td { height: 48px; min-width: 76px; padding: 7px; border-right: 1px solid #edf1f5; border-bottom: 1px solid #edf1f5; box-sizing: border-box; text-align: center; white-space: nowrap; }
-thead th { position: sticky; top: 0; z-index: 2; height: 43px; background: #eff6ff; color: #334155; font-weight: 700; }
+thead th { position: sticky; top: 0; z-index: 2; height: 43px; background: var(--cms-table-header-background); color: #334155; font-weight: 700; }
 th.identity { position: sticky; left: 0; z-index: 1; min-width: 220px; max-width: 220px; background: #fff; text-align: left; box-shadow: 1px 0 #dbe3ed; }
-thead th.identity { z-index: 3; background: #eff6ff; }
+thead th.identity { z-index: 3; background: var(--cms-table-header-background); }
+tbody tr:nth-child(odd) th.identity { background: var(--cms-table-row-background); }
+tbody tr:nth-child(even) th.identity { background: var(--cms-table-row-alternate-background); }
+@media (hover: hover) and (pointer: fine) {
+  tbody tr:hover th.identity { background: var(--cms-table-row-hover-background); }
+}
 .student-name { display: block; overflow: hidden; text-overflow: ellipsis; }
 .identity small { display: block; margin-top: 2px; color: #64748b; font-weight: 400; }
 .status-cell { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #94a3b8; font: inherit; font-weight: 700; }
@@ -50,4 +55,4 @@ dl { display: grid; grid-template-columns: 110px 1fr; gap: 14px 8px; margin-top:
 dt { color: #64748b; } dd { margin: 0; font-weight: 600; }
 button:focus-visible, input:focus-visible, select:focus-visible, .grid-scroll:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
 @media (max-width: 900px) { .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } .totals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .controls, .totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .period-nav { width: 100%; justify-content: space-between; flex-wrap: wrap; } .period-nav strong { min-width: auto; } th.identity { min-width: 165px; max-width: 165px; } }
+@media (max-width: 560px) { .controls, .totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .controls input, .controls select, .period-nav input { min-height: 44px; } .mode-switch button, .period-nav button, .page-nav button { min-height: 44px; } .status-cell { width: 44px; height: 44px; } .period-nav { width: 100%; justify-content: space-between; flex-wrap: wrap; } .period-nav strong { min-width: auto; } th.identity { min-width: 165px; max-width: 165px; } }

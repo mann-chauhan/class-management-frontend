@@ -85,6 +85,13 @@ describe('TeacherStudentListComponent feedback architecture', () => {
     fixture.detectChanges();
   });
 
+  it('renders authorized student records with the shared table class', () => {
+    const table = fixture.nativeElement.querySelector('table.cms-data-table') as HTMLTableElement;
+
+    expect(table).not.toBeNull();
+    expect(table.textContent).toContain('Asha Student');
+  });
+
   it('preserves existing rows and query context after a list refresh failure, then retries the same request', () => {
     component.searchTerm = 'Asha';
     component.currentPage = 2;
@@ -155,7 +162,22 @@ describe('TeacherStudentListComponent feedback architecture', () => {
     expect(component.studentDetailError).toBe('');
   });
 
-  it('keeps a failed status confirmation open and prevents duplicate mutation calls', () => {
+  it('returns focus to the originating student action when the detail drawer closes', async () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<button id="teacher-student-actions-7">Student actions</button><h1 id="teacher-students-heading" tabindex="-1">Students</h1>'
+    );
+    component.viewStudent(student);
+
+    component.closeStudentDetails();
+    await Promise.resolve();
+
+    expect(document.activeElement?.id).toBe('teacher-student-actions-7');
+    document.getElementById('teacher-student-actions-7')?.remove();
+    document.getElementById('teacher-students-heading')?.remove();
+  });
+
+  it('prevents retrying an uncertain status mutation until the list is reloaded', () => {
     const statusRequest = new Subject<{ success: boolean; message: string; data: void }>();
     service.updateStudentStatus
       .mockReturnValueOnce(statusRequest.asObservable())
@@ -171,13 +193,22 @@ describe('TeacherStudentListComponent feedback architecture', () => {
     statusRequest.error({ error: { message: 'Status update failed' } });
     fixture.detectChanges();
 
-    expect(component.showConfirmationDialog).toBe(true);
-    expect(component.confirmationError).toBe('Status update failed');
+    expect(component.showConfirmationDialog).toBe(false);
+    expect(component.studentListError).toContain('Could not confirm the status update');
+    expect(component.lifecycleVerificationRequired).toBe(true);
     expect(component.confirmationBusy).toBe(false);
     expect(component.students).toEqual([student]);
     expect(feedback.show).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('[role="dialog"] app-inline-feedback')).not.toBeNull();
 
+    component.openStatusChange(student);
+    component.confirmAction();
+
+    expect(service.updateStudentStatus).toHaveBeenCalledTimes(1);
+    expect(component.studentListError).toContain('Reload the student list');
+
+    component.loadStudents();
+    expect(component.lifecycleVerificationRequired).toBe(false);
+    component.openStatusChange(student);
     component.confirmAction();
 
     expect(service.updateStudentStatus).toHaveBeenCalledTimes(2);
@@ -185,10 +216,26 @@ describe('TeacherStudentListComponent feedback architecture', () => {
     expect(feedback.show).toHaveBeenCalledTimes(1);
   });
 
+  it('does not report success for an unsuccessful status response envelope', () => {
+    service.updateStudentStatus.mockReturnValue(of({
+      success: false,
+      message: 'Status change rejected',
+      data: undefined
+    }));
+    component.openStatusChange(student);
+    component.confirmAction();
+
+    expect(component.confirmationError).toBe('Status change rejected');
+    expect(component.showConfirmationDialog).toBe(true);
+    expect(feedback.show).not.toHaveBeenCalled();
+    expect(service.getStudents).toHaveBeenCalledTimes(1);
+  });
+
   it('deletes after confirmation and emits exactly one global success feedback', () => {
     service.deleteStudent.mockReturnValue(of({ success: true, message: 'ok', data: undefined }));
+    const inactiveStudent = { ...student, isActive: false };
 
-    component.confirmDelete(student);
+    component.confirmDelete(inactiveStudent);
     component.confirmAction();
 
     expect(service.deleteStudent).toHaveBeenCalledWith(7);
@@ -198,6 +245,58 @@ describe('TeacherStudentListComponent feedback architecture', () => {
       message: 'Student deleted successfully.'
     });
     expect(component.showConfirmationDialog).toBe(false);
+  });
+
+  it('does not treat unknown status as inactive or send an unauthorized status request', () => {
+    const unknownStatusStudent = { ...student, isActive: null };
+
+    component.openStatusChange(unknownStatusStudent);
+    component.confirmAction();
+
+    expect(service.updateStudentStatus).not.toHaveBeenCalled();
+    expect(component.studentListError).toBe('Student status is unavailable.');
+  });
+
+  it('shows deactivation guidance instead of requesting deletion of an active student', () => {
+    component.confirmDelete(student);
+
+    expect(component.confirmationTitle).toBe('Deactivate student first');
+    expect(component.confirmationMessage).toContain('cannot be permanently deleted');
+    component.confirmAction();
+
+    expect(service.deleteStudent).not.toHaveBeenCalled();
+    expect(component.showConfirmationDialog).toBe(false);
+  });
+
+  it('uses the verified financial-history code for a safe deletion explanation', () => {
+    service.deleteStudent.mockReturnValue(throwError(() => ({
+      error: { code: 'STUDENT_FINANCIAL_HISTORY', message: 'internal details' }
+    })));
+    component.confirmDelete({ ...student, isActive: false });
+    component.confirmAction();
+
+    expect(component.confirmationError).toContain('payment history');
+    expect(component.confirmationError).not.toContain('internal details');
+    expect(component.showConfirmationDialog).toBe(true);
+  });
+
+  it('ignores an older list response after a newer search request', () => {
+    const older = new Subject<ReturnType<typeof page>>();
+    const newer = new Subject<ReturnType<typeof page>>();
+    service.getStudents
+      .mockReturnValueOnce(older.asObservable())
+      .mockReturnValueOnce(newer.asObservable());
+
+    component.loadStudents();
+    component.searchTerm = 'new search';
+    component.loadStudents();
+    newer.next(page([{ ...student, name: 'Fresh result' }]));
+    newer.complete();
+    older.next(page([{ ...student, name: 'Stale result' }]));
+    older.complete();
+
+    expect(component.students[0].name).toBe('Fresh result');
+    expect(component.isLoading).toBe(false);
   });
 
   it('hides edit, status and delete actions when the corresponding permissions are absent', () => {
@@ -212,6 +311,9 @@ describe('TeacherStudentListComponent feedback architecture', () => {
     expect(menu.textContent).not.toContain('Activate');
     expect(menu.textContent).not.toContain('Deactivate');
     expect(menu.textContent).not.toContain('Delete');
+    component.openStatusChange(student);
+    component.confirmAction();
+    expect(service.updateStudentStatus).not.toHaveBeenCalled();
   });
 
   it('keeps partial field edit access visible without exposing unrelated actions', () => {

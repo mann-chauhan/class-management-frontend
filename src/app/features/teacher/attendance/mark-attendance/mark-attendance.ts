@@ -1,9 +1,11 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   OnInit,
   inject
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -30,6 +32,7 @@ import {
 import { RouterLink } from '@angular/router';
 
 import { PermissionService } from '../../../../core/auth/permission.service';
+import { TokenService } from '../../../../core/auth/token.service';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import { InlineFeedbackComponent } from '../../../../shared/components/inline-feedback/inline-feedback.component';
 import { environment } from '../../../../../environments/environment';
@@ -63,8 +66,12 @@ export class MarkAttendanceComponent implements OnInit {
   private readonly cdr =
     inject(ChangeDetectorRef);
 
+  private readonly destroyRef = inject(DestroyRef);
+
   private readonly permissionService =
   inject(PermissionService);
+
+  private readonly tokenService = inject(TokenService);
 
   private readonly feedbackService =
   inject(ActionFeedbackService);
@@ -88,6 +95,8 @@ export class MarkAttendanceComponent implements OnInit {
 
   loadingAssignments = false;
 
+  private assignmentsLoaded = false;
+
 
   // =========================================================
   // STUDENTS
@@ -97,9 +106,14 @@ export class MarkAttendanceComponent implements OnInit {
 
   studentStatuses: Record<number, AttendanceStatus> = {};
 
+  studentSearch = '';
+
+  attendanceFilter: 'ALL' | AttendanceStatus = 'ALL';
+
   loadingStudents = false;
 
   private requestSequence = 0;
+  private assignmentRequestSequence = 0;
 
 
   // =========================================================
@@ -124,7 +138,22 @@ export class MarkAttendanceComponent implements OnInit {
   // =========================================================
 
   ngOnInit(): void {
-    this.loadAssignments();
+    this.permissionService.state$
+      .pipe(
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(state => {
+        if (state === 'loaded' && this.canMarkAttendance()) {
+          if (!this.assignmentsLoaded && !this.loadingAssignments) {
+            this.loadAssignments();
+          } else {
+            this.restoreRememberedAssignment();
+          }
+          return;
+        }
+
+        this.clearAssignmentContext();
+      });
   }
 
 
@@ -133,6 +162,8 @@ export class MarkAttendanceComponent implements OnInit {
   // =========================================================
 
   loadAssignments(): void {
+
+    const requestId = ++this.assignmentRequestSequence;
 
     this.loadingAssignments = true;
 
@@ -144,15 +175,43 @@ export class MarkAttendanceComponent implements OnInit {
 
         next: (response) => {
 
+          if (requestId !== this.assignmentRequestSequence) {
+            return;
+          }
+
+          if (this.permissionService.loadState !== 'loaded' || !this.canMarkAttendance()) {
+            this.clearAssignmentContext();
+            return;
+          }
+
           this.assignments =
             response.data ?? [];
+          this.assignmentsLoaded = true;
+
+          if (this.selectedAssignmentId !== null &&
+              !this.assignments.some(item => item.id === this.selectedAssignmentId)) {
+            this.selectedAssignmentId = null;
+          }
 
           this.loadingAssignments = false;
+
+          if (this.selectedAssignmentId !== null && this.canMarkAttendance()) {
+            this.onAssignmentChange();
+          } else {
+            this.selectedAssignmentId = null;
+            this.restoreRememberedAssignment();
+          }
 
           this.cdr.detectChanges();
         },
 
         error: (error) => {
+
+          if (requestId !== this.assignmentRequestSequence) {
+            return;
+          }
+
+          this.assignmentsLoaded = false;
 
           console.error(
             'Failed to load teacher assignments:',
@@ -178,11 +237,25 @@ export class MarkAttendanceComponent implements OnInit {
 
   onAssignmentChange(): void {
 
+    if (!this.canMarkAttendance()) {
+      this.requestSequence += 1;
+      this.loadingStudents = false;
+      this.selectedAssignmentId = null;
+      this.students = [];
+      this.studentStatuses = {};
+      this.errorMessage = 'You do not have permission to mark attendance.';
+      return;
+    }
+
+    this.rememberSelectedAssignment();
+
     this.requestSequence += 1;
 
     this.students = [];
 
     this.studentStatuses = {};
+    this.studentSearch = '';
+    this.attendanceFilter = 'ALL';
 
     this.errorMessage = '';
 
@@ -295,6 +368,115 @@ getAbsentCount(): number {
     this.studentStatuses[student.studentId] === 'ABSENT'
   ).length;
 }
+
+  get visibleStudents(): AttendanceStudent[] {
+    const query = this.studentSearch.trim().toLowerCase();
+
+    return this.students.filter(student => {
+      const status = this.studentStatuses[student.studentId] ?? 'PRESENT';
+      const matchesStatus = this.attendanceFilter === 'ALL' || status === this.attendanceFilter;
+      const matchesSearch = !query ||
+        student.name.toLowerCase().includes(query) ||
+        (student.rollNumber ?? '').toLowerCase().includes(query);
+
+      return matchesStatus && matchesSearch;
+    });
+  }
+
+  getAttendanceFilterCount(filter: 'ALL' | AttendanceStatus): number {
+    if (filter === 'ALL') return this.students.length;
+    return this.students.filter(student =>
+      this.studentStatuses[student.studentId] === filter
+    ).length;
+  }
+
+  setAttendanceFilter(filter: 'ALL' | AttendanceStatus): void {
+    this.attendanceFilter = filter;
+  }
+
+  private assignmentPreferenceKey(): string | null {
+    const identity = this.tokenService.getIdentitySubject()?.trim().toLowerCase();
+    if (!identity || this.tokenService.getRole() !== 'TEACHER') return null;
+
+    // Keep the account email out of browser storage keys. The preference is
+    // still validated against the current teacher's authoritative assignments.
+    let firstHash = 0x811c9dc5;
+    let secondHash = 5381;
+    for (let index = 0; index < identity.length; index += 1) {
+      const code = identity.charCodeAt(index);
+      firstHash = Math.imul(firstHash ^ code, 0x01000193);
+      secondHash = Math.imul(secondHash, 33) ^ code;
+    }
+
+    return `cms.teacher-attendance-assignment.v1.${(firstHash >>> 0).toString(36)}.${(secondHash >>> 0).toString(36)}`;
+  }
+
+  private readRememberedAssignmentId(): number | null {
+    if (!this.assignmentsLoaded || !this.canMarkAttendance()) return null;
+
+    const key = this.assignmentPreferenceKey();
+    if (!key) return null;
+
+    try {
+      const stored = sessionStorage.getItem(key);
+      if (stored === null) return null;
+
+      const assignmentId = Number(stored);
+      if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0 ||
+          !this.assignments.some(item => item.id === assignmentId)) {
+        sessionStorage.removeItem(key);
+        return null;
+      }
+
+      return assignmentId;
+    } catch {
+      return null;
+    }
+  }
+
+  private restoreRememberedAssignment(): void {
+    if (!this.assignmentsLoaded || this.loadingAssignments ||
+        this.selectedAssignmentId !== null || !this.canMarkAttendance()) {
+      return;
+    }
+
+    const rememberedAssignmentId = this.readRememberedAssignmentId();
+    if (rememberedAssignmentId === null) return;
+
+    this.selectedAssignmentId = rememberedAssignmentId;
+    this.onAssignmentChange();
+    this.cdr.detectChanges();
+  }
+
+  private clearAssignmentContext(): void {
+    this.assignmentRequestSequence += 1;
+    this.requestSequence += 1;
+    this.loadingAssignments = false;
+    this.loadingStudents = false;
+    this.assignmentsLoaded = false;
+    this.assignments = [];
+    this.selectedAssignmentId = null;
+    this.students = [];
+    this.studentStatuses = {};
+    this.studentSearch = '';
+    this.attendanceFilter = 'ALL';
+  }
+
+  private rememberSelectedAssignment(): void {
+    const key = this.assignmentPreferenceKey();
+    if (!key) return;
+
+    try {
+      if (this.selectedAssignmentId === null ||
+          !this.assignments.some(item => item.id === this.selectedAssignmentId)) {
+        sessionStorage.removeItem(key);
+        return;
+      }
+      sessionStorage.setItem(key, String(this.selectedAssignmentId));
+    } catch {
+      // Storage is optional; assignment selection remains usable without it.
+    }
+  }
 
 
   // =========================================================

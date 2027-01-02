@@ -5,12 +5,25 @@ import {
     OnInit,
     inject
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { A11yModule } from '@angular/cdk/a11y';
+import { FormControl, FormsModule, Validators } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
+import {
+    CategoryScale,
+    Chart,
+    ChartData,
+    ChartOptions,
+    LineController,
+    LineElement,
+    LinearScale,
+    PointElement,
+    Tooltip
+} from 'chart.js';
+import { BaseChartDirective } from 'ng2-charts';
 import { ActivatedRoute, Router } from '@angular/router';
 import { StudentDetails } from '../models/student.model';
 import { StudentMarkResult, StudentService } from '../services/student.service';
-import { Attendance } from '../../attendance/models/attendance.model';
+import { Attendance, AttendanceStatus } from '../../attendance/models/attendance.model';
 import { AttendanceService } from '../../attendance/services/attendance.service';
 import { StudentFee } from '../../fees/models/student-fee.model';
 import { FeePayment } from '../../fees/models/fee-payment.model';
@@ -39,7 +52,10 @@ import { ActionFeedbackService } from '../../../../core/services/action-feedback
 import { InlineFeedbackComponent } from '../../../../shared/components/inline-feedback/inline-feedback.component';
 import { ConfirmationDialogComponent } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.component';
 import { SearchInputComponent } from '../../../../shared/components/search-input/search-input.component';
+import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 import { StudentLoginAccessPanelComponent } from '../student-login-access/student-login-access-panel';
+import { formatCalendarDate, parseCalendarDate } from '../../../../shared/utils/calendar-date';
+import { formatMoneyInput, parseDecimalInput, parseMoneyInput } from '../../fees/utils/money-input';
 
 type WorkspaceTab =
     | 'overview'
@@ -50,10 +66,45 @@ type WorkspaceTab =
     | 'marks'
     | 'school-performance';
 
+interface FeePaymentProgress {
+    paidPercent: number;
+    paymentDiscountAmount: number;
+    paymentDiscountPercent: number;
+    remainingPercent: number;
+}
+
+type AttendanceDateFilterMode = 'all' | 'month' | 'range';
+type AttendanceStatusFilter = 'ALL' | AttendanceStatus;
+type AttendanceViewMode = 'list' | 'calendar';
+
+interface AttendanceHistoryRow {
+    record: Attendance;
+    formattedDate: string;
+    weekday: string;
+}
+
+interface AttendanceCalendarDay {
+    key: string;
+    date: string;
+    day: number;
+    inCurrentMonth: boolean;
+    records: Attendance[];
+    ariaLabel: string;
+}
+
+Chart.register(
+    CategoryScale,
+    LineController,
+    LineElement,
+    LinearScale,
+    PointElement,
+    Tooltip
+);
+
 @Component({
     selector: 'app-student-workspace',
     standalone: true,
-    imports: [DecimalPipe, StudentForm, FormsModule, AddPayment, ReceiptViewComponent, InlineFeedbackComponent, ConfirmationDialogComponent, SearchInputComponent, StudentLoginAccessPanelComponent],
+    imports: [DecimalPipe, A11yModule, StudentForm, FormsModule, AddPayment, ReceiptViewComponent, InlineFeedbackComponent, ConfirmationDialogComponent, SearchInputComponent, StudentLoginAccessPanelComponent, PaginationComponent, BaseChartDirective],
     templateUrl: './student-workspace.html',
     styleUrl: './student-workspace.scss'
 })
@@ -73,6 +124,10 @@ export class StudentWorkspace implements OnInit, OnDestroy {
 
     studentFee: StudentFee | null = null;
     feePayments: FeePayment[] = [];
+    feePaymentsLoading = false;
+    feePaymentsError = '';
+    feePaymentPage = 1;
+    feePaymentPageSize = 10;
 
     feesLoading = false;
     feesError = '';
@@ -85,6 +140,23 @@ export class StudentWorkspace implements OnInit, OnDestroy {
     attendance: Attendance[] = [];
     attendanceLoading = false;
     attendanceError = '';
+    attendanceDateFilterMode: AttendanceDateFilterMode = 'all';
+    attendanceSelectedMonth = '';
+    attendanceDateFrom = '';
+    attendanceDateTo = '';
+    attendanceStatusFilter: AttendanceStatusFilter = 'ALL';
+    attendanceSortDirection: 'desc' | 'asc' = 'desc';
+    attendanceViewMode: AttendanceViewMode = 'list';
+    attendanceCalendarMonth = '';
+    attendancePage = 0;
+    attendancePageSize = 10;
+    readonly attendancePageSizeOptions = [10, 25, 50] as const;
+    attendanceFilteredRecords: Attendance[] = [];
+    attendancePageRows: AttendanceHistoryRow[] = [];
+    attendanceCalendarDays: AttendanceCalendarDay[] = [];
+    attendanceCalendarWeeks: AttendanceCalendarDay[][] = [];
+    attendanceFilterError = '';
+    private attendanceDisplayById = new Map<number, Pick<AttendanceHistoryRow, 'formattedDate' | 'weekday'>>();
 
     marks: StudentMarkResult[] = [];
     marksLoading = false;
@@ -100,6 +172,8 @@ export class StudentWorkspace implements OnInit, OnDestroy {
     schoolPerformanceError = '';
     schoolPerformanceLoaded = false;
     schoolPerformancePage = 0;
+    schoolPerformancePageSize = 10;
+    readonly schoolPerformancePageSizeOptions = [10, 25, 50] as const;
     schoolPerformanceTotalPages = 0;
     schoolPerformanceTotalElements = 0;
     schoolPerformanceSchools: SchoolOption[] = [];
@@ -120,11 +194,100 @@ export class StudentWorkspace implements OnInit, OnDestroy {
         { value: 'createdAt', label: 'Created date' },
         { value: 'updatedAt', label: 'Updated date' }
     ];
+    readonly schoolPerformanceSortOrderOptions = [
+        { value: 'examDate:desc', label: 'Latest examination first' },
+        { value: 'examDate:asc', label: 'Oldest examination first' },
+        { value: 'examName:asc', label: 'Examination name A–Z' },
+        { value: 'examName:desc', label: 'Examination name Z–A' },
+        { value: 'maximumMarks:desc', label: 'Maximum marks: highest first' },
+        { value: 'maximumMarks:asc', label: 'Maximum marks: lowest first' },
+        { value: 'obtainedMarks:desc', label: 'Obtained marks: highest first' },
+        { value: 'obtainedMarks:asc', label: 'Obtained marks: lowest first' },
+        { value: 'schoolName:asc', label: 'School name A–Z' },
+        { value: 'schoolName:desc', label: 'School name Z–A' },
+        { value: 'createdAt:desc', label: 'Recently recorded first' },
+        { value: 'createdAt:asc', label: 'First recorded first' },
+        { value: 'updatedAt:desc', label: 'Recently updated first' },
+        { value: 'updatedAt:asc', label: 'First updated first' }
+    ] as const;
+    schoolPerformanceChartRecords: StudentSchoolPerformance[] = [];
+    schoolPerformanceTrendRecords: StudentSchoolPerformance[] = [];
+    schoolPerformanceChartTotalElements = 0;
+    schoolPerformanceChartLoading = false;
+    schoolPerformanceChartLoaded = false;
+    schoolPerformanceChartError = '';
+    schoolPerformanceFeaturedRecord: StudentSchoolPerformance | null = null;
+    schoolPerformanceUndatedRecordCount = 0;
+    schoolPerformanceInvalidChartRecordCount = 0;
+    schoolPerformanceChartData: ChartData<'line'> = {
+        labels: [],
+        datasets: [{
+            label: 'Examination score',
+            data: [],
+            borderColor: '#2563eb',
+            backgroundColor: '#2563eb',
+            pointBackgroundColor: '#2563eb',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2,
+            pointRadius: 4,
+            pointHoverRadius: 5,
+            borderWidth: 2,
+            tension: 0,
+            fill: false
+        }]
+    };
+    readonly schoolPerformanceChartOptions: ChartOptions<'line'> = {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { intersect: true, mode: 'nearest' },
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                callbacks: {
+                    title: items => {
+                        const record = this.schoolPerformanceTrendRecords[items[0]?.dataIndex ?? -1];
+                        return record?.examName ?? 'Examination';
+                    },
+                    afterTitle: items => {
+                        const record = this.schoolPerformanceTrendRecords[items[0]?.dataIndex ?? -1];
+                        return record ? [
+                            `School: ${record.schoolName}`,
+                            `Date: ${this.formatSchoolPerformanceDate(record.examDate)}`
+                        ] : [];
+                    },
+                    label: context => {
+                        const record = this.schoolPerformanceTrendRecords[context.dataIndex];
+                        return record ? [
+                            `Marks: ${this.formatSchoolPerformanceNumber(record.obtainedMarks)} / ${this.formatSchoolPerformanceNumber(record.maximumMarks)}`,
+                            `Score: ${this.formatSchoolPerformanceNumber(record.percentage)}%`
+                        ] : '';
+                    }
+                }
+            }
+        },
+        scales: {
+            x: {
+                grid: { display: false },
+                ticks: { color: '#64748b', maxRotation: 0, autoSkip: true }
+            },
+            y: {
+                min: 0,
+                max: 100,
+                ticks: {
+                    color: '#64748b',
+                    callback: value => `${value}%`
+                },
+                grid: { color: '#e8edf3' }
+            }
+        }
+    };
     private schoolPerformanceRequestsInFlight = 0;
     private schoolPerformanceRecordsRequestSucceeded = false;
     private schoolPerformanceSummaryRequestSucceeded = false;
     private schoolPerformancePageCorrection: number | null = null;
     private schoolPerformanceRequestVersion = 0;
+    private schoolPerformanceChartRequestVersion = 0;
     private schoolPerformanceHistoricalSchoolIds = new Set<number>();
     private schoolPerformanceSearchTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -172,8 +335,12 @@ paymentEditErrorMessage = '';
 
 editPaymentType = 'INSTALLMENT';
 editPaymentAmount: number | null = null;
+editPaymentAmountInput = '';
+editPaymentAmountError = '';
 editDiscountType = 'NONE';
 editDiscountValue: number | null = 0;
+editDiscountValueInput = '0.00';
+editDiscountValueError = '';
 editPaymentMethod = 'CASH';
 editPaymentDate = '';
 editPaymentNotes = '';
@@ -223,6 +390,7 @@ receiptErrorMessage = '';
         this.attendance = [];
         this.attendanceLoading = false;
         this.attendanceError = '';
+        this.resetAttendanceHistoryState();
         this.marks = [];
         this.marksLoading = false;
         this.marksError = '';
@@ -232,6 +400,10 @@ receiptErrorMessage = '';
         this.marksLoaded = false;
         this.studentFee = null;
         this.feePayments = [];
+        this.feePaymentsLoading = false;
+        this.feePaymentsError = '';
+        this.feePaymentPage = 1;
+        this.feePaymentPageSize = 10;
         this.feesLoading = false;
         this.feesError = '';
         this.schoolPerformanceRecords = [];
@@ -240,8 +412,19 @@ receiptErrorMessage = '';
         this.schoolPerformanceError = '';
         this.schoolPerformanceLoaded = false;
         this.schoolPerformancePage = 0;
+        this.schoolPerformancePageSize = 10;
         this.schoolPerformanceTotalPages = 0;
         this.schoolPerformanceTotalElements = 0;
+        this.schoolPerformanceChartRecords = [];
+        this.schoolPerformanceTrendRecords = [];
+        this.schoolPerformanceChartTotalElements = 0;
+        this.schoolPerformanceChartLoading = false;
+        this.schoolPerformanceChartLoaded = false;
+        this.schoolPerformanceChartError = '';
+        this.schoolPerformanceFeaturedRecord = null;
+        this.schoolPerformanceUndatedRecordCount = 0;
+        this.schoolPerformanceInvalidChartRecordCount = 0;
+        this.schoolPerformanceChartData = this.emptySchoolPerformanceChartData();
         this.schoolPerformanceSchools = [];
         this.schoolPerformanceSchoolsLoading = false;
         this.schoolPerformanceSearch = '';
@@ -254,6 +437,7 @@ receiptErrorMessage = '';
         this.schoolPerformanceSummaryRequestSucceeded = false;
         this.schoolPerformancePageCorrection = null;
         this.schoolPerformanceRequestVersion += 1;
+        this.schoolPerformanceChartRequestVersion += 1;
         this.schoolPerformanceModalOpen = false;
         this.schoolPerformanceEditingRecord = null;
         this.schoolPerformanceSaving = false;
@@ -331,6 +515,7 @@ receiptErrorMessage = '';
                         return;
                     }
                     this.attendance = response.data ?? [];
+                    this.prepareAttendanceHistoryData();
                     this.attendanceLoading = false;
                     this.cdr.detectChanges();
                 },
@@ -343,6 +528,10 @@ receiptErrorMessage = '';
                     );
 
                     this.attendance = [];
+                    this.attendanceFilteredRecords = [];
+                    this.attendancePageRows = [];
+                    this.attendanceCalendarDays = [];
+                    this.attendanceCalendarWeeks = [];
                     this.attendanceLoading = false;
                     this.attendanceError =
                         error?.error?.message ||
@@ -368,6 +557,13 @@ receiptErrorMessage = '';
         return this.attendance.length;
     }
 
+    get attendanceOtherCount(): number {
+        return Math.max(
+            this.attendanceTotalCount - this.attendancePresentCount - this.attendanceAbsentCount,
+            0
+        );
+    }
+
     get attendancePercentage(): number {
         if (this.attendanceTotalCount === 0) {
             return 0;
@@ -378,14 +574,399 @@ receiptErrorMessage = '';
         );
     }
 
-    get recentAttendance(): Attendance[] {
-        return [...this.attendance]
-            .sort((a, b) =>
-                b.attendanceDate.localeCompare(a.attendanceDate)
-            )
-            .slice(0, 7);
+    private resetAttendanceHistoryState(): void {
+        this.attendanceDateFilterMode = 'all';
+        this.attendanceSelectedMonth = '';
+        this.attendanceDateFrom = '';
+        this.attendanceDateTo = '';
+        this.attendanceStatusFilter = 'ALL';
+        this.attendanceSortDirection = 'desc';
+        this.attendanceViewMode = 'list';
+        this.attendanceCalendarMonth = '';
+        this.attendancePage = 0;
+        this.attendancePageSize = 10;
+        this.attendanceFilteredRecords = [];
+        this.attendancePageRows = [];
+        this.attendanceCalendarDays = [];
+        this.attendanceCalendarWeeks = [];
+        this.attendanceFilterError = '';
+        this.attendanceDisplayById.clear();
     }
 
+    private prepareAttendanceHistoryData(): void {
+        // The existing student endpoint returns the complete list, not a page.
+        // Cache date labels once per response so filtering never reformats each row.
+        this.attendanceDisplayById = new Map(this.attendance.map(record => [
+            record.id,
+            {
+                formattedDate: formatCalendarDate(record.attendanceDate),
+                weekday: this.formatAttendanceWeekday(record.attendanceDate)
+            }
+        ]));
+
+        const monthValues = [...new Set(this.attendance
+            .map(record => this.attendanceMonthForDate(record.attendanceDate))
+            .filter((month): month is string => month !== null))]
+            .sort((a, b) => b.localeCompare(a));
+        if (!monthValues.includes(this.attendanceSelectedMonth)) {
+            this.attendanceSelectedMonth = monthValues[0] ?? '';
+        }
+        if (!monthValues.includes(this.attendanceCalendarMonth)) {
+            this.attendanceCalendarMonth = monthValues[0] ?? '';
+        }
+        this.refreshAttendanceHistory();
+    }
+
+    private formatAttendanceWeekday(value: string): string {
+        const date = parseCalendarDate(value);
+        return date
+            ? new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(date)
+            : '—';
+    }
+
+    private attendanceMonthForDate(value: string): string | null {
+        return parseCalendarDate(value) ? value.slice(0, 7) : null;
+    }
+
+    private formatAttendanceMonth(value: string): string {
+        const [year, month] = value.split('-').map(Number);
+        if (!year || !month) return value;
+        return new Intl.DateTimeFormat('en-GB', {
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'UTC'
+        }).format(new Date(Date.UTC(year, month - 1, 1)));
+    }
+
+    private getAttendanceFilterError(): string {
+        if (this.attendanceDateFilterMode !== 'range') return '';
+        if (this.attendanceDateFrom && !parseCalendarDate(this.attendanceDateFrom)) {
+            return 'Enter a valid start date.';
+        }
+        if (this.attendanceDateTo && !parseCalendarDate(this.attendanceDateTo)) {
+            return 'Enter a valid end date.';
+        }
+        if (this.attendanceDateFrom && this.attendanceDateTo && this.attendanceDateFrom > this.attendanceDateTo) {
+            return 'The start date must be on or before the end date.';
+        }
+        return '';
+    }
+
+    private matchesAttendanceFilters(record: Attendance): boolean {
+        if (this.attendanceFilterError) return false;
+        if (this.attendanceStatusFilter !== 'ALL' && record.status !== this.attendanceStatusFilter) {
+            return false;
+        }
+        if (this.attendanceDateFilterMode === 'month') {
+            return !!this.attendanceSelectedMonth && record.attendanceDate.startsWith(this.attendanceSelectedMonth);
+        }
+        if (this.attendanceDateFilterMode === 'range') {
+            if (this.attendanceDateFrom && record.attendanceDate < this.attendanceDateFrom) return false;
+            if (this.attendanceDateTo && record.attendanceDate > this.attendanceDateTo) return false;
+        }
+        return true;
+    }
+
+    private refreshAttendanceHistory(): void {
+        this.attendanceFilterError = this.getAttendanceFilterError();
+        this.attendanceFilteredRecords = this.attendance
+            .filter(record => this.matchesAttendanceFilters(record))
+            .sort((a, b) => {
+                const dateOrder = a.attendanceDate.localeCompare(b.attendanceDate);
+                if (dateOrder !== 0) return this.attendanceSortDirection === 'desc' ? -dateOrder : dateOrder;
+                return this.attendanceSortDirection === 'desc' ? b.id - a.id : a.id - b.id;
+            });
+
+        const pageCount = Math.ceil(this.attendanceFilteredRecords.length / this.attendancePageSize);
+        this.attendancePage = Math.min(this.attendancePage, Math.max(pageCount - 1, 0));
+        const start = this.attendancePage * this.attendancePageSize;
+        this.attendancePageRows = this.attendanceFilteredRecords
+            .slice(start, start + this.attendancePageSize)
+            .map(record => ({
+                record,
+                formattedDate: this.attendanceDisplayById.get(record.id)?.formattedDate ?? formatCalendarDate(record.attendanceDate),
+                weekday: this.attendanceDisplayById.get(record.id)?.weekday ?? this.formatAttendanceWeekday(record.attendanceDate)
+            }));
+        this.buildAttendanceCalendar();
+    }
+
+    private buildAttendanceCalendar(): void {
+        const [year, month] = this.attendanceCalendarMonth.split('-').map(Number);
+        if (!year || !month) {
+            this.attendanceCalendarDays = [];
+            this.attendanceCalendarWeeks = [];
+            return;
+        }
+
+        const firstOfMonth = new Date(Date.UTC(year, month - 1, 1));
+        const leadingDays = (firstOfMonth.getUTCDay() + 6) % 7;
+        const start = new Date(Date.UTC(year, month - 1, 1 - leadingDays));
+        const recordsByDate = new Map<string, Attendance[]>();
+        for (const record of this.attendanceFilteredRecords) {
+            if (!record.attendanceDate.startsWith(this.attendanceCalendarMonth)) continue;
+            const records = recordsByDate.get(record.attendanceDate) ?? [];
+            records.push(record);
+            recordsByDate.set(record.attendanceDate, records);
+        }
+
+        this.attendanceCalendarDays = Array.from({ length: 42 }, (_, index) => {
+            const date = new Date(start);
+            date.setUTCDate(start.getUTCDate() + index);
+            const isoDate = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+            const inCurrentMonth = date.getUTCMonth() === month - 1;
+            const records = inCurrentMonth ? recordsByDate.get(isoDate) ?? [] : [];
+            const dateLabel = formatCalendarDate(isoDate);
+            const statusText = records.length
+                ? `${records.length} attendance record${records.length === 1 ? '' : 's'}: ${records.map(record => record.status === 'PRESENT' ? 'Present' : 'Absent').join(', ')}`
+                : 'No recorded attendance';
+            return {
+                key: isoDate,
+                date: isoDate,
+                day: date.getUTCDate(),
+                inCurrentMonth,
+                records,
+                ariaLabel: `${this.formatAttendanceWeekday(isoDate)}, ${dateLabel}: ${statusText}.`
+            };
+        });
+        this.attendanceCalendarWeeks = Array.from({ length: 6 }, (_, week) =>
+            this.attendanceCalendarDays.slice(week * 7, week * 7 + 7)
+        );
+    }
+
+    onAttendanceDateFilterModeChange(value: string): void {
+        if (value !== 'all' && value !== 'month' && value !== 'range') return;
+        this.attendanceDateFilterMode = value;
+        if (value === 'month' && this.attendanceSelectedMonth) {
+            this.attendanceCalendarMonth = this.attendanceSelectedMonth;
+        }
+        this.attendancePage = 0;
+        this.refreshAttendanceHistory();
+    }
+
+    onAttendanceMonthChange(value: string): void {
+        if (value !== '' && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value) || !parseCalendarDate(`${value}-01`))) return;
+        this.attendanceSelectedMonth = value;
+        if (this.attendanceViewMode === 'calendar' && value) this.attendanceCalendarMonth = value;
+        this.attendancePage = 0;
+        this.refreshAttendanceHistory();
+    }
+
+    onAttendanceDateRangeChange(): void {
+        this.attendancePage = 0;
+        this.refreshAttendanceHistory();
+    }
+
+    onAttendanceStatusChange(value: string): void {
+        if (value !== 'ALL' && value !== 'PRESENT' && value !== 'ABSENT') return;
+        this.attendanceStatusFilter = value;
+        this.attendancePage = 0;
+        this.refreshAttendanceHistory();
+    }
+
+    onAttendanceSortChange(value: string): void {
+        if (value !== 'desc' && value !== 'asc') return;
+        this.attendanceSortDirection = value;
+        this.attendancePage = 0;
+        this.refreshAttendanceHistory();
+    }
+
+    onAttendancePageSizeChange(value: number | string): void {
+        const pageSize = Number(value);
+        if (!this.attendancePageSizeOptions.includes(pageSize as 10 | 25 | 50)) return;
+        this.attendancePageSize = pageSize;
+        this.attendancePage = 0;
+        this.refreshAttendanceHistory();
+    }
+
+    onAttendancePageChange(pageOneBased: number): void {
+        const pageCount = Math.ceil(this.attendanceFilteredRecords.length / this.attendancePageSize);
+        const page = pageOneBased - 1;
+        if (!Number.isInteger(page) || page < 0 || page >= pageCount) return;
+        this.attendancePage = page;
+        this.refreshAttendanceHistory();
+    }
+
+    setAttendanceViewMode(mode: string): void {
+        if (mode !== 'list' && mode !== 'calendar') return;
+        this.attendanceViewMode = mode;
+        if (mode === 'calendar' && this.attendanceDateFilterMode === 'month' && this.attendanceSelectedMonth) {
+            this.attendanceCalendarMonth = this.attendanceSelectedMonth;
+        }
+        this.refreshAttendanceHistory();
+    }
+
+    changeAttendanceCalendarMonth(offset: number): void {
+        const [year, month] = this.attendanceCalendarMonth.split('-').map(Number);
+        if (!year || !month || !Number.isInteger(offset)) return;
+        const date = new Date(Date.UTC(year, month - 1 + offset, 1));
+        this.attendanceCalendarMonth = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+        if (this.attendanceDateFilterMode === 'month') {
+            this.attendanceSelectedMonth = this.attendanceCalendarMonth;
+            this.attendancePage = 0;
+        }
+        this.refreshAttendanceHistory();
+    }
+
+    get attendanceCalendarTitle(): string {
+        return this.attendanceCalendarMonth ? this.formatAttendanceMonth(this.attendanceCalendarMonth) : 'Attendance calendar';
+    }
+
+    get attendanceFiltersAreActive(): boolean {
+        return this.attendanceDateFilterMode !== 'all' ||
+            this.attendanceStatusFilter !== 'ALL' ||
+            this.attendanceSortDirection !== 'desc';
+    }
+
+    resetAttendanceFilters(): void {
+        this.attendanceDateFilterMode = 'all';
+        this.attendanceDateFrom = '';
+        this.attendanceDateTo = '';
+        this.attendanceStatusFilter = 'ALL';
+        this.attendanceSortDirection = 'desc';
+        this.attendancePage = 0;
+        this.refreshAttendanceHistory();
+    }
+
+    retryAttendance(): void {
+        if (this.studentId !== null) this.loadAttendance(this.studentId);
+    }
+
+    get feePaymentProgress(): FeePaymentProgress | null {
+        const fee = this.studentFee;
+        if (!fee) {
+            return null;
+        }
+
+        const { payableAmount, paidAmount, remainingAmount } = fee;
+        if (
+            ![payableAmount, paidAmount, remainingAmount].every(Number.isFinite) ||
+            payableAmount <= 0 ||
+            paidAmount < 0 ||
+            remainingAmount < 0
+        ) {
+            return null;
+        }
+
+        // The fee-level discount is already reflected in payableAmount. The
+        // remaining difference represents payment-level discounts/adjustments,
+        // so it stays separate from the cash paid segment.
+        const paymentDiscountAmount = payableAmount - paidAmount - remainingAmount;
+        if (paymentDiscountAmount < -0.01) {
+            return null;
+        }
+
+        const adjustedDiscountAmount = Math.max(paymentDiscountAmount, 0);
+        return {
+            paidPercent: (paidAmount / payableAmount) * 100,
+            paymentDiscountAmount: adjustedDiscountAmount,
+            paymentDiscountPercent: (adjustedDiscountAmount / payableAmount) * 100,
+            remainingPercent: (remainingAmount / payableAmount) * 100
+        };
+    }
+
+    get canAddPayment(): boolean {
+        return Boolean(this.studentFee &&
+            this.studentFee.status !== 'PAID' &&
+            Number.isFinite(this.studentFee.remainingAmount) &&
+            this.studentFee.remainingAmount > 0);
+    }
+
+    get pagedFeePayments(): FeePayment[] {
+        const start = (this.feePaymentPage - 1) * this.feePaymentPageSize;
+        return this.feePayments.slice(start, start + this.feePaymentPageSize);
+    }
+
+    setFeePaymentPageSize(value: string | number): void {
+        const nextSize = Number(value);
+        if ([10, 25, 50].includes(nextSize)) {
+            this.feePaymentPageSize = nextSize;
+            this.feePaymentPage = 1;
+        }
+    }
+
+    retryFeePayments(): void {
+        if (this.studentFee) this.loadFeePayments(this.studentFee.id);
+    }
+
+    formatFeeAmount(value: number | null | undefined): string {
+        const amount = Number(value ?? 0);
+        return new Intl.NumberFormat('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(Number.isFinite(amount) ? amount : 0);
+    }
+
+    formatFeeStatus(status: string | null | undefined): string {
+        const labels: Record<string, string> = {
+            PAID: 'Paid',
+            REMAINING: 'Remaining',
+            UNPAID: 'Unpaid'
+        };
+        return status ? labels[status] ?? this.humanizeFeeEnum(status) : 'Status not provided';
+    }
+
+    formatPaymentStatus(status: string | null | undefined): string {
+        if (!status) return 'Status not provided';
+        if (status === 'VERIFIED') return 'Verified';
+        if (status === 'INVALID') return 'Invalidated';
+        return this.humanizeFeeEnum(status);
+    }
+
+    paymentRevisionReason(payment: FeePayment): string | null {
+        const reason = typeof payment.revisionReason === 'string'
+            ? payment.revisionReason.trim()
+            : '';
+        return reason || null;
+    }
+
+    isValidPaymentReference(value: number | null | undefined): boolean {
+        return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+    }
+
+    formatFeeEnum(value: string | null | undefined): string {
+        if (!value) return '—';
+        const labels: Record<string, string> = {
+            NONE: 'No discount',
+            PERCENTAGE: 'Percentage',
+            FIXED_AMOUNT: 'Fixed amount',
+            INSTALLMENT: 'Installment',
+            FULL_PAYMENT: 'Full payment'
+        };
+        return labels[value] ?? this.humanizeFeeEnum(value);
+    }
+
+    formatCalendarPaymentDate(value: string | null | undefined): string {
+        return formatCalendarDate(value ?? '');
+    }
+
+    formatPaymentMethod(method: string | null | undefined): string {
+        if (!method) return '—';
+        const labels: Record<string, string> = {
+            CASH: 'Cash',
+            UPI: 'UPI',
+            BANK_TRANSFER: 'Bank transfer',
+            CARD: 'Card',
+            CHEQUE: 'Cheque'
+        };
+        return labels[method] ?? this.humanizeFeeEnum(method);
+    }
+
+    paymentMethodIcon(method: string | null | undefined): string {
+        const icons: Record<string, string> = {
+            CASH: 'wallet',
+            UPI: 'phone',
+            BANK_TRANSFER: 'bank',
+            CARD: 'credit-card',
+            CHEQUE: 'receipt'
+        };
+        return icons[method ?? ''] ?? 'receipt';
+    }
+
+    private humanizeFeeEnum(value: string): string {
+        return value.toLowerCase().split('_').map(part =>
+            part ? `${part[0].toUpperCase()}${part.slice(1)}` : part
+        ).join(' ');
+    }
 
     setActiveTab(tab: WorkspaceTab): void {
         this.activeTab = tab;
@@ -460,8 +1041,8 @@ receiptErrorMessage = '';
             listOptions.sortBy !== 'examDate' ||
             listOptions.sortDirection !== 'desc';
         const recordsRequest = hasListOptions
-            ? this.schoolPerformanceService.list(studentId, page, 20, listOptions)
-            : this.schoolPerformanceService.list(studentId, page, 20);
+            ? this.schoolPerformanceService.list(studentId, page, this.schoolPerformancePageSize, listOptions)
+            : this.schoolPerformanceService.list(studentId, page, this.schoolPerformancePageSize);
         const summaryRequest = loadSummary
             ? this.schoolPerformanceService.summary(studentId)
             : null;
@@ -469,6 +1050,10 @@ receiptErrorMessage = '';
         this.schoolPerformanceRequestsInFlight = summaryRequest ? 2 : 1;
         this.schoolPerformanceRecordsRequestSucceeded = false;
         this.schoolPerformanceSummaryRequestSucceeded = !loadSummary;
+
+        if (!this.schoolPerformanceChartLoaded && !this.schoolPerformanceChartLoading) {
+            this.loadSchoolPerformanceChart(studentId);
+        }
 
         recordsRequest.subscribe({
             next: response => {
@@ -486,11 +1071,10 @@ receiptErrorMessage = '';
                 if (
                     correctOutOfRangePage &&
                     page > 0 &&
-                    (data?.totalPages ?? 0) > 0 &&
                     page >= (data?.totalPages ?? 0)
                 ) {
                     this.schoolPerformancePageCorrection =
-                        (data?.totalPages ?? 1) - 1;
+                        Math.max(0, (data?.totalPages ?? 0) - 1);
                 }
                 this.schoolPerformanceRecordsRequestSucceeded = true;
                 this.finishSchoolPerformanceLoad(contextVersion, requestVersion);
@@ -572,6 +1156,228 @@ receiptErrorMessage = '';
         if (this.schoolPerformanceLoading) return;
         this.schoolPerformanceLoaded = false;
         this.loadSchoolPerformance(this.schoolPerformancePage);
+    }
+
+    retrySchoolPerformanceChart(): void {
+        if (!this.studentId || this.schoolPerformanceChartLoading) return;
+        this.loadSchoolPerformanceChart(this.studentId);
+    }
+
+    private loadSchoolPerformanceChart(studentId: number): void {
+        const contextVersion = this.studentContextVersion;
+        const requestVersion = ++this.schoolPerformanceChartRequestVersion;
+        this.schoolPerformanceChartLoading = true;
+        this.schoolPerformanceChartError = '';
+
+        this.schoolPerformanceService.list(studentId, 0, 50, {
+            sortBy: 'examDate',
+            sortDirection: 'desc'
+        }).subscribe({
+            next: response => {
+                if (
+                    contextVersion !== this.studentContextVersion ||
+                    requestVersion !== this.schoolPerformanceChartRequestVersion
+                ) {
+                    return;
+                }
+
+                const data = response.data;
+                this.setSchoolPerformanceChartRecords(
+                    data?.content ?? [],
+                    data?.totalElements ?? data?.content?.length ?? 0
+                );
+                this.schoolPerformanceChartLoaded = true;
+                this.schoolPerformanceChartLoading = false;
+                this.cdr.detectChanges();
+            },
+            error: error => {
+                if (
+                    contextVersion !== this.studentContextVersion ||
+                    requestVersion !== this.schoolPerformanceChartRequestVersion
+                ) {
+                    return;
+                }
+                this.schoolPerformanceChartLoading = false;
+                this.schoolPerformanceChartLoaded = false;
+                this.schoolPerformanceChartError = error?.error?.message ||
+                    'Historical examination data is unavailable.';
+                this.cdr.detectChanges();
+            }
+        });
+    }
+
+    private setSchoolPerformanceChartRecords(
+        records: StudentSchoolPerformance[],
+        totalElements: number
+    ): void {
+        this.schoolPerformanceChartRecords = records;
+        this.schoolPerformanceChartTotalElements = totalElements;
+        this.schoolPerformanceUndatedRecordCount = records.filter(record =>
+            !record.examDate || !parseCalendarDate(record.examDate)
+        ).length;
+        this.schoolPerformanceInvalidChartRecordCount = records.filter(record =>
+            !this.isValidSchoolPerformanceScore(record)
+        ).length;
+        this.schoolPerformanceTrendRecords = records
+            .filter(record =>
+                !!record.examDate &&
+                !!parseCalendarDate(record.examDate) &&
+                this.isValidSchoolPerformanceScore(record)
+            )
+            .sort((left, right) => {
+                const dateOrder = (left.examDate ?? '').localeCompare(right.examDate ?? '');
+                return dateOrder || left.id - right.id;
+            });
+        this.schoolPerformanceFeaturedRecord =
+            this.schoolPerformanceTrendRecords.at(-1) ??
+            (records.length === 1 ? records[0] : null);
+        this.schoolPerformanceChartData = {
+            labels: this.schoolPerformanceTrendRecords.map(record =>
+                this.formatSchoolPerformanceDate(record.examDate)
+            ),
+            datasets: [{
+                label: 'Examination score',
+                data: this.schoolPerformanceTrendRecords.map(record => record.percentage),
+                borderColor: '#2563eb',
+                backgroundColor: '#2563eb',
+                pointBackgroundColor: '#2563eb',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 5,
+                borderWidth: 2,
+                tension: 0,
+                fill: false
+            }]
+        };
+    }
+
+    private isValidSchoolPerformanceScore(record: StudentSchoolPerformance): boolean {
+        return Number.isFinite(record.maximumMarks) &&
+            record.maximumMarks > 0 &&
+            Number.isFinite(record.obtainedMarks) &&
+            record.obtainedMarks >= 0 &&
+            record.obtainedMarks <= record.maximumMarks &&
+            Number.isFinite(record.percentage) &&
+            record.percentage >= 0 &&
+            record.percentage <= 100;
+    }
+
+    private emptySchoolPerformanceChartData(): ChartData<'line'> {
+        return {
+            labels: [],
+            datasets: [{
+                label: 'Examination score',
+                data: [],
+                borderColor: '#2563eb',
+                backgroundColor: '#2563eb',
+                pointBackgroundColor: '#2563eb',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 5,
+                borderWidth: 2,
+                tension: 0,
+                fill: false
+            }]
+        };
+    }
+
+    get schoolPerformanceVisualizationMode(): 'loading' | 'error' | 'empty' | 'trend' | 'single' | 'undated' {
+        if (this.schoolPerformanceChartLoading) return 'loading';
+        if (this.schoolPerformanceChartError) return 'error';
+        if (!this.schoolPerformanceChartLoaded) return 'loading';
+        if (this.schoolPerformanceChartTotalElements === 0) return 'empty';
+        if (this.schoolPerformanceTrendRecords.length >= 2) return 'trend';
+        if (this.schoolPerformanceFeaturedRecord) return 'single';
+        return 'undated';
+    }
+
+    get schoolPerformanceChartRangeLabel(): string {
+        if (this.schoolPerformanceChartTotalElements > 50) {
+            return `Most recent 50 of ${this.schoolPerformanceChartTotalElements} examinations`;
+        }
+        return `All ${this.schoolPerformanceChartTotalElements} recorded examinations`;
+    }
+
+    get schoolPerformanceTrendAccessibleText(): string {
+        return this.schoolPerformanceTrendRecords.map((record, index) =>
+            `${index + 1}. ${record.examName}, ${record.schoolName}, ${this.formatSchoolPerformanceDate(record.examDate)}, ` +
+            `${this.formatSchoolPerformanceNumber(record.obtainedMarks)} of ${this.formatSchoolPerformanceNumber(record.maximumMarks)} marks, ` +
+            `${this.formatSchoolPerformanceNumber(record.percentage)} percent`
+        ).join('. ');
+    }
+
+    get schoolPerformanceSortOrder(): string {
+        return `${this.schoolPerformanceSortBy}:${this.schoolPerformanceSortDirection}`;
+    }
+
+    onSchoolPerformanceSortOrderChange(value: string): void {
+        const [sortBy, direction] = value.split(':');
+        const supportedSort = this.schoolPerformanceSortOptions.some(option => option.value === sortBy);
+        if (!supportedSort || (direction !== 'asc' && direction !== 'desc')) return;
+        if (sortBy === this.schoolPerformanceSortBy && direction === this.schoolPerformanceSortDirection) return;
+
+        this.schoolPerformanceSortBy = sortBy as StudentSchoolPerformanceSortField;
+        this.schoolPerformanceSortDirection = direction;
+        this.clearSchoolPerformanceSearchTimer();
+        this.reloadSchoolPerformanceFromFilters();
+    }
+
+    schoolPerformancePageSizeChange(pageSize: number | string): void {
+        const nextSize = Number(pageSize);
+        if (!this.schoolPerformancePageSizeOptions.includes(nextSize as 10 | 25 | 50) ||
+            nextSize === this.schoolPerformancePageSize) {
+            return;
+        }
+        this.schoolPerformancePageSize = nextSize;
+        this.schoolPerformancePage = 0;
+        this.loadSchoolPerformance(0);
+    }
+
+    formatSchoolPerformanceDate(value: string | null): string {
+        return formatCalendarDate(value ?? '');
+    }
+
+    formatSchoolPerformanceNumber(value: number): string {
+        return new Intl.NumberFormat('en-IN', {
+            minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+            maximumFractionDigits: 2
+        }).format(value);
+    }
+
+    get schoolPerformancePercentagePreview(): number | null {
+        const maximumMinorUnits = this.schoolPerformanceMarksMinorUnits(this.schoolPerformanceForm.maximumMarks);
+        const obtainedMinorUnits = this.schoolPerformanceMarksMinorUnits(this.schoolPerformanceForm.obtainedMarks);
+        if (maximumMinorUnits === null || maximumMinorUnits <= 0 ||
+            obtainedMinorUnits === null || obtainedMinorUnits > maximumMinorUnits) {
+            return null;
+        }
+
+        const scaledNumerator = obtainedMinorUnits * 10_000;
+        const hundredths = Math.floor(scaledNumerator / maximumMinorUnits);
+        const remainder = scaledNumerator % maximumMinorUnits;
+        const roundedHundredths = hundredths + (remainder * 2 >= maximumMinorUnits ? 1 : 0);
+        return roundedHundredths / 100;
+    }
+
+    private schoolPerformanceMarksMinorUnits(value: number | null): number | null {
+        const match = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(String(value));
+        if (!match) return null;
+        return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+    }
+
+    get canSaveSchoolPerformance(): boolean {
+        return !this.schoolPerformanceSaving &&
+            !!this.studentId &&
+            !this.validateSchoolPerformanceForm();
+    }
+
+    get schoolPerformanceDeleteMessage(): string {
+        const record = this.schoolPerformanceDeleteRecord;
+        if (!record) return 'This action cannot be undone.';
+        const date = record.examDate ? this.formatSchoolPerformanceDate(record.examDate) : 'Date not recorded';
+        return `Delete “${record.examName}” from ${record.schoolName} (${date})? This action cannot be undone.`;
     }
 
     onSchoolPerformanceSearch(search: string): void {
@@ -824,6 +1630,15 @@ receiptErrorMessage = '';
         this.schoolPerformanceSummary = null;
         this.schoolPerformanceLoaded = false;
         this.schoolPerformancePageCorrection = null;
+        this.schoolPerformanceChartRequestVersion += 1;
+        this.schoolPerformanceChartLoading = false;
+        this.schoolPerformanceChartLoaded = false;
+        this.schoolPerformanceChartError = '';
+        this.schoolPerformanceChartRecords = [];
+        this.schoolPerformanceTrendRecords = [];
+        this.schoolPerformanceChartTotalElements = 0;
+        this.schoolPerformanceFeaturedRecord = null;
+        this.schoolPerformanceChartData = this.emptySchoolPerformanceChartData();
         this.loadSchoolPerformance(this.schoolPerformancePage, afterDelete);
     }
 
@@ -1663,6 +2478,9 @@ receiptErrorMessage = '';
         this.feesError = '';
         this.studentFee = null;
         this.feePayments = [];
+        this.feePaymentsLoading = false;
+        this.feePaymentsError = '';
+        this.feePaymentPage = 1;
 
         this.studentFeeService
             .getByClass(
@@ -1703,11 +2521,17 @@ receiptErrorMessage = '';
     }
 
     private loadFeePayments(studentFeeId: number): void {
+        this.feePaymentsLoading = true;
+        this.feePaymentsError = '';
         this.studentFeeService
             .getPayments(studentFeeId)
             .subscribe({
                 next: payments => {
-                    this.feePayments = payments ?? [];
+                    this.feePayments = [...(payments ?? [])].sort((left, right) =>
+                        (right.paymentDate ?? '').localeCompare(left.paymentDate ?? '') || right.id - left.id);
+                    this.feePaymentPage = 1;
+                    this.feePaymentsLoading = false;
+                    this.feePaymentsError = '';
                     this.cdr.detectChanges();
                 },
 
@@ -1717,6 +2541,10 @@ receiptErrorMessage = '';
                     );
 
                     this.feePayments = [];
+                    this.feePaymentsLoading = false;
+                    this.feePaymentsError =
+                        error?.error?.message ||
+                        'Payment history is unavailable.';
                     this.cdr.detectChanges();
                 }
             });
@@ -1729,6 +2557,79 @@ receiptErrorMessage = '';
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         })}`;
+    }
+
+    displayStudentValue(value: string | null | undefined): string {
+        return this.hasStudentText(value) ? value : 'Not provided';
+    }
+
+    isCopyableEmail(value: string | null | undefined): boolean {
+        const email = typeof value === 'string' ? value.trim() : '';
+        return email.length > 0 && new FormControl(email, Validators.email).valid;
+    }
+
+    isCopyablePhone(value: string | null | undefined): boolean {
+        const phone = typeof value === 'string' ? value.trim() : '';
+        // The student form allows international phone text and only limits its length.
+        return phone.length > 0 && phone.length <= 20;
+    }
+
+    isCopyableAcademicIdentifier(value: string | null | undefined): boolean {
+        return this.hasStudentText(value);
+    }
+
+    async copyPersonalField(
+        label: 'Email address' | 'Primary phone' | 'Alternative phone',
+        value: string | null | undefined
+    ): Promise<void> {
+        const canCopy = label === 'Email address'
+            ? this.isCopyableEmail(value)
+            : this.isCopyablePhone(value);
+        const text = typeof value === 'string' ? value.trim() : '';
+
+        if (!canCopy || !text) {
+            return;
+        }
+
+        await this.copyWorkspaceText(label, text);
+    }
+
+    async copyAcademicIdentifier(
+        label: 'Roll number' | 'Enrollment number',
+        value: string | null | undefined
+    ): Promise<void> {
+        if (!this.hasStudentText(value) || typeof value !== 'string') {
+            return;
+        }
+
+        await this.copyWorkspaceText(label, value);
+    }
+
+    private hasStudentText(value: string | null | undefined): value is string {
+        return typeof value === 'string' && value.trim().length > 0;
+    }
+
+    private async copyWorkspaceText(label: string, value: string): Promise<void> {
+        if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+            this.feedbackService.show({
+                kind: 'error',
+                message: `Copying the ${label.toLowerCase()} is unavailable in this browser. Select it manually.`
+            });
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(value);
+            this.feedbackService.show({
+                kind: 'success',
+                message: `${label} copied to clipboard.`
+            });
+        } catch {
+            this.feedbackService.show({
+                kind: 'error',
+                message: `Unable to copy the ${label.toLowerCase()}. Select it manually.`
+            });
+        }
     }
 
     addPayment(): void {
@@ -1767,7 +2668,7 @@ receiptErrorMessage = '';
     }
 
     openAddPaymentPopup(): void {
-        if (!this.studentFee) {
+        if (!this.canAddPayment) {
             return;
         }
 
@@ -1786,8 +2687,12 @@ receiptErrorMessage = '';
 
     this.editPaymentType = payment.paymentType;
     this.editPaymentAmount = payment.amount;
+    this.editPaymentAmountInput = formatMoneyInput(payment.amount);
+    this.editPaymentAmountError = '';
     this.editDiscountType = payment.discountType;
     this.editDiscountValue = payment.discountValue;
+    this.editDiscountValueInput = formatMoneyInput(payment.discountValue);
+    this.editDiscountValueError = '';
     this.editPaymentMethod = payment.paymentMethod;
     this.editPaymentDate = payment.paymentDate;
     this.editPaymentNotes = payment.notes ?? '';
@@ -1862,23 +2767,60 @@ closePaymentEdit(): void {
   this.cdr.detectChanges();
 }
 
+onEditPaymentAmountChange(): void {
+  const parsed = parseMoneyInput(this.editPaymentAmountInput, 'Payment amount');
+  this.editPaymentAmount = parsed.value;
+  this.editPaymentAmountError = parsed.error ||
+    (parsed.value !== null && parsed.value <= 0
+      ? 'Payment amount must be greater than 0.'
+      : '');
+  this.onEditDiscountValueChange();
+  this.cdr.detectChanges();
+}
+
+onEditDiscountTypeChange(): void {
+  if (this.editDiscountType === 'NONE') {
+    this.editDiscountValue = 0;
+    this.editDiscountValueInput = '0.00';
+    this.editDiscountValueError = '';
+  } else {
+    this.editDiscountValueInput = formatMoneyInput(this.editDiscountValue ?? 0);
+    this.onEditDiscountValueChange();
+  }
+  this.cdr.detectChanges();
+}
+
+onEditDiscountValueChange(): void {
+  const parsed = parseDecimalInput(this.editDiscountValueInput, 'Discount value');
+  this.editDiscountValue = parsed.value;
+  this.editDiscountValueError = parsed.error;
+
+  if (!this.editDiscountValueError && parsed.value !== null) {
+    if (parsed.value < 0) this.editDiscountValueError = 'Discount value cannot be negative.';
+    if (this.editDiscountType === 'PERCENTAGE' && parsed.value > 100) {
+      this.editDiscountValueError = 'Percentage discount cannot exceed 100%.';
+    }
+    if (this.editDiscountType === 'FIXED_AMOUNT' && this.editPaymentAmount !== null &&
+        parsed.value > this.editPaymentAmount) {
+      this.editDiscountValueError = 'Fixed discount cannot exceed the payment amount.';
+    }
+  }
+  this.cdr.detectChanges();
+}
+
 savePaymentEdit(): void {
   if (!this.editingPayment || this.paymentSaving) return;
 
   this.paymentEditErrorMessage = '';
 
-  if (
-    this.editPaymentAmount === null ||
-    this.editPaymentAmount === undefined ||
-    Number.isNaN(Number(this.editPaymentAmount))
-  ) {
-    this.paymentEditErrorMessage = 'Payment amount is required.';
-    this.cdr.detectChanges();
-    return;
-  }
-
-  if (Number(this.editPaymentAmount) <= 0) {
-    this.paymentEditErrorMessage = 'Payment amount must be greater than 0.';
+  const parsedAmount = parseMoneyInput(this.editPaymentAmountInput, 'Payment amount');
+  this.editPaymentAmount = parsedAmount.value;
+  this.editPaymentAmountError = parsedAmount.error ||
+    (parsedAmount.value !== null && parsedAmount.value <= 0
+      ? 'Payment amount must be greater than 0.'
+      : '');
+  if (this.editPaymentAmountError || parsedAmount.value === null) {
+    this.paymentEditErrorMessage = this.editPaymentAmountError || 'Payment amount is required.';
     this.cdr.detectChanges();
     return;
   }
@@ -1895,16 +2837,18 @@ savePaymentEdit(): void {
     return;
   }
 
-  const discountValue = Number(this.editDiscountValue ?? 0);
+  const parsedDiscount = this.editDiscountType === 'NONE'
+    ? { value: 0, error: '' }
+    : parseDecimalInput(this.editDiscountValueInput, 'Discount value');
+  const discountValue = parsedDiscount.value;
+  this.editDiscountValue = discountValue;
+  this.editDiscountValueError = parsedDiscount.error ||
+    (discountValue !== null && discountValue < 0
+      ? 'Discount value cannot be negative.'
+      : '');
 
-  if (Number.isNaN(discountValue)) {
-    this.paymentEditErrorMessage = 'Discount value is required.';
-    this.cdr.detectChanges();
-    return;
-  }
-
-  if (discountValue < 0) {
-    this.paymentEditErrorMessage = 'Discount value cannot be negative.';
+  if (this.editDiscountValueError || discountValue === null) {
+    this.paymentEditErrorMessage = this.editDiscountValueError || 'Discount value is required.';
     this.cdr.detectChanges();
     return;
   }
@@ -1922,6 +2866,13 @@ savePaymentEdit(): void {
   ) {
     this.paymentEditErrorMessage =
       'Percentage discount cannot exceed 100%.';
+    this.cdr.detectChanges();
+    return;
+  }
+
+  if (this.editDiscountType === 'FIXED_AMOUNT' && discountValue > parsedAmount.value) {
+    this.editDiscountValueError = 'Fixed discount cannot exceed the payment amount.';
+    this.paymentEditErrorMessage = this.editDiscountValueError;
     this.cdr.detectChanges();
     return;
   }
@@ -1949,7 +2900,7 @@ savePaymentEdit(): void {
   const paymentId = this.editingPayment.id;
 
   const request = {
-    amount: Number(this.editPaymentAmount),
+    amount: parsedAmount.value,
     paymentDate: this.editPaymentDate,
     paymentMethod: this.editPaymentMethod,
     paymentType: this.editPaymentType,

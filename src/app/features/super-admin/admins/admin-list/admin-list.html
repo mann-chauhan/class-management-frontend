@@ -1,4 +1,4 @@
-<div class="admin-list-page">
+<div id="super-admin-admins-list" class="admin-list-page" tabindex="-1">
 
   <!-- PAGE HEADER -->
   <app-page-header
@@ -163,6 +163,7 @@
         <div class="table-container">
 
 <app-data-table
+  [focusIdPrefix]="'super-admin-admins'"
   [columns]="columns"
   [data]="paginatedAdmins"
   [loading]="loading"

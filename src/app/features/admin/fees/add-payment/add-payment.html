@@ -1,16 +1,18 @@
-<main class="page-shell">
+<main class="page-shell" [class.popup-mode]="popupMode">
 
   <!-- Page Header -->
+  @if (!popupMode) {
   <header class="page-header">
     <div>
       <h1>Add Payment</h1>
       <p>Record a payment for the student's fee.</p>
     </div>
   </header>
+  }
 
   <!-- Loading -->
   @if (loading) {
-    <section class="state-card">
+    <section class="state-card" role="status" aria-live="polite" aria-busy="true">
       <p>Loading student fee...</p>
     </section>
   }
@@ -23,12 +25,18 @@
         title="Payment form unavailable"
         [message]="errorMessage"
         announcementPriority="polite" />
+      @if (feeLoadFailed) {
+        <button type="button" class="btn-secondary payment-load-retry" [disabled]="loading" (click)="retryLoadStudentFee()">
+          Retry loading fee
+        </button>
+      }
     </section>
   }
 
   @if (!loading && studentFee) {
 
     <!-- Student + Fee Overview -->
+    @if (!popupMode) {
     <section class="fee-overview-card">
 
       <div class="student-info">
@@ -54,15 +62,17 @@
           [class.status-remaining]="studentFee.status === 'REMAINING'"
           [class.status-unpaid]="studentFee.status === 'UNPAID'"
         >
-          {{ studentFee.status }}
+          {{ feeStatusLabel }}
         </span>
       </div>
 
     </section>
+    }
 
-    @if (studentFee.remainingAmount > 0) {
+    @if (studentFee.status !== 'PAID' && studentFee.remainingAmount > 0) {
 
       <!-- Fee Summary -->
+      @if (!popupMode) {
       <section class="summary-card">
 
         <div class="card-header">
@@ -77,44 +87,56 @@
           <div class="summary-item">
             <span>Original Fee</span>
             <strong>
-              ₹{{ studentFee.originalAmount | number:'1.2-2' }}
+              ₹{{ formatAmount(studentFee.originalAmount) }}
             </strong>
           </div>
 
           <div class="summary-item">
             <span>Discount</span>
             <strong>
-              ₹{{ studentFee.discountAmount | number:'1.2-2' }}
+              ₹{{ formatAmount(studentFee.discountAmount) }}
             </strong>
           </div>
 
           <div class="summary-item">
             <span>Payable Amount</span>
             <strong>
-              ₹{{ studentFee.payableAmount | number:'1.2-2' }}
+              ₹{{ formatAmount(studentFee.payableAmount) }}
             </strong>
           </div>
 
           <div class="summary-item paid">
             <span>Already Paid</span>
             <strong>
-              ₹{{ studentFee.paidAmount | number:'1.2-2' }}
+              ₹{{ formatAmount(studentFee.paidAmount) }}
             </strong>
           </div>
 
           <div class="summary-item remaining">
             <span>Remaining</span>
             <strong>
-              ₹{{ remainingAmount | number:'1.2-2' }}
+              ₹{{ formatAmount(remainingAmount) }}
             </strong>
           </div>
 
         </div>
 
       </section>
+      }
+
+      <section class="payment-context" aria-label="Current fee position">
+        <div class="payment-context-value payment-context-value--paid">
+          <span>Already paid</span>
+          <strong>₹{{ formatAmount(paidAmount) }}</strong>
+        </div>
+        <div class="payment-context-value payment-context-value--remaining">
+          <span>Remaining balance</span>
+          <strong>₹{{ formatAmount(remainingAmount) }}</strong>
+        </div>
+      </section>
 
       <!-- Payment Form -->
-      <section class="form-card">
+      <section class="form-card" [attr.aria-busy]="saving ? 'true' : null">
 
         <div class="card-header">
           <div>
@@ -123,17 +145,20 @@
           </div>
         </div>
 
+        <div class="payment-form-layout">
+          <div class="payment-form-fields">
    <!-- Payment Discount -->
 <div class="form-group compact-group">
 
-  <label>Payment Discount</label>
+      <label id="payment-discount-label">Payment Discount</label>
 
-  <div class="compact-toggle discount-toggle">
+  <div class="compact-toggle discount-toggle" role="group" aria-labelledby="payment-discount-label">
 
     <button
       type="button"
       class="compact-toggle-button"
       [class.active]="discountType === 'NONE'"
+      [attr.aria-pressed]="discountType === 'NONE'"
       (click)="discountType = 'NONE'; onDiscountTypeChange()"
       [disabled]="saving"
     >
@@ -144,6 +169,7 @@
       type="button"
       class="compact-toggle-button"
       [class.active]="discountType === 'PERCENTAGE'"
+      [attr.aria-pressed]="discountType === 'PERCENTAGE'"
       (click)="discountType = 'PERCENTAGE'; onDiscountTypeChange()"
       [disabled]="saving"
     >
@@ -154,6 +180,7 @@
       type="button"
       class="compact-toggle-button"
       [class.active]="discountType === 'FIXED_AMOUNT'"
+      [attr.aria-pressed]="discountType === 'FIXED_AMOUNT'"
       (click)="discountType = 'FIXED_AMOUNT'; onDiscountTypeChange()"
       [disabled]="saving"
     >
@@ -189,22 +216,23 @@
 
       <input
         id="discountValue"
-        type="number"
-        min="0"
-        [max]="discountType === 'PERCENTAGE' ? 100 : paymentAmount"
-        step="0.01"
-        [(ngModel)]="discountValue"
-        (input)="onDiscountValueChange()"
+        type="text"
+        inputmode="decimal"
+        [attr.aria-invalid]="discountInputError ? 'true' : null"
+        [attr.aria-describedby]="discountInputError ? 'discountValue-error' : 'discountValue-help'"
+        [(ngModel)]="discountValueInput"
+        (ngModelChange)="onDiscountValueChange()"
         placeholder="Enter discount"
         [disabled]="saving"
       />
 
     </div>
 
-    <small>
-      Discount amount:
-      ₹{{ calculatedDiscountAmount | number:'1.2-2' }}
-    </small>
+    @if (discountInputError) {
+      <small id="discountValue-error" class="field-error" role="alert">{{ discountInputError }}</small>
+    } @else {
+      <small id="discountValue-help">Discount amount: ₹{{ formatAmount(calculatedDiscountAmount) }}</small>
+    }
 
   </div>
 
@@ -213,14 +241,15 @@
       <!-- Payment Type -->
 <div class="form-group compact-group">
 
-  <label>Payment Type</label>
+  <label id="payment-type-label">Payment Type</label>
 
-  <div class="compact-toggle payment-toggle">
+  <div class="compact-toggle payment-toggle" role="group" aria-labelledby="payment-type-label">
 
     <button
       type="button"
       class="compact-toggle-button"
       [class.active]="paymentType === 'INSTALLMENT'"
+      [attr.aria-pressed]="paymentType === 'INSTALLMENT'"
       (click)="paymentType = 'INSTALLMENT'; onPaymentTypeChange()"
       [disabled]="saving"
     >
@@ -231,6 +260,7 @@
       type="button"
       class="compact-toggle-button"
       [class.active]="paymentType === 'FULL_PAYMENT'"
+      [attr.aria-pressed]="paymentType === 'FULL_PAYMENT'"
       (click)="paymentType = 'FULL_PAYMENT'; onPaymentTypeChange()"
       [disabled]="saving"
     >
@@ -256,141 +286,109 @@
 
     <input
       id="paymentAmount"
-      type="number"
-      min="0.01"
-      [max]="remainingAmount"
-      step="0.01"
-      [(ngModel)]="amount"
-      (input)="onAmountChange()"
+      type="text"
+      inputmode="decimal"
+      [readOnly]="paymentType === 'FULL_PAYMENT'"
+      [attr.aria-invalid]="amountInputError ? 'true' : null"
+      [attr.aria-describedby]="amountInputError ? 'paymentAmount-error' : 'paymentAmount-help'"
+      [(ngModel)]="amountInput"
+      (ngModelChange)="onAmountChange()"
       placeholder="Enter amount"
       [disabled]="saving"
     />
 
   </div>
 
-  <small>
-    Maximum payable now:
-    ₹{{ remainingAmount | number:'1.2-2' }}
-  </small>
+  @if (amountInputError) {
+    <small id="paymentAmount-error" class="field-error" role="alert">{{ amountInputError }}</small>
+  } @else if (paymentType === 'INSTALLMENT') {
+    <small id="paymentAmount-help">Maximum payable now: ₹{{ formatAmount(remainingAmount) }}</small>
+  } @else {
+    <small id="paymentAmount-help">Calculated from the remaining balance and selected discount.</small>
+  }
 
 </div>
-
-</div>
-        <!-- Payment Result Preview -->
-        <div class="payment-preview">
-
-          <div class="preview-header">
-            <div>
-              <h3>Payment Summary</h3>
-              <p>See how this payment will affect the fee.</p>
-            </div>
-
-            @if (willBeFullyPaid) {
-              <span class="paid-preview-badge">
-                Fee will be fully paid
-              </span>
-            }
-          </div>
-
-          <div class="preview-grid">
-
-            <div class="preview-item">
-              <span>Remaining Before</span>
-              <strong>
-                ₹{{ remainingAmount | number:'1.2-2' }}
-              </strong>
-            </div>
-
-            <div class="preview-arrow">
-              →
-            </div>
-
-            <div class="preview-item payment">
-              <span>Payment</span>
-              <strong>
-                ₹{{ paymentAmount | number:'1.2-2' }}
-              </strong>
-            </div>
-
-            <div class="preview-arrow">
-              →
-            </div>
-
-            <div class="preview-item remaining-after">
-              <span>Remaining After</span>
-              <strong>
-                ₹{{ remainingAfterPayment | number:'1.2-2' }}
-              </strong>
-            </div>
-
-          </div>
-
-          <div class="preview-total">
-            <span>Total Paid After Payment</span>
-            <strong>
-              ₹{{ totalPaidAfterPayment | number:'1.2-2' }}
-            </strong>
-          </div>
-
         </div>
 
         <!-- Date + Method -->
         <div class="form-row">
-
           <div class="form-group">
-
-            <label for="paymentDate">
-              Payment Date
-            </label>
-
-            <input
-              id="paymentDate"
-              type="date"
-              [(ngModel)]="paymentDate"
-              [disabled]="saving"
-            />
-
+            <label for="paymentDate">Payment Date</label>
+            <input id="paymentDate" type="date" [(ngModel)]="paymentDate" [disabled]="saving" />
           </div>
-
           <div class="form-group">
-
-            <label for="paymentMethod">
-              Payment Method
-            </label>
-
-            <select
-              id="paymentMethod"
-              [(ngModel)]="paymentMethod"
-              [disabled]="saving"
-            >
+            <label for="paymentMethod">Payment Method</label>
+            <select id="paymentMethod" [(ngModel)]="paymentMethod" [disabled]="saving">
               <option value="CASH">Cash</option>
               <option value="UPI">UPI</option>
               <option value="BANK_TRANSFER">Bank Transfer</option>
               <option value="CARD">Card</option>
               <option value="CHEQUE">Cheque</option>
             </select>
-
           </div>
-
         </div>
 
-        <!-- Notes -->
         <div class="form-group">
-
           <div class="label-row">
             <label for="notes">Notes</label>
             <span>{{ notes.length }}/500</span>
           </div>
+          <textarea id="notes" rows="3" maxlength="500" [(ngModel)]="notes"
+            placeholder="Optional payment note" [disabled]="saving"></textarea>
+        </div>
+          </div>
 
-          <textarea
-            id="notes"
-            rows="4"
-            maxlength="500"
-            [(ngModel)]="notes"
-            placeholder="Optional payment note"
-            [disabled]="saving"
-          ></textarea>
+          <!-- Provisional Payment Result Preview -->
+          <section class="payment-preview" aria-live="polite" aria-label="Payment summary preview">
+            <div class="preview-header">
+              <div>
+                <h3>Payment Summary</h3>
+                <p>Projected amounts; this payment has not been recorded.</p>
+              </div>
+              <span class="preview-provisional-badge">Preview</span>
+            </div>
 
+            @if (isPaymentEntryValid) {
+              <dl class="preview-ledger">
+                <div class="preview-ledger-row">
+                  <dt>Previous balance</dt>
+                  <dd>₹{{ formatAmount(remainingAmount) }}</dd>
+                </div>
+                <div class="preview-ledger-row preview-ledger-row--payment">
+                  <dt>Current payment · amount received</dt>
+                  <dd>₹{{ formatAmount(amountCollected) }}</dd>
+                </div>
+                @if (calculatedDiscountAmount > 0) {
+                  <div class="preview-ledger-row preview-ledger-row--discount">
+                    <dt>Payment discount · not cash received</dt>
+                    <dd>₹{{ formatAmount(calculatedDiscountAmount) }}</dd>
+                  </div>
+                }
+              </dl>
+
+              <div class="preview-balance" [class.preview-balance--settled]="willBeFullyPaid">
+                <div class="preview-balance-copy">
+                  <span>Remaining balance after payment</span>
+                  <strong>₹{{ formatAmount(remainingAfterPayment) }}</strong>
+                  @if (willBeFullyPaid) {
+                    <p class="preview-balance-message preview-balance-message--settled">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#sidebar-icon-check-circle"></use></svg>
+                      Fee will be fully settled after this payment is recorded.
+                    </p>
+                  } @else {
+                    <p class="preview-balance-message">A balance will remain after this payment.</p>
+                  }
+                </div>
+              </div>
+
+              <dl class="preview-total">
+                <dt>Total paid after payment</dt>
+                <dd>₹{{ formatAmount(totalPaidAfterPayment) }}</dd>
+              </dl>
+            } @else {
+              <p class="preview-invalid">A valid payment amount and discount are required before projected totals can be shown.</p>
+            }
+          </section>
         </div>
 
         <!-- Error -->
@@ -433,12 +431,11 @@
             (click)="savePayment()"
             [disabled]="
               saving ||
-              !amount ||
-              amount <= 0 ||
-              exceedsRemainingAmount
+              !isPaymentEntryValid ||
+              pendingOperationNeedsReview
             "
           >
-            {{ saving ? 'Saving...' : 'Save Payment' }}
+            {{ saving ? 'Saving...' : (popupMode ? 'Record Payment' : 'Save Payment') }}
           </button>
 
         </div>

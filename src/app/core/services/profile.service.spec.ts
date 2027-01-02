@@ -3,11 +3,13 @@ import { of } from 'rxjs';
 
 import { TokenService } from '../auth/token.service';
 import { ApiService } from './api.service';
+import { ListNavigationContextService } from './list-navigation-context.service';
 import { ProfileResponse, ProfileService } from './profile.service';
 
 describe('ProfileService profile reuse', () => {
   let api: { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
   let tokenPayload: { sub: string; iat: number; role: string };
+  let listNavigationContext: { clear: ReturnType<typeof vi.fn> };
 
   const response: ProfileResponse = {
     success: true,
@@ -33,6 +35,7 @@ describe('ProfileService profile reuse', () => {
 
   beforeEach(async () => {
     tokenPayload = { sub: 'tara@example.com', iat: 100, role: 'ADMIN' };
+    listNavigationContext = { clear: vi.fn() };
     api = {
       get: vi.fn(() => of(response)),
       put: vi.fn(() => of(response))
@@ -42,6 +45,7 @@ describe('ProfileService profile reuse', () => {
       providers: [
         ProfileService,
         { provide: ApiService, useValue: api },
+        { provide: ListNavigationContextService, useValue: listNavigationContext },
         { provide: TokenService, useValue: { getPayload: vi.fn(() => tokenPayload) } }
       ]
     }).compileComponents();
@@ -79,5 +83,6 @@ describe('ProfileService profile reuse', () => {
 
     expect(api.get).toHaveBeenCalledTimes(2);
     expect(api.put).toHaveBeenCalledTimes(1);
+    expect(listNavigationContext.clear).toHaveBeenCalledTimes(1);
   });
 });

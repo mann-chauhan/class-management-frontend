@@ -101,6 +101,24 @@ export class MarksEntryComponent implements OnInit {
     return this.dirtyCandidateIds.size;
   }
 
+  get pageValidScoreCount(): number {
+    return this.marks.filter(mark =>
+      mark.markStatus === 'SCORED' && this.scoreError(mark) === ''
+    ).length;
+  }
+
+  get pageMissingScoreCount(): number {
+    return this.marks.filter(mark => mark.markStatus === 'PENDING').length;
+  }
+
+  get pageInvalidDraftCount(): number {
+    return this.marks.filter(mark =>
+      this.isDirty(mark.candidateId) &&
+      mark.markStatus === 'SCORED' &&
+      this.scoreError(mark) !== ''
+    ).length;
+  }
+
   get bulkActionLabel(): string {
     return this.bulkActionStatus
       ? this.statusLabel(this.bulkActionStatus)
@@ -237,6 +255,37 @@ export class MarksEntryComponent implements OnInit {
     return mark.markStatus === 'PENDING' || mark.markStatus === 'SCORED';
   }
 
+  scoreError(mark: ExamMark): string {
+    if (mark.markStatus !== 'SCORED') return '';
+    return this.scoreValidationMessage(mark.score);
+  }
+
+  onScoreEnter(event: Event): void {
+    if (!(event instanceof KeyboardEvent) || event.key !== 'Enter' ||
+        event.isComposing || event.keyCode === 229) return;
+
+    event.preventDefault();
+    const input = event.currentTarget as HTMLInputElement;
+    const candidateId = Number(input.dataset['candidateId']);
+    const mark = this.marks.find(item => item.candidateId === candidateId);
+    if (mark && this.scoreError(mark)) {
+      this.errorMessage = this.scoreError(mark);
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const table = input.closest('.table-scroll');
+    const inputs = Array.from(
+      table?.querySelectorAll<HTMLInputElement>('input.score-input:not(:disabled)') ?? []
+    );
+    const currentIndex = inputs.indexOf(input);
+    const nextInput = currentIndex >= 0 ? inputs[currentIndex + 1] : undefined;
+    if (nextInput) {
+      nextInput.focus();
+      nextInput.scrollIntoView?.({ block: 'nearest' });
+    }
+  }
+
   onScoreChange(mark: ExamMark, value: number | string | null): void {
     if (value === null || value === undefined || value === '') {
       mark.score = null;
@@ -356,12 +405,9 @@ export class MarksEntryComponent implements OnInit {
 
     for (const entry of entries) {
       if (entry.markStatus === 'SCORED') {
-        if (entry.score === null || !Number.isFinite(entry.score)) {
-          this.errorMessage = 'Enter a valid score for every scored student.';
-          return false;
-        }
-        if (entry.score < 0 || entry.score > this.exam.maximumMarks) {
-          this.errorMessage = `Scores must be between 0 and ${this.exam.maximumMarks}.`;
+        const scoreError = this.scoreValidationMessage(entry.score);
+        if (scoreError) {
+          this.errorMessage = scoreError;
           return false;
         }
       } else if (entry.score !== null) {
@@ -370,6 +416,22 @@ export class MarksEntryComponent implements OnInit {
       }
     }
     return true;
+  }
+
+  private scoreValidationMessage(score: number | null): string {
+    if (score === null || !Number.isFinite(score)) {
+      return 'Enter a valid score for every scored student.';
+    }
+    if (score < 0 || score > this.exam!.maximumMarks) {
+      return `Scores must be between 0 and ${this.exam!.maximumMarks}.`;
+    }
+    if (Math.abs(score * 100 - Math.round(score * 100)) > 1e-7) {
+      return 'Scores can have at most two decimal places.';
+    }
+    if (Math.trunc(score) > 999999) {
+      return 'Scores can have at most six digits before the decimal point.';
+    }
+    return '';
   }
 
   private closeBulkActionAfterSave(): void {

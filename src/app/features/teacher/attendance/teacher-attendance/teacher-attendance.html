@@ -1,4 +1,4 @@
-<div class="page">
+<div id="teacher-attendance-scroll" class="page">
 
   <!-- ==================== PAGE HEADER ==================== -->
 <div class="page-header">
@@ -15,7 +15,7 @@
         ATTENDANCE MANAGEMENT
       </span>
 
-      <h1>Attendance</h1>
+      <h1 id="teacher-attendance-heading" tabindex="-1">Attendance</h1>
 
       <p>
         Manage and monitor student attendance across your classes
@@ -182,6 +182,8 @@
     @if (!loading && attendance.length > 0) {
 
   <app-data-table
+  class="teacher-attendance-table"
+  [focusIdPrefix]="'teacher-attendance'"
   [columns]="columns"
   [data]="attendance"
   [loading]="loading"

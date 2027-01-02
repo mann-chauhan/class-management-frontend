@@ -316,15 +316,11 @@ tbody tr {
   transition: background-color 0.12s ease;
 
   &:nth-child(odd) {
-    background: #ffffff;
+    background: var(--cms-table-row-background);
   }
 
   &:nth-child(even) {
-    background: #f8fbff;
-  }
-
-  &:hover {
-    background: #eef6ff;
+    background: var(--cms-table-row-alternate-background);
   }
 
   &:last-child td {
@@ -1453,11 +1449,8 @@ tbody tr:last-child .action-menu-dropdown {
       background: #ffffff;
     }
 
-    tbody tr:nth-child(odd),
-    tbody tr:nth-child(even),
-    tbody tr:hover {
-      background: #ffffff;
-    }
+    tbody tr:nth-child(odd) { background: var(--cms-table-row-background); }
+    tbody tr:nth-child(even) { background: var(--cms-table-row-alternate-background); }
 
     td {
       min-width: 0;

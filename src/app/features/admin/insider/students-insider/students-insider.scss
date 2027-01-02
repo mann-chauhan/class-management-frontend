@@ -1591,15 +1591,11 @@
 }
 
 .table-wrapper tbody tr:nth-child(odd) {
-  background: #ffffff;
+  background: var(--cms-table-row-background);
 }
 
 .table-wrapper tbody tr:nth-child(even) {
-  background: #f8fbff;
-}
-
-.table-wrapper tbody tr:hover {
-  background: #eef6ff;
+  background: var(--cms-table-row-alternate-background);
 }
 
 /* =========================================================

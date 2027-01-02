@@ -28,6 +28,26 @@ import { PaginationComponent } from '../../../../shared/components/pagination/pa
 import { ConfirmationDialogComponent } from '../../../../shared/components/confirmation-dialog/confirmation-dialog.component';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import { Router } from '@angular/router';
+import {
+  ListNavigationContextService,
+  ListNavigationRestore
+} from '../../../../core/services/list-navigation-context.service';
+
+interface SuperAdminListNavigationState {
+  searchTerm: string;
+  statusFilter: 'ALL' | 'ACTIVE' | 'INACTIVE';
+  currentPage: number;
+  pageSize: number;
+}
+
+function isSuperAdminListNavigationState(value: unknown): value is SuperAdminListNavigationState {
+  if (!value || typeof value !== 'object') return false;
+  const state = value as Partial<SuperAdminListNavigationState>;
+  return typeof state.searchTerm === 'string' &&
+    (state.statusFilter === 'ALL' || state.statusFilter === 'ACTIVE' || state.statusFilter === 'INACTIVE') &&
+    Number.isSafeInteger(state.currentPage) && (state.currentPage ?? 0) > 0 &&
+    Number.isSafeInteger(state.pageSize) && (state.pageSize ?? 0) > 0 && (state.pageSize ?? 501) <= 500;
+}
 
 @Component({
   selector: 'app-admin-list',
@@ -53,6 +73,8 @@ export class AdminListComponent {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly router = inject(Router);
   private readonly feedbackService = inject(ActionFeedbackService);
+  private readonly listNavigationContext = inject(ListNavigationContextService);
+  private pendingNavigationRestore: ListNavigationRestore<SuperAdminListNavigationState> | null = null;
   admins: Admin[] = [];
 
 loading = true;
@@ -131,6 +153,13 @@ getRowActions(admin: Admin): TableAction[] {
      ========================================================= */
 
   ngOnInit(): void {
+    this.pendingNavigationRestore = this.listNavigationContext.restoreForReturn(
+      'super-admin-admins',
+      isSuperAdminListNavigationState
+    );
+    if (this.pendingNavigationRestore) {
+      Object.assign(this, this.pendingNavigationRestore.state);
+    }
     this.loadAdmins();
   }
 
@@ -151,14 +180,15 @@ getRowActions(admin: Admin): TableAction[] {
           this.loading = false;
 
           this.cdr.detectChanges();
+          this.restoreListNavigationPresentation();
         })
       )
       .subscribe({
 
         next: (response: ApiResponse<Admin[]>) => {
-          this.admins = response.data;
-
-          this.currentPage = 1;
+          this.admins = response.data ?? [];
+          const totalPages = Math.max(Math.ceil(this.filteredAdmins.length / this.pageSize), 1);
+          this.currentPage = Math.min(this.currentPage, totalPages);
         },
 
         error: () => {
@@ -317,12 +347,25 @@ getRowActions(admin: Admin): TableAction[] {
      ========================================================= */
 
 viewAdmin(id: number): void {
+  this.listNavigationContext.capture('super-admin-admins', {
+    searchTerm: this.searchTerm,
+    statusFilter: this.statusFilter,
+    currentPage: this.currentPage,
+    pageSize: this.pageSize
+  }, `super-admin-admins-action-trigger-${id}`, 'super-admin-admins-list');
   this.router.navigate([
     '/super-admin/admins',
     id,
     'details'
   ]);
 }
+
+  private restoreListNavigationPresentation(): void {
+    const context = this.pendingNavigationRestore;
+    if (!context) return;
+    this.pendingNavigationRestore = null;
+    this.listNavigationContext.restoreScrollAndFocus(context, 'super-admin-admins-list');
+  }
 
 
 editAdmin(id: number): void {

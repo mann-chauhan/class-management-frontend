@@ -64,6 +64,8 @@ export interface TableAction {
   type: string;
   danger?: boolean;
   icon?: string;
+  iconSymbol?: string;
+  tone?: 'primary' | 'success' | 'warning' | 'danger';
 }
 
 @Component({
@@ -84,6 +86,7 @@ export class DataTableComponent {
 
   @Input() actions: TableAction[] = [];
   @Input() rowActions?: (row: any) => TableAction[];
+  @Input() focusIdPrefix: string | null = null;
 
   @Input() showActions = false;
   @Input() enableSelection = false;

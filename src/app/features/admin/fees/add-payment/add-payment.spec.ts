@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { TokenService } from '../../../../core/auth/token.service';
@@ -9,7 +9,9 @@ import { ReceiptService } from '../services/receipt.service';
 import { AddPayment } from './add-payment';
 
 describe('AddPayment', () => {
+  let fixture: ComponentFixture<AddPayment>;
   let component: AddPayment;
+  let studentFeeService: { getById: ReturnType<typeof vi.fn> };
   let api: { post: ReturnType<typeof vi.fn> };
   let receiptService: { getByStudentFee: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
@@ -24,6 +26,7 @@ describe('AddPayment', () => {
     identitySubject = 'admin-user-1';
     role = 'ADMIN';
     api = { post: vi.fn() };
+    studentFeeService = { getById: vi.fn().mockReturnValue(of({ data: fee })) };
     receiptService = { getByStudentFee: vi.fn().mockReturnValue(of([])) };
     router = { navigate: vi.fn() };
     feedback = { show: vi.fn() };
@@ -32,7 +35,7 @@ describe('AddPayment', () => {
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' } } } },
         { provide: Router, useValue: router },
-        { provide: StudentFeeService, useValue: { getById: vi.fn().mockReturnValue(of({ data: fee })) } },
+        { provide: StudentFeeService, useValue: studentFeeService },
         { provide: ApiService, useValue: api },
         { provide: ReceiptService, useValue: receiptService },
         { provide: ActionFeedbackService, useValue: feedback },
@@ -42,7 +45,8 @@ describe('AddPayment', () => {
         } }
       ]
     });
-    component = TestBed.createComponent(AddPayment).componentInstance;
+    fixture = TestBed.createComponent(AddPayment);
+    component = fixture.componentInstance;
     component.studentFee = fee;
     component.amount = 100;
   });
@@ -60,6 +64,212 @@ describe('AddPayment', () => {
     component.savePayment();
     expect(component.showConfirmation).toBe(false);
     expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('offers a safe retry when the initial fee lookup fails', () => {
+    studentFeeService.getById
+      .mockReturnValueOnce(throwError(() => new Error('offline')))
+      .mockReturnValueOnce(of({ data: fee }));
+    component.studentFee = null;
+
+    fixture.detectChanges();
+
+    expect(component.feeLoadFailed).toBe(true);
+    const retry = fixture.nativeElement.querySelector('.payment-load-retry') as HTMLButtonElement;
+    expect(retry).not.toBeNull();
+    retry.click();
+    fixture.detectChanges();
+
+    expect(studentFeeService.getById).toHaveBeenCalledTimes(2);
+    expect(component.feeLoadFailed).toBe(false);
+    expect(component.studentFee).toEqual(fee);
+    expect(fixture.nativeElement.querySelector('.payment-load-retry')).toBeNull();
+  });
+
+  it('accepts exact rupees and paise while rejecting invalid, negative, over-precision and over-balance entries', () => {
+    component.amountInput = '125.45';
+    component.onAmountChange();
+    expect(component.amount).toBe(125.45);
+    expect(component.amountInputError).toBe('');
+
+    for (const input of ['', '-1', '1.234', '500.01', '12x']) {
+      component.amountInput = input;
+      component.onAmountChange();
+      expect(component.amountInputError).not.toBe('');
+      expect(component.isPaymentEntryValid).toBe(false);
+    }
+  });
+
+  it('keeps payment discount separate from cash received in the live summary', () => {
+    component.studentFee = { ...fee, paidAmount: 50 } as any;
+    component.paymentType = 'INSTALLMENT';
+    component.amountInput = '100.25';
+    component.onAmountChange();
+    component.discountType = 'FIXED_AMOUNT';
+    component.onDiscountTypeChange();
+    component.discountValueInput = '25.50';
+    component.onDiscountValueChange();
+
+    expect(component.amountCollected).toBe(100.25);
+    expect(component.calculatedDiscountAmount).toBe(25.5);
+    expect(component.feeReductionAmount).toBe(125.75);
+    expect(component.totalPaidAfterPayment).toBe(150.25);
+    expect(component.isPaymentEntryValid).toBe(true);
+  });
+
+  it('renders the validated summary as a vertical ledger and keeps discount outside total cash paid', () => {
+    component.popupMode = true;
+    fixture.detectChanges();
+    component.studentFee = {
+      ...fee,
+      payableAmount: 1000,
+      paidAmount: 150,
+      remainingAmount: 500,
+      status: 'REMAINING'
+    } as any;
+    component.paymentType = 'INSTALLMENT';
+    component.amount = 100;
+    component.amountInputError = '';
+    component.discountType = 'FIXED_AMOUNT';
+    component.discountValue = 25;
+    component.discountInputError = '';
+    fixture.changeDetectorRef.detectChanges();
+
+    const preview: HTMLElement = fixture.nativeElement.querySelector('.payment-preview');
+    expect(preview.textContent).toContain('Previous balance');
+    expect(preview.textContent).toContain('Current payment · amount received');
+    expect(preview.textContent).toContain('Payment discount · not cash received');
+    expect(preview.textContent).toContain('Remaining balance after payment');
+    expect(preview.textContent).toContain('Total paid after payment');
+    expect(preview.textContent).toContain('₹500.00');
+    expect(preview.textContent).toContain('₹100.00');
+    expect(preview.textContent).toContain('₹25.00');
+    expect(preview.textContent).toContain('₹375.00');
+    expect(preview.textContent).toContain('₹250.00');
+    expect(preview.querySelector('.preview-grid')).toBeNull();
+    expect(preview.querySelector('.preview-arrow')).toBeNull();
+    expect(component.totalPaidAfterPayment).toBe(250);
+    expect(component.feeReductionAmount).toBe(125);
+  });
+
+  it('shows valid zero balance as a provisional settlement and hides that message for invalid input', () => {
+    component.popupMode = true;
+    fixture.detectChanges();
+    component.studentFee = { ...fee, paidAmount: 200, remainingAmount: 500, status: 'REMAINING' } as any;
+    component.paymentType = 'FULL_PAYMENT';
+    component.amount = 475;
+    component.amountInputError = '';
+    component.discountType = 'FIXED_AMOUNT';
+    component.discountValue = 25;
+    component.discountInputError = '';
+    fixture.changeDetectorRef.detectChanges();
+
+    const preview: HTMLElement = fixture.nativeElement.querySelector('.payment-preview');
+    expect(component.isPaymentEntryValid).toBe(true);
+    expect(preview.querySelector('.preview-balance--settled')).not.toBeNull();
+    expect(preview.querySelector('.preview-balance-copy > strong')?.textContent?.trim()).toBe('₹0.00');
+    expect(preview.querySelector('.preview-balance-message--settled')?.textContent)
+      .toContain('Fee will be fully settled after this payment is recorded');
+    expect(preview.querySelector('.preview-balance-message--settled svg use')?.getAttribute('href'))
+      .toBe('#sidebar-icon-check-circle');
+
+    component.amountInputError = 'Payment amount is invalid.';
+    fixture.changeDetectorRef.detectChanges();
+    expect(component.isPaymentEntryValid).toBe(false);
+    expect(preview.querySelector('.preview-balance--settled')).toBeNull();
+    expect(preview.querySelector('.preview-invalid')?.textContent)
+      .toContain('valid payment amount and discount');
+    expect(preview.textContent).not.toContain('Fee will be fully settled');
+  });
+
+  it('keeps Record Payment disabled for invalid or pending-review states and while saving', () => {
+    component.popupMode = true;
+    fixture.detectChanges();
+    component.amount = null;
+    fixture.changeDetectorRef.detectChanges();
+    let recordButton = fixture.nativeElement.querySelector('.form-actions .btn-primary') as HTMLButtonElement;
+    expect(recordButton.disabled).toBe(true);
+
+    component.amount = 100;
+    component.amountInputError = '';
+    component.pendingOperationNeedsReview = true;
+    fixture.changeDetectorRef.detectChanges();
+    recordButton = fixture.nativeElement.querySelector('.form-actions .btn-primary') as HTMLButtonElement;
+    expect(recordButton.disabled).toBe(true);
+
+    component.pendingOperationNeedsReview = false;
+    component.saving = true;
+    fixture.changeDetectorRef.detectChanges();
+    recordButton = fixture.nativeElement.querySelector('.form-actions .btn-primary') as HTMLButtonElement;
+    expect(recordButton.disabled).toBe(true);
+    expect((fixture.nativeElement.querySelector('.form-actions .btn-secondary') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('switches full-payment and installment amounts without retaining stale entry text', () => {
+    component.studentFee = { ...fee, remainingAmount: 500 } as any;
+    component.amountInput = '125.00';
+    component.onAmountChange();
+
+    component.paymentType = 'FULL_PAYMENT';
+    component.onPaymentTypeChange();
+    expect(component.amount).toBe(500);
+    expect(component.amountInput).toBe('500.00');
+
+    component.paymentType = 'INSTALLMENT';
+    component.onPaymentTypeChange();
+    expect(component.amount).toBeNull();
+    expect(component.amountInput).toBe('');
+
+    component.amountInput = '500.00';
+    component.onAmountChange();
+    expect(component.isPaymentEntryValid).toBe(false);
+    expect(component.discountInputError).toContain('Use Full Payment');
+
+    component.paymentType = 'FULL_PAYMENT';
+    component.onPaymentTypeChange();
+    expect(component.discountInputError).toBe('');
+    expect(component.isPaymentEntryValid).toBe(true);
+  });
+
+  it('reuses the existing full-payment discount calculation when switching discount types', () => {
+    component.studentFee = { ...fee, remainingAmount: 1100 } as any;
+    component.paymentType = 'FULL_PAYMENT';
+    component.amount = 1100;
+    component.amountInput = '1100.00';
+
+    component.discountType = 'PERCENTAGE';
+    component.onDiscountTypeChange();
+    component.discountValueInput = '10';
+    component.onDiscountValueChange();
+    expect(component.amount).toBe(1000);
+    expect(component.calculatedDiscountAmount).toBe(100);
+    expect(component.isPaymentEntryValid).toBe(true);
+
+    component.discountType = 'NONE';
+    component.onDiscountTypeChange();
+    expect(component.discountValue).toBe(0);
+    expect(component.amount).toBe(1100);
+    expect(component.calculatedDiscountAmount).toBe(0);
+    expect(component.isPaymentEntryValid).toBe(true);
+  });
+
+  it('does not open confirmation for invalid text input', () => {
+    component.amountInput = 'not money';
+    component.onAmountChange();
+    component.savePayment();
+
+    expect(component.showConfirmation).toBe(false);
+    expect(component.errorMessage).toContain('valid payment amount');
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('does not accept a fee marked Paid even when its remaining field is inconsistent', () => {
+    component.studentFee = { ...fee, status: 'PAID', remainingAmount: 10 } as any;
+    component.amount = 5;
+    component.savePayment();
+
+    expect(component.showConfirmation).toBe(false);
+    expect(component.errorMessage).toContain('already fully paid');
   });
 
   it('records payment only after confirmation and toasts in route mode', () => {

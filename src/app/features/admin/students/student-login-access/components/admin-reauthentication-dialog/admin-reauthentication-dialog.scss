@@ -151,7 +151,19 @@ label {
 }
 
 @media (max-width: 520px) {
+  .reauth-overlay {
+    padding: 16px;
+  }
+
   .reauth-dialog {
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 22px;
+  }
+
+  .reauth-actions button {
+    min-height: 44px;
   }
 }

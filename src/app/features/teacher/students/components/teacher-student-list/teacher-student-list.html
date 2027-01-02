@@ -10,7 +10,7 @@
           STUDENT MANAGEMENT
         </span>
 
-        <h1>Students</h1>
+      <h1 id="teacher-students-heading" tabindex="-1">Students</h1>
 
         <p>
           Manage and monitor students in your academic management system
@@ -47,7 +47,9 @@
   <div class="feedback-with-action">
     <app-inline-feedback kind="error" title="Unable to load students" [message]="studentListError"
       announcementPriority="polite"></app-inline-feedback>
-    <button type="button" (click)="loadStudents()">Retry students</button>
+    <button type="button" (click)="loadStudents()">
+      {{ lifecycleVerificationRequired ? 'Reload student list' : 'Retry students' }}
+    </button>
   </div>
   }
 
@@ -86,7 +88,7 @@
       [showAction]="!!searchTerm" actionLabel="Clear Search" (actionClick)="clearSearch()"></app-empty-state>
     } @else {
     <div class="table-wrapper">
-      <table>
+      <table class="cms-data-table">
         <thead>
           <tr>
             <th>Student</th>
@@ -142,7 +144,7 @@
             </td>
 
             <td>
-              @if (student.isActive !== null) {
+              @if (student.isActive === true || student.isActive === false) {
               <app-status-badge [label]="student.isActive ? 'Active' : 'Inactive'"
                 [variant]="student.isActive ? 'success' : 'danger'"></app-status-badge>
               } @else {
@@ -153,7 +155,7 @@
             <td>
               <div class="action-menu">
 
-                <button type="button" class="action-menu-trigger" title="Actions" aria-label="Student actions"
+                <button type="button" class="action-menu-trigger" [id]="'teacher-student-actions-' + student.studentId" title="Actions" aria-label="Student actions"
                   (click)="toggleActionMenu(student.studentId, $event)">
                   <span>⋮</span>
                 </button>
@@ -171,7 +173,7 @@
                   </button>
                   }
 
-                  @if (canUpdateStudentStatus()) {
+                  @if (canUpdateStudentStatus() && (student.isActive === true || student.isActive === false)) {
                   <button type="button" class="action-menu-item" (click)="openStatusChange(student); closeActionMenu()">
                     {{ student.isActive ? 'Deactivate' : 'Activate' }}
                   </button>
@@ -318,8 +320,8 @@
 }
 
 <app-confirmation-dialog [visible]="showConfirmationDialog" [title]="confirmationTitle" [message]="confirmationMessage"
-  [confirmLabel]="confirmationConfirmLabel" [danger]="pendingAction === 'delete'" [busy]="confirmationBusy"
-  [busyLabel]="pendingAction === 'delete' ? 'Deleting...' : 'Updating...'" (confirmed)="confirmAction()"
+  [confirmLabel]="confirmationConfirmLabel" [danger]="confirmationTone === 'danger'" [tone]="confirmationTone"
+  [busy]="confirmationBusy" [busyLabel]="confirmationConfirmLabel" (confirmed)="confirmAction()"
   (cancelled)="cancelConfirmation()">
   @if (confirmationError) {
   <app-inline-feedback kind="error" title="Action failed" [message]="confirmationError"

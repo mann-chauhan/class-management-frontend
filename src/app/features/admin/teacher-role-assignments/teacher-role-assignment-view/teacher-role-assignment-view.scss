@@ -704,16 +704,14 @@
 @media (max-width: 700px) {
 
   .assignment-view-page {
-    height: calc(100vh - 60px);
-
-    padding: 18px;
-    padding-bottom: 70px;
+    height: calc(100dvh - 60px);
+    padding: 12px 10px 24px;
   }
 
   .page-header {
     flex-direction: column;
-
-    gap: 15px;
+    gap: 10px;
+    margin-bottom: 14px;
   }
 
   .page-header .secondary-button {
@@ -732,6 +730,7 @@
 
   .info-grid {
     grid-template-columns: 1fr;
+    gap: 0;
   }
 
   .info-item:nth-child(odd) {
@@ -748,26 +747,35 @@
 
   .scope-content {
     align-items: flex-start;
-
     flex-direction: column;
-
-    gap: 10px;
+    gap: 6px;
   }
 
   .scope-section {
     align-items: flex-start;
+    min-width: 0;
   }
 
   .scope-section strong {
     white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .scope-item {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
   }
 
   .page-actions {
     flex-direction: column-reverse;
+    gap: 8px;
+    padding: 12px;
   }
 
   .page-actions button {
     width: 100%;
+    min-height: 44px;
   }
 
 
@@ -780,11 +788,11 @@
   }
 
   :host-context(.assignment-drawer) .section {
-    padding: 16px 14px;
+    padding: 12px 10px;
   }
 
   :host-context(.assignment-drawer) .page-actions {
-    padding: 13px 14px;
+    padding: 10px;
   }
 
   :host-context(.assignment-drawer) .error-banner {
@@ -804,7 +812,7 @@
 @media (max-width: 420px) {
 
   .assignment-view-page {
-    padding: 16px 12px 24px;
+    padding: 10px 10px 20px;
   }
 
   .assignment-header {
@@ -823,7 +831,7 @@
   }
 
   .section {
-    padding: 18px 14px;
+    padding: 12px 10px;
   }
 
   .section-header {
@@ -832,8 +840,8 @@
 
   .scope-item {
     align-items: flex-start;
-
-    padding: 12px;
+    gap: 8px;
+    padding: 10px;
   }
 
   .scope-number {
@@ -843,8 +851,8 @@
 
   .page-actions {
     flex-direction: column-reverse;
-
-    padding: 16px;
+    gap: 8px;
+    padding: 10px;
   }
 
   .page-actions button {
@@ -861,11 +869,11 @@
   }
 
   :host-context(.assignment-drawer) .section {
-    padding: 14px 12px;
+    padding: 10px;
   }
 
   :host-context(.assignment-drawer) .page-actions {
-    padding: 12px;
+    padding: 10px;
   }
 
   :host-context(.assignment-drawer) .error-banner {

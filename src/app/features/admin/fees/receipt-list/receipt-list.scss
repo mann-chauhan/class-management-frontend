@@ -110,15 +110,17 @@ tbody tr {
 }
 
 tbody tr:nth-child(odd) {
-  background: #ffffff;
+  background: var(--cms-table-row-background);
 }
 
 tbody tr:nth-child(even) {
-  background: #f8fbff;
+  background: var(--cms-table-row-alternate-background);
 }
 
-tbody tr:hover {
-  background: #eef6ff;
+@media (hover: hover) and (pointer: fine) {
+  tbody tr:hover {
+    background: var(--cms-table-row-hover-background);
+  }
 }
 /* =========================
    RECEIPT

@@ -74,6 +74,27 @@ describe('AssignmentList', () => {
     ]);
   });
 
+  it('offers a safe retry for a failed assignment-list request', () => {
+    assignmentService.getAssignments
+      .mockReturnValueOnce(throwError(() => new Error('offline')))
+      .mockReturnValueOnce(of({ data: [assignment()] }));
+
+    component.loadAssignments();
+    fixture.detectChanges();
+
+    expect(component.loadFailed).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Unable to load assignments');
+    const retry = fixture.nativeElement.querySelector('.assignment-retry-button') as HTMLButtonElement;
+    expect(retry).not.toBeNull();
+    retry.click();
+    fixture.detectChanges();
+
+    expect(assignmentService.getAssignments).toHaveBeenCalledTimes(3);
+    expect(component.loadFailed).toBe(false);
+    expect(component.assignments).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.assignment-retry-button')).toBeNull();
+  });
+
   it('keeps confirmation behavior and does not call delete when cancelled', () => {
     const row = component.assignments[0];
 

@@ -10,6 +10,7 @@ import { SectionService } from '../../academic/classes/section.service';
 import { FeeStructureService } from '../../fees/services/fee-structure.service';
 import {
   StudentImportResolutionIssue,
+  StudentImportValidationResponse,
   StudentService
 } from '../services/student.service';
 import { StudentImportComponent } from './student-import';
@@ -359,5 +360,58 @@ describe('StudentImportComponent MAP candidate pagination', () => {
     expect(component.importing).toBe(false);
     expect(fixture.nativeElement.textContent)
       .toContain('The server could not confirm the import result.');
+  });
+
+  it('paginates large validation error lists and resets the page when the file changes', () => {
+    const errors = Array.from({ length: 23 }, (_, index) => ({
+      rowNumber: index + 2,
+      field: 'Student Name',
+      message: `Issue ${index + 1}`
+    }));
+    const resolutionIssue = {
+      masterDataType: 'SCHOOL' as const,
+      sourceValue: 'North Campus',
+      affectedRowCount: 2,
+      academicYear: null,
+      className: null
+    };
+    component.selectedFile = new File(['xlsx'], 'students.xlsx');
+    component.resolutionIssues = [resolutionIssue];
+    component.setResolutionDecision(resolutionIssue, 'CREATE');
+    component.validationResult = {
+      totalRows: 23,
+      validRows: 0,
+      errorRows: 23,
+      errors,
+      preview: {
+        branches: [],
+        boardMedia: [],
+        schools: [],
+        academicYears: [],
+        classes: [],
+        sections: [],
+        feeStructures: [],
+        resolutionIssues: [resolutionIssue]
+      }
+    } satisfies StudentImportValidationResponse;
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.row-error')).toHaveLength(10);
+    expect(fixture.nativeElement.querySelector('app-pagination')).not.toBeNull();
+    expect(component.visibleValidationErrors[0].rowNumber).toBe(2);
+
+    component.onValidationErrorPageChange(3);
+    fixture.componentRef.changeDetectorRef.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.row-error')).toHaveLength(3);
+    expect(component.visibleValidationErrors[0].rowNumber).toBe(22);
+    expect(fixture.nativeElement.textContent).toContain('21');
+    expect(fixture.nativeElement.textContent).toContain('23');
+    expect(component.getResolutionDecision(resolutionIssue)?.action).toBe('CREATE');
+
+    component.selectFile(new File(['new xlsx'], 'replacement.xlsx'));
+    expect(component.validationErrorPage).toBe(0);
+    expect(component.validationResult).toBeNull();
+    expect(component.getResolutionDecision(resolutionIssue)).toBeNull();
   });
 });

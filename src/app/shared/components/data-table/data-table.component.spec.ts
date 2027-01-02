@@ -38,8 +38,89 @@ describe('DataTableComponent calendar date formatting', () => {
     fixture.componentInstance.data = [{ attendanceDate: '2026-10-16' }];
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.querySelector('table.cms-data-table')).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('16 Oct 2026');
     expect(fixture.nativeElement.textContent).not.toContain('5:30');
+  });
+
+  it('marks the empty table row so it is excluded from data striping', () => {
+    const fixture = TestBed.createComponent(DataTableComponent);
+    fixture.componentInstance.columns = [{ key: 'name', label: 'Name' }];
+    fixture.detectChanges();
+
+    const table = fixture.nativeElement.querySelector('table.cms-data-table') as HTMLTableElement;
+    expect(table).not.toBeNull();
+    expect(table.querySelector('tbody > tr.cms-table-empty-row')).not.toBeNull();
+  });
+
+  it('announces loading and uses record-neutral selection labels', async () => {
+    const fixture = TestBed.createComponent(DataTableComponent);
+    fixture.componentInstance.columns = [{ key: 'name', label: 'Name' }];
+    fixture.componentRef.setInput('enableSelection', true);
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+
+    const loading = fixture.nativeElement.querySelector('.table-loading') as HTMLElement;
+    expect(loading.getAttribute('role')).toBe('status');
+    expect(loading.getAttribute('aria-live')).toBe('polite');
+    expect(loading.getAttribute('aria-busy')).toBe('true');
+
+    fixture.componentRef.setInput('loading', false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const selectAll = fixture.nativeElement.querySelector('.selection-header input') as HTMLInputElement;
+    expect(selectAll.getAttribute('aria-label')).toBe('Select all visible rows');
+  });
+
+  it('gives section icon actions names that identify the section and action', () => {
+    const fixture = TestBed.createComponent(DataTableComponent);
+    fixture.componentInstance.columns = [{ key: 'sections', label: 'Sections', type: 'sections' }];
+    fixture.componentInstance.data = [{ sections: [{ id: 1, name: 'Blue' }] }];
+    fixture.detectChanges();
+
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('.section-chip button')) as HTMLButtonElement[];
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Edit section Blue',
+      'Delete section Blue'
+    ]);
+  });
+
+  it('marks selected records and their accessible row state when selection is enabled', async () => {
+    const fixture = TestBed.createComponent(DataTableComponent);
+    fixture.componentInstance.columns = [{ key: 'name', label: 'Name' }];
+    fixture.componentInstance.data = [{ id: 1, name: 'Asha' }, { id: 2, name: 'Ravi' }];
+    fixture.componentInstance.enableSelection = true;
+    fixture.componentInstance.selectedRowIds = [2];
+    fixture.detectChanges();
+
+    const rows = Array.from(fixture.nativeElement.querySelectorAll('tbody > tr')) as HTMLTableRowElement[];
+    expect(rows[0].classList.contains('row-selected')).toBe(false);
+    expect(rows[0].hasAttribute('aria-selected')).toBe(false);
+    expect(rows[1].classList.contains('row-selected')).toBe(true);
+    expect(rows[1].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('renders opt-in SVG action symbols and semantic row action tones', () => {
+    const fixture = TestBed.createComponent(DataTableComponent);
+    const component = fixture.componentInstance;
+    component.columns = [{ key: 'name', label: 'Name' }];
+    component.data = [{ id: 1, name: 'Asha', isActive: false }];
+    component.showActions = true;
+    component.rowActions = row => [{
+      label: row.isActive ? 'Deactivate Student' : 'Activate Student',
+      type: 'status',
+      iconSymbol: row.isActive ? 'user-minus' : 'user-check',
+      tone: row.isActive ? 'warning' : 'success'
+    }];
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('.action-menu-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const action = fixture.nativeElement.querySelector('.action-menu-item') as HTMLButtonElement;
+    expect(action.textContent).toContain('Activate Student');
+    expect(action.classList.contains('action-menu-item--success')).toBe(true);
+    expect(action.querySelector('svg use')?.getAttribute('href')).toBe('#sidebar-icon-user-check');
   });
 });
 

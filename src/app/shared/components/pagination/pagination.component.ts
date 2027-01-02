@@ -16,6 +16,8 @@ export class PaginationComponent {
 
   @Input() maxVisiblePages = 5;
 
+  @Input() itemLabel = '';
+
   @Output() pageChange = new EventEmitter<number>();
 
   get totalPages(): number {

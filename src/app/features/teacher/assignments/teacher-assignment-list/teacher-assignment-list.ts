@@ -63,6 +63,8 @@ export class TeacherAssignmentList implements OnInit {
 
   errorMessage = '';
 
+  loadFailed = false;
+
   search = '';
   pendingDelete: Assignment | null = null;
   deletingId: number | null = null;
@@ -144,6 +146,7 @@ columns: TableColumn[] = [
     this.loading = true;
 
     this.errorMessage = '';
+    this.loadFailed = false;
 
     this.cdr.detectChanges();
 
@@ -160,6 +163,7 @@ columns: TableColumn[] = [
           this.applySearch();
 
           this.loading = false;
+          this.loadFailed = false;
 
           this.cdr.detectChanges();
 
@@ -178,6 +182,7 @@ columns: TableColumn[] = [
           this.errorMessage =
             error?.error?.message ||
             'Failed to load assignments. Please try again.';
+          this.loadFailed = true;
 
           this.loading = false;
 

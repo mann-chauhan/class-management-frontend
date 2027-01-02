@@ -1,727 +1,264 @@
-<div class="academic-workspace">
-
-  <!-- ===================================================== -->
-  <!-- HEADER -->
-  <!-- ===================================================== -->
-
-  <div class="workspace-header">
-
-    <div class="workspace-header-content">
-
-      <div class="workspace-title-area">
-
-        <div class="workspace-title-image">
-          <img src="/assets/images/academics.png" alt="Academic Management" />
-        </div>
-
-        <div class="workspace-title-content">
-
-          <span class="workspace-eyebrow">
-            ACADEMIC MANAGEMENT
-          </span>
-
-          <h1>Academic Management</h1>
-
-          <p>
-            Manage your academic structure, schools, classes,
-            sections and subjects from one workspace.
-          </p>
-
-        </div>
-
-      </div>
-
+<main class="academic-workspace">
+  <header class="workspace-header">
+    <div class="workspace-title-image">
+      <img src="/assets/images/academics.png" alt="Academic Management" />
     </div>
+    <div class="workspace-title-content">
+      <span class="workspace-eyebrow">ACADEMIC MANAGEMENT</span>
+      <h1>Academic Management</h1>
+      <p>Manage your academic structure, schools, classes, sections and subjects from one workspace.</p>
+    </div>
+  </header>
 
-  </div>
-
-
-  <!-- ===================================================== -->
-  <!-- TABS -->
-  <!-- ===================================================== -->
-
-  <div class="workspace-tabs">
-
-    <button type="button" [class.active]="activeTab === 'overview'" (click)="setActiveTab('overview')">
-      Academic Overview
-    </button>
-
-    <button type="button" [class.active]="activeTab === 'password-management'"
-      (click)="setActiveTab('password-management')">
-      Password Management
-    </button>
-
-    <button type="button" [class.active]="activeTab === 'student-login-access'"
-      (click)="setActiveTab('student-login-access')">
-      Student Login Access
-    </button>
-
-    <button type="button" [class.active]="activeTab === 'academic-years'" (click)="setActiveTab('academic-years')">
-      Academic Years
-    </button>
-
-    <button type="button" [class.active]="activeTab === 'schools'" (click)="setActiveTab('schools')">
-      Schools
-    </button>
-
-    <button type="button" [class.active]="activeTab === 'branches'" (click)="setActiveTab('branches')">
-      Branches
-    </button>
-
-    <button type="button" [class.active]="activeTab === 'board-medium'" (click)="setActiveTab('board-medium')">
-      Board / Medium
-    </button>
-
-    <button type="button" [class.active]="activeTab === 'classes'" (click)="setActiveTab('classes')">
-      Classes
-    </button>
-
-    <button type="button" [class.active]="activeTab === 'subjects'" (click)="setActiveTab('subjects')">
-      Subjects
-    </button>
-
-  </div>
-
-
-  <!-- ===================================================== -->
-  <!-- CONTENT -->
-  <!-- ===================================================== -->
+  <nav class="workspace-tabs" aria-label="Academic Management">
+    <div class="workspace-tab-group" role="group" aria-label="Academic areas">
+      @for (tab of managementTabs; track tab.id) {
+        <button
+          type="button"
+          class="workspace-tab"
+          [class.active]="activeTab === tab.id"
+          [attr.aria-pressed]="activeTab === tab.id"
+          [attr.data-academic-tab]="tab.id"
+          (click)="setActiveTab(tab.id)">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><use [attr.href]="'#sidebar-icon-' + tab.icon"></use></svg>
+          <span>{{ tab.label }}</span>
+        </button>
+      }
+    </div>
+    <span class="workspace-tab-divider" aria-hidden="true"></span>
+    <div class="workspace-tab-group workspace-security-tabs" role="group" aria-label="Security settings">
+      @for (tab of securityTabs; track tab.id) {
+        <button
+          type="button"
+          class="workspace-tab"
+          [class.active]="activeTab === tab.id"
+          [attr.aria-pressed]="activeTab === tab.id"
+          [attr.data-academic-tab]="tab.id"
+          (click)="setActiveTab(tab.id)">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><use [attr.href]="'#sidebar-icon-' + tab.icon"></use></svg>
+          <span>{{ tab.label }}</span>
+        </button>
+      }
+    </div>
+  </nav>
 
   <div class="workspace-content">
-
-
-    <!-- =================================================== -->
-    <!-- LOADING -->
-    <!-- =================================================== -->
-
     @if (loading && activeTab === 'overview') {
-
-    <div class="overview-loading">
-
-      <div class="loading-spinner"></div>
-
-      <p>
-        Loading academic overview...
-      </p>
-
-    </div>
-
+      <div class="overview-loading" role="status" aria-live="polite">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <p>Loading academic overview...</p>
+      </div>
     }
 
-
-    <!-- =================================================== -->
-    <!-- ERROR -->
-    <!-- =================================================== -->
-
-    @if (
-    errorMessage &&
-    !loading &&
-    activeTab === 'overview'
-    ) {
-
-    <div class="overview-error">
-
-      <div class="error-icon">
-        !
-      </div>
-
-      <div>
-
-        <strong>
-          Unable to load some academic information
-        </strong>
-
-        <p>
-          {{ errorMessage }}
-        </p>
-
-      </div>
-
-    </div>
-
-    }
-
-
-    <!-- =================================================== -->
-    <!-- OVERVIEW -->
-    <!-- =================================================== -->
-
-    @if (
-    activeTab === 'overview' &&
-    !loading &&
-    academicData
-    ) {
-
-    <div class="overview-section">
-
-
-      <!-- =============================================== -->
-      <!-- CURRENT ACADEMIC YEAR -->
-      <!-- =============================================== -->
-
-      <div class="current-year-card">
-
-        <div class="current-year-icon">
-          ▣
+    @if (errorMessage && !loading && activeTab === 'overview') {
+      <div class="overview-error" role="alert">
+        <span class="error-icon" aria-hidden="true">!</span>
+        <div>
+          <strong>Unable to load academic overview</strong>
+          <p>{{ errorMessage }}</p>
         </div>
+      </div>
+    }
 
-        <div class="current-year-content">
-
-          <span class="current-year-label">
-            CURRENT ACADEMIC YEAR
+    @if (activeTab === 'overview' && !loading && academicData) {
+      <section class="overview-section" aria-label="Academic overview">
+        <section class="current-year-card" aria-labelledby="current-year-title">
+          <div class="current-year-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><use href="#sidebar-icon-calendar-check"></use></svg>
+          </div>
+          <div class="current-year-content">
+            <span class="current-year-label">CURRENT ACADEMIC YEAR</span>
+            <h2 id="current-year-title">{{ academicData.currentAcademicYear || 'Not set' }}</h2>
+          </div>
+          <span class="current-year-status" [class.not-set]="!academicData.currentAcademicYear">
+            {{ academicData.currentAcademicYear ? 'Current' : 'Not set' }}
           </span>
-
-          <h2>
-            {{ academicData.currentAcademicYear || 'Not set' }}
-          </h2>
-
-          <p>
-            The currently active academic year for your
-            academic structure.
-          </p>
-
-        </div>
-
-        <div class="current-year-status">
-          <span>
-            Current
-          </span>
-        </div>
-
-      </div>
-
-
-      <!-- =============================================== -->
-      <!-- STATISTICS -->
-      <!-- =============================================== -->
-
-      <div class="statistics-grid">
-
-
-        <!-- Academic Years -->
-
-        <button type="button" class="stat-card" (click)="setActiveTab('academic-years')">
-
-          <div class="stat-card-top">
-
-            <div class="stat-icon">
-              ◫
-            </div>
-
-            <span class="stat-arrow">
-              →
-            </span>
-
-          </div>
-
-          <div class="stat-value">
-            {{ academicData.totalAcademicYears }}
-          </div>
-
-          <div class="stat-label">
-            Academic Years
-          </div>
-
-        </button>
-
-
-        <!-- Classes -->
-
-        <button type="button" class="stat-card" (click)="setActiveTab('classes')">
-
-          <div class="stat-card-top">
-
-            <div class="stat-icon">
-              ▤
-            </div>
-
-            <span class="stat-arrow">
-              →
-            </span>
-
-          </div>
-
-          <div class="stat-value">
-            {{ academicData.totalClasses }}
-          </div>
-
-          <div class="stat-label">
-            Classes
-          </div>
-
-        </button>
-
-
-        <!-- Sections -->
-
-        <button type="button" class="stat-card">
-
-          <div class="stat-card-top">
-
-            <div class="stat-icon">
-              ▥
-            </div>
-
-          </div>
-
-          <div class="stat-value">
-            {{ academicData.totalSections }}
-          </div>
-
-          <div class="stat-label">
-            Sections
-          </div>
-
-        </button>
-
-
-        <!-- Subjects -->
-
-        <button type="button" class="stat-card" (click)="setActiveTab('subjects')">
-
-          <div class="stat-card-top">
-
-            <div class="stat-icon">
-              ▦
-            </div>
-
-            <span class="stat-arrow">
-              →
-            </span>
-
-          </div>
-
-          <div class="stat-value">
-            {{ academicData.totalSubjects }}
-          </div>
-
-          <div class="stat-label">
-            Subjects
-          </div>
-
-        </button>
-
-
-        <!-- Schools -->
-
-        <button type="button" class="stat-card" (click)="setActiveTab('schools')">
-
-          <div class="stat-card-top">
-
-            <div class="stat-icon">
-              ▧
-            </div>
-
-            <span class="stat-arrow">
-              →
-            </span>
-
-          </div>
-
-          <div class="stat-value">
-            {{ schools.length }}
-          </div>
-
-          <div class="stat-label">
-            Schools
-          </div>
-
-        </button>
-
-      </div>
-
-
-      <!-- =============================================== -->
-      <!-- ACADEMIC STRUCTURE -->
-      <!-- =============================================== -->
-
-      <section class="overview-panel">
-
-        <div class="panel-header">
-
-          <div>
-
-            <span class="panel-eyebrow">
-              ACADEMIC STRUCTURE
-            </span>
-
-            <h2>
-              Classes, Sections & Subjects
-            </h2>
-
-            <p>
-              View how your academic structure is organised.
-            </p>
-
-          </div>
-
-          <button type="button" class="panel-action" (click)="setActiveTab('classes')">
-            Manage Classes →
+          <button type="button" class="secondary-action" (click)="setActiveTab('academic-years')">
+            Manage academic years
+            <span aria-hidden="true">→</span>
           </button>
+        </section>
 
-        </div>
+        <section class="statistics-grid" aria-label="Academic structure totals">
+          <button type="button" class="stat-card" (click)="setActiveTab('academic-years')">
+            <span class="stat-icon icon-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-calendar-check"></use></svg></span>
+            <span class="stat-value">{{ academicData.totalAcademicYears }}</span>
+            <span class="stat-label">Academic years</span>
+            <span class="stat-scope">Across the workspace</span>
+          </button>
+          <button type="button" class="stat-card" (click)="setActiveTab('classes')">
+            <span class="stat-icon icon-indigo" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-graduation-cap"></use></svg></span>
+            <span class="stat-value">{{ academicData.totalClasses }}</span>
+            <span class="stat-label">Classes</span>
+            <span class="stat-scope">Across academic years</span>
+          </button>
+          <div class="stat-card stat-card-static">
+            <span class="stat-icon icon-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-presentation"></use></svg></span>
+            <span class="stat-value">{{ academicData.totalSections }}</span>
+            <span class="stat-label">Sections</span>
+            <span class="stat-scope">Across academic years</span>
+          </div>
+          <button type="button" class="stat-card" (click)="setActiveTab('subjects')">
+            <span class="stat-icon icon-purple" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-notebook"></use></svg></span>
+            <span class="stat-value">{{ academicData.totalSubjects }}</span>
+            <span class="stat-label">Subjects</span>
+            <span class="stat-scope">Across academic years</span>
+          </button>
+          <button type="button" class="stat-card" (click)="setActiveTab('schools')">
+            <span class="stat-icon icon-green" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-school"></use></svg></span>
+            <span class="stat-value">{{ schoolCountLabel }}</span>
+            <span class="stat-label">Schools</span>
+            <span class="stat-scope">All source schools</span>
+          </button>
+        </section>
 
+        <section class="overview-panel" aria-labelledby="structure-title">
+          <div class="panel-header">
+            <div>
+              <span class="panel-eyebrow">ACADEMIC STRUCTURE</span>
+              <h2 id="structure-title">Classes, sections and subjects</h2>
+              <p>Class details for the current academic year. Totals above include all academic years.</p>
+            </div>
+            <button type="button" class="panel-action" (click)="setActiveTab('classes')">Manage classes <span aria-hidden="true">→</span></button>
+          </div>
 
-        @if (hasClasses) {
-
-        <div class="class-structure-list">
-
-          @for (
-          classItem of classes;
-          track classItem.id
-          ) {
-
-          <div class="class-structure-card">
-
-
-            <!-- CLASS HEADER -->
-
-            <div class="class-header">
-
+          @if (!academicData.currentAcademicYear) {
+            <div class="empty-panel">
+              <span class="empty-panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-calendar-check"></use></svg></span>
               <div>
-
-                <h3>
-                  {{ classItem.name }}
-                </h3>
-
-                <span>
-                  {{ classItem.sectionCount }}
-                  {{
-                  classItem.sectionCount === 1
-                  ? 'Section'
-                  : 'Sections'
-                  }}
-
-                  ·
-
-                  {{ classItem.subjectCount }}
-                  {{
-                  classItem.subjectCount === 1
-                  ? 'Subject'
-                  : 'Subjects'
-                  }}
-                </span>
-
+                <h3>Set a current academic year</h3>
+                <p>Choose the current year to preview its classes, sections and subjects.</p>
               </div>
-
+              <button type="button" class="secondary-action" (click)="setActiveTab('academic-years')">Manage academic years <span aria-hidden="true">→</span></button>
             </div>
-
-
-            <!-- CLASS DETAILS -->
-
-            <div class="class-details">
-
-
-              <!-- SECTIONS -->
-
-              <div class="detail-group">
-
-                <div class="detail-title">
-                  <span class="detail-dot"></span>
-                  Sections
-                </div>
-
-                @if (classItem.sections.length) {
-
-                <div class="tag-list">
-
-                  @for (
-                  section of classItem.sections;
-                  track section.id
-                  ) {
-
-                  <span class="tag">
-                    {{ section.name }}
-                  </span>
-
-                  }
-
-                </div>
-
-                } @else {
-
-                <span class="empty-detail">
-                  No sections
-                </span>
-
-                }
-
-              </div>
-
-
-              <!-- SUBJECTS -->
-
-              <div class="detail-group">
-
-                <div class="detail-title">
-                  <span class="detail-dot"></span>
-                  Subjects
-                </div>
-
-                @if (classItem.subjects.length) {
-
-                <div class="tag-list">
-
-                  @for (
-                  subject of classItem.subjects;
-                  track subject.id
-                  ) {
-
-                  <span class="tag">
-                    {{ subject.name }}
-
-                    @if (subject.code) {
-                    <small>
-                      {{ subject.code }}
-                    </small>
-                    }
-
-                  </span>
-
-                  }
-
-                </div>
-
-                } @else {
-
-                <span class="empty-detail">
-                  No subjects
-                </span>
-
-                }
-
-              </div>
-
-            </div>
-
-          </div>
-
-          }
-
-        </div>
-
-        } @else {
-
-        <div class="empty-panel">
-
-          <div class="empty-panel-icon">
-            ▤
-          </div>
-
-          <h3>
-            No classes configured
-          </h3>
-
-          <p>
-            Create your first class to build the academic
-            structure.
-          </p>
-
-          <button type="button" (click)="setActiveTab('classes')">
-            Manage Classes
-          </button>
-
-        </div>
-
-        }
-
-      </section>
-
-
-      <!-- =============================================== -->
-      <!-- SCHOOLS -->
-      <!-- =============================================== -->
-
-      <section class="overview-panel">
-
-        <div class="panel-header">
-
-          <div>
-
-            <span class="panel-eyebrow">
-              SOURCE SCHOOLS
-            </span>
-
-            <h2>
-              Schools
-            </h2>
-
-            <p>
-              Schools from which students are enrolled.
-            </p>
-
-          </div>
-
-          <button type="button" class="panel-action" (click)="setActiveTab('schools')">
-            Manage Schools →
-          </button>
-
-        </div>
-
-
-        @if (hasSchools) {
-
-        <div class="schools-grid">
-
-          @for (
-          school of schools;
-          track school.id
-          ) {
-
-          <div class="school-card">
-
-            <div class="school-card-main">
-
-              <div class="school-icon">
-                ▧
-              </div>
-
+          } @else if (classes.length === 0) {
+            <div class="empty-panel">
+              <span class="empty-panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-graduation-cap"></use></svg></span>
               <div>
-
-                <h3>
-                  {{ school.name }}
-                </h3>
-
-                @if (school.code) {
-
-                <span class="school-code">
-                  {{ school.code }}
-                </span>
-
-                }
-
+                <h3>No classes in {{ academicData.currentAcademicYear }}</h3>
+                <p>Classes from other academic years are included in the totals above.</p>
               </div>
-
+              <button type="button" class="secondary-action" (click)="setActiveTab('classes')">Manage classes <span aria-hidden="true">→</span></button>
             </div>
-
-
-            <div class="school-status" [class.inactive]="!school.isActive">
-
-              <span></span>
-
-              {{
-              school.isActive
-              ? 'Active'
-              : 'Inactive'
-              }}
-
+          } @else {
+            <div class="class-structure-list">
+              @for (classItem of visibleClasses; track classItem.id) {
+                <article class="class-structure-card">
+                  <header class="class-header">
+                    <span class="class-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-graduation-cap"></use></svg></span>
+                    <div class="class-heading">
+                      <h3>{{ classItem.name }}</h3>
+                      <span>{{ classItem.sectionCount }} {{ classItem.sectionCount === 1 ? 'section' : 'sections' }} <span aria-hidden="true">·</span> {{ classItem.subjectCount }} {{ classItem.subjectCount === 1 ? 'subject' : 'subjects' }}</span>
+                    </div>
+                  </header>
+                  <div class="class-details">
+                    <section class="detail-group" [attr.aria-label]="'Sections for ' + classItem.name">
+                      <h4><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#sidebar-icon-presentation"></use></svg>Sections <span>{{ classItem.sections.length }}</span></h4>
+                      @if (classItem.sections.length) {
+                        <div class="tag-list">
+                          @for (section of visibleSections(classItem); track section.id) { <span class="tag">{{ section.name }}</span> }
+                        </div>
+                        @if (hiddenSections(classItem) > 0) {
+                          <button type="button" class="more-link" [attr.aria-expanded]="expandedSections.has(classItem.id)" (click)="toggleSections(classItem.id)">
+                            {{ expandedSections.has(classItem.id) ? 'Show less' : '+' + hiddenSections(classItem) + ' more' }}
+                          </button>
+                        }
+                      } @else { <p class="empty-detail">No sections</p> }
+                    </section>
+                    <section class="detail-group" [attr.aria-label]="'Subjects for ' + classItem.name">
+                      <h4><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#sidebar-icon-notebook"></use></svg>Subjects <span>{{ classItem.subjects.length }}</span></h4>
+                      @if (classItem.subjects.length) {
+                        <div class="tag-list">
+                          @for (subject of visibleSubjects(classItem); track subject.id) {
+                            <span class="tag">{{ subject.name }}@if (subject.code) { <small>{{ subject.code }}</small> }</span>
+                          }
+                        </div>
+                        @if (hiddenSubjects(classItem) > 0) {
+                          <button type="button" class="more-link" [attr.aria-expanded]="expandedSubjects.has(classItem.id)" (click)="toggleSubjects(classItem.id)">
+                            {{ expandedSubjects.has(classItem.id) ? 'Show less' : '+' + hiddenSubjects(classItem) + ' more' }}
+                          </button>
+                        }
+                      } @else { <p class="empty-detail">No subjects</p> }
+                    </section>
+                  </div>
+                </article>
+              }
             </div>
-
-          </div>
-
+            @if (hiddenClassCount > 0) {
+              <div class="collection-more">
+                <span>Showing {{ visibleClasses.length }} of {{ classes.length }} current-year classes</span>
+                <button type="button" class="more-link" [attr.aria-expanded]="expandedClasses" (click)="expandedClasses = !expandedClasses">
+                  {{ expandedClasses ? 'Show fewer classes' : '+' + hiddenClassCount + ' more classes' }}
+                </button>
+              </div>
+            }
           }
+        </section>
 
-        </div>
-
-        } @else {
-
-        <div class="empty-panel">
-
-          <div class="empty-panel-icon">
-            ▧
+        <section class="overview-panel" aria-labelledby="schools-title">
+          <div class="panel-header">
+            <div>
+              <span class="panel-eyebrow">SOURCE SCHOOLS</span>
+              <h2 id="schools-title">Schools</h2>
+              <p>Schools from which students are enrolled.</p>
+            </div>
+            <button type="button" class="panel-action" (click)="setActiveTab('schools')">Manage schools <span aria-hidden="true">→</span></button>
           </div>
 
-          <h3>
-            No schools configured
-          </h3>
-
-          <p>
-            Add schools to identify where your students
-            come from.
-          </p>
-
-          <button type="button" (click)="setActiveTab('schools')">
-            Manage Schools
-          </button>
-
-        </div>
-
-        }
-
+          @if (schoolsLoading) {
+            <div class="inline-status" role="status" aria-live="polite">Loading schools…</div>
+          } @else if (schoolsError) {
+            <div class="inline-error" role="alert">
+              <span>{{ schoolsError }}</span>
+              <button type="button" class="more-link" (click)="retrySchools()">Retry</button>
+            </div>
+          } @else if (!hasSchools && schoolsLoaded && schoolTotalElements === 0) {
+            <div class="empty-panel">
+              <span class="empty-panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-school"></use></svg></span>
+              <div><h3>No schools configured</h3><p>Add schools to identify where your students come from.</p></div>
+              <button type="button" class="secondary-action" (click)="setActiveTab('schools')">Manage schools <span aria-hidden="true">→</span></button>
+            </div>
+          } @else if (hasSchools) {
+            <div class="schools-grid">
+              @for (school of schoolPreview; track school.id) {
+                <article class="school-card">
+                  <span class="school-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#sidebar-icon-school"></use></svg></span>
+                  <div class="school-card-main">
+                    <h3>{{ school.name }}</h3>
+                    @if (school.code) { <span class="school-code">{{ school.code }}</span> }
+                  </div>
+                  <span class="school-status" [class.inactive]="!school.isActive">
+                    <span class="status-dot" aria-hidden="true"></span>{{ school.isActive ? 'Active' : 'Inactive' }}
+                  </span>
+                </article>
+              }
+            </div>
+            @if (schoolTotalElements !== null && schoolTotalElements > schoolPreview.length) {
+              <div class="collection-more">
+                <span>{{ schoolPreviewLabel }}</span>
+                <button type="button" class="more-link" (click)="setActiveTab('schools')">View all schools <span aria-hidden="true">→</span></button>
+              </div>
+            }
+          }
+        </section>
       </section>
-
-
-    </div>
-
     }
 
-
-    <!-- =================================================== -->
-    <!-- ACADEMIC YEARS -->
-    <!-- =================================================== -->
-
-    @if (activeTab === 'academic-years') {
-
-    <app-academic-years></app-academic-years>
-
-    }
-
-
-    <!-- =================================================== -->
-    <!-- SCHOOLS -->
-    <!-- =================================================== -->
-
-    @if (activeTab === 'schools') {
-
-    <app-school></app-school>
-
-    }
-
-    <!-- Branches -->
-    @if (activeTab === 'branches') {
-    <app-branch></app-branch>
-    }
-
-    <!-- Board / Medium -->
-    @if (activeTab === 'board-medium') {
-    <app-board-medium></app-board-medium>
-    }
-
-    <!-- =================================================== -->
-    <!-- CLASSES -->
-    <!-- =================================================== -->
-
-    @if (activeTab === 'classes') {
-
-    <app-classes></app-classes>
-
-    }
-
-
-    <!-- =================================================== -->
-    <!-- SUBJECTS -->
-    <!-- =================================================== -->
-
-    @if (activeTab === 'subjects') {
-
-    <app-subjects></app-subjects>
-
-    }
-
-    @if (activeTab === 'password-management') {
-
-    <app-password-management></app-password-management>
-
-    }
-
+    @if (activeTab === 'academic-years') { <app-academic-years></app-academic-years> }
+    @if (activeTab === 'schools') { <app-school></app-school> }
+    @if (activeTab === 'branches') { <app-branch></app-branch> }
+    @if (activeTab === 'board-medium') { <app-board-medium></app-board-medium> }
+    @if (activeTab === 'classes') { <app-classes></app-classes> }
+    @if (activeTab === 'subjects') { <app-subjects></app-subjects> }
+    @if (activeTab === 'password-management') { <app-password-management></app-password-management> }
     @if (activeTab === 'student-login-access') {
-
       @defer (when activeTab === 'student-login-access') {
         <app-student-login-access-management></app-student-login-access-management>
       } @placeholder {
-        <div class="overview-loading" role="status" aria-live="polite">
-          <div class="loading-spinner"></div>
-          <p>Loading Student Login Access...</p>
-        </div>
+        <div class="overview-loading" role="status" aria-live="polite"><div class="loading-spinner" aria-hidden="true"></div><p>Loading Student Login Access...</p></div>
       } @loading (minimum 100ms) {
-        <div class="overview-loading" role="status" aria-live="polite">
-          <div class="loading-spinner"></div>
-          <p>Loading Student Login Access...</p>
-        </div>
+        <div class="overview-loading" role="status" aria-live="polite"><div class="loading-spinner" aria-hidden="true"></div><p>Loading Student Login Access...</p></div>
       }
-
     }
-
   </div>
-
-</div>
+</main>

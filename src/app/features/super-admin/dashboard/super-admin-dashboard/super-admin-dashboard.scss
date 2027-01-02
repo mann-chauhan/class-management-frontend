@@ -499,7 +499,7 @@
 .organization-table th {
   padding: 10px 12px;
   border-bottom: 1px solid #e2e8f0;
-  background: #f8fbff;
+  background: var(--cms-table-header-background);
   color: #64748b;
   font-size: 9px;
   font-weight: 750;
@@ -517,11 +517,13 @@
 }
 
 .organization-table tbody tr:nth-child(even) td {
-  background: #f8fbff;
+  background: var(--cms-table-row-alternate-background);
 }
 
-.organization-table tbody tr:hover td {
-  background: #eef6ff;
+@media (hover: hover) and (pointer: fine) {
+  .organization-table tbody tr:hover td {
+    background: var(--cms-table-row-hover-background);
+  }
 }
 
 .organization-name {
@@ -971,6 +973,10 @@
     padding: 14px;
   }
 
+  .dashboard-header {
+    margin-bottom: 14px;
+  }
+
   .header-content {
     align-items: stretch;
     flex-direction: column;
@@ -981,7 +987,9 @@
   }
 
   .refresh-button {
-    width: 100%;
+    width: auto;
+    min-height: 44px;
+    align-self: flex-start;
   }
 
   .kpi-grid {
@@ -1040,16 +1048,30 @@
 
 @media (max-width: 420px) {
 
+  .super-admin-dashboard {
+    padding: 10px;
+  }
+
   .kpi-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .kpi-card {
     min-height: auto;
+    padding: 10px;
+  }
+
+  .kpi-top {
+    gap: 6px;
+  }
+
+  .kpi-value {
+    font-size: clamp(18px, 5vw, 20px);
   }
 
   .loading-kpis {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
 }

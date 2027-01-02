@@ -23,6 +23,7 @@ import { ReceiptService } from '../services/receipt.service';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import { InlineFeedbackComponent } from '../../../../shared/components/inline-feedback/inline-feedback.component';
 import { TokenService } from '../../../../core/auth/token.service';
+import { formatMoneyInput, parseDecimalInput, parseMoneyInput } from '../utils/money-input';
 
 interface PaymentRequest {
   studentFeeId: number;
@@ -73,6 +74,10 @@ export class AddPayment implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly feedbackService = inject(ActionFeedbackService);
   private readonly tokenService = inject(TokenService);
+  private readonly moneyFormatter = new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 
   studentFee: StudentFee | null = null;
 
@@ -82,12 +87,16 @@ export class AddPayment implements OnInit {
 
   discountType = 'NONE';
   discountValue: number | null = 0;
+  discountValueInput = '0.00';
+  discountInputError = '';
 
   // --------------------------------------------------
   // PAYMENT
   // --------------------------------------------------
 
   amount: number | null = null;
+  amountInput = '';
+  amountInputError = '';
   paymentDate = new Date().toISOString().split('T')[0];
   paymentMethod = 'CASH';
   paymentType = 'INSTALLMENT';
@@ -100,6 +109,7 @@ export class AddPayment implements OnInit {
   loading = true;
   saving = false;
   errorMessage = '';
+  feeLoadFailed = false;
 
   private pendingOperation: PendingPaymentOperation | null = null;
   private pendingOperationCorrupt = false;
@@ -124,6 +134,10 @@ export class AddPayment implements OnInit {
 
   private loadStudentFee(id: number): void {
 
+    this.loading = true;
+    this.errorMessage = '';
+    this.feeLoadFailed = false;
+
     this.studentFeeService.getById(id).subscribe({
 
       next: (response: any) => {
@@ -132,6 +146,7 @@ export class AddPayment implements OnInit {
           response?.data ?? response;
 
         this.loading = false;
+        this.feeLoadFailed = false;
 
         if (!this.studentFee) {
 
@@ -151,13 +166,16 @@ export class AddPayment implements OnInit {
          */
         this.discountType = 'NONE';
         this.discountValue = 0;
+        this.discountValueInput = '0.00';
+        this.discountInputError = '';
 
-        if (this.remainingAmount <= 0) {
+        if (this.studentFee.status === 'PAID' || this.remainingAmount <= 0) {
 
           this.errorMessage =
             'This student fee is already fully paid.';
 
           this.amount = null;
+          this.amountInput = '';
 
           this.cdr.detectChanges();
           return;
@@ -167,6 +185,7 @@ export class AddPayment implements OnInit {
          * Default payment to the current remaining amount.
          */
         this.amount = this.remainingAmount;
+        this.amountInput = formatMoneyInput(this.amount);
 
         /*
          * Since the default amount clears the fee,
@@ -187,10 +206,22 @@ export class AddPayment implements OnInit {
           'Failed to load student fee.';
 
         this.loading = false;
+        this.feeLoadFailed = true;
 
         this.cdr.detectChanges();
       }
     });
+  }
+
+  retryLoadStudentFee(): void {
+    if (this.loading) return;
+
+    const id = this.popupMode
+      ? this.studentFeeId
+      : Number(this.route.snapshot.paramMap.get('id'));
+    if (!id || id <= 0) return;
+
+    this.loadStudentFee(id);
   }
 
   // ==================================================
@@ -206,6 +237,20 @@ export class AddPayment implements OnInit {
     return this.roundMoney(
       Number(this.studentFee.remainingAmount ?? 0)
     );
+  }
+
+  get feeStatusLabel(): string {
+    const labels: Record<string, string> = {
+      PAID: 'Paid',
+      REMAINING: 'Remaining',
+      UNPAID: 'Unpaid'
+    };
+    return labels[this.studentFee?.status ?? ''] ?? this.studentFee?.status ?? 'Unknown';
+  }
+
+  formatAmount(value: number | null | undefined): string {
+    const amount = Number(value ?? 0);
+    return this.moneyFormatter.format(Number.isFinite(amount) ? amount : 0);
   }
 
   // ==================================================
@@ -324,9 +369,32 @@ export class AddPayment implements OnInit {
     );
   }
 
+  get isPaymentEntryValid(): boolean {
+    const discountValue = Number(this.discountValue ?? 0);
+    const discountIsValid = Number.isFinite(discountValue) &&
+      discountValue >= 0 &&
+      (this.discountType !== 'PERCENTAGE' || discountValue <= 100) &&
+      (this.discountType !== 'FIXED_AMOUNT' || discountValue <= this.paymentAmount) &&
+      (this.discountType !== 'NONE' || discountValue === 0);
+    const paymentTypeIsValid =
+      (this.paymentType !== 'FULL_PAYMENT' || this.feeReductionAmount === this.remainingAmount) &&
+      (this.paymentType !== 'INSTALLMENT' || this.feeReductionAmount !== this.remainingAmount);
+
+    return this.amount !== null &&
+      this.amount !== undefined &&
+      Number.isFinite(this.amount) &&
+      this.amount > 0 &&
+      discountIsValid &&
+      paymentTypeIsValid &&
+      !this.amountInputError &&
+      !this.discountInputError &&
+      !this.exceedsRemainingAmount;
+  }
+
   get willBeFullyPaid(): boolean {
 
     return (
+      this.isPaymentEntryValid &&
       this.feeReductionAmount > 0 &&
       this.remainingAfterPayment === 0
     );
@@ -350,6 +418,10 @@ export class AddPayment implements OnInit {
 
     if (this.discountType === 'NONE') {
       this.discountValue = 0;
+      this.discountValueInput = '0.00';
+      this.discountInputError = '';
+    } else {
+      this.discountValueInput = formatMoneyInput(this.discountValue ?? 0);
     }
 
     if (
@@ -359,17 +431,14 @@ export class AddPayment implements OnInit {
       this.discountValue = 0;
     }
 
-    this.discountValue =
-      this.roundMoney(
-        Number(this.discountValue)
-      );
+    if (this.discountType !== 'NONE') this.onDiscountValueChange();
 
     /*
      * Full Payment automatically uses the
      * maximum amount that can be applied after
      * considering the discount.
      */
-    if (this.paymentType === 'FULL_PAYMENT') {
+    if (this.paymentType === 'FULL_PAYMENT' && !this.discountInputError) {
       this.updateFullPaymentAmount();
     }
 
@@ -380,20 +449,33 @@ export class AddPayment implements OnInit {
 
     this.errorMessage = '';
 
-    if (
-      this.discountValue === null ||
-      this.discountValue === undefined
-    ) {
-      this.discountValue = 0;
+    const parsed = parseDecimalInput(this.discountValueInput, 'Discount');
+    this.discountInputError = parsed.error;
+    this.discountValue = parsed.value;
+
+    if (!parsed.error && parsed.value !== null) {
+      if (this.discountType === 'PERCENTAGE' && parsed.value > 100) {
+        this.discountInputError = 'Percentage discount cannot exceed 100%.';
+      } else if (this.discountType === 'FIXED_AMOUNT' && parsed.value > this.paymentAmount) {
+        this.discountInputError = 'Fixed discount cannot exceed the payment amount.';
+      }
+
     }
 
-    this.discountValue =
-      this.roundMoney(
-        Number(this.discountValue)
-      );
-
-    if (this.paymentType === 'FULL_PAYMENT') {
+    if (!this.discountInputError && this.paymentType === 'FULL_PAYMENT') {
       this.updateFullPaymentAmount();
+    }
+
+    if (!this.discountInputError && this.discountType === 'FIXED_AMOUNT' &&
+        parsed.value !== null && parsed.value > this.paymentAmount) {
+      this.discountInputError = 'Fixed discount cannot exceed the payment amount.';
+    }
+
+    if (!this.discountInputError && this.feeReductionAmount > this.remainingAmount) {
+      this.discountInputError = 'Payment amount plus discount cannot exceed the remaining balance.';
+    } else if (!this.discountInputError && this.paymentType === 'INSTALLMENT' &&
+        this.feeReductionAmount === this.remainingAmount) {
+      this.discountInputError = 'Use Full Payment when the payment clears the complete remaining balance.';
     }
 
     this.cdr.detectChanges();
@@ -409,11 +491,14 @@ export class AddPayment implements OnInit {
 
     if (this.paymentType === 'FULL_PAYMENT') {
 
-      this.updateFullPaymentAmount();
+      this.onDiscountValueChange();
 
     } else {
 
       this.amount = null;
+      this.amountInput = '';
+      this.amountInputError = '';
+      this.onDiscountValueChange();
     }
 
     this.cdr.detectChanges();
@@ -422,26 +507,18 @@ export class AddPayment implements OnInit {
   onAmountChange(): void {
     this.errorMessage = '';
 
-    if (this.amount === null || this.amount === undefined) {
-      this.cdr.detectChanges();
-      return;
+    const parsed = parseMoneyInput(this.amountInput, 'Payment amount');
+    this.amountInputError = parsed.error;
+    this.amount = parsed.value;
+    if (!parsed.error && parsed.value !== null) {
+      if (parsed.value <= 0) {
+        this.amountInputError = 'Payment amount must be greater than ₹0.';
+      } else if (parsed.value > this.remainingAmount) {
+        this.amountInputError = 'Payment amount cannot exceed the remaining balance.';
+      }
     }
 
-    const value = Number(this.amount);
-
-    if (Number.isNaN(value)) {
-      this.amount = null;
-      this.cdr.detectChanges();
-      return;
-    }
-
-    if (value <= 0) {
-      this.amount = value;
-    } else if (value > this.remainingAmount) {
-      this.amount = this.remainingAmount;
-    } else {
-      this.amount = this.roundMoney(value);
-    }
+    this.onDiscountValueChange();
 
     this.cdr.detectChanges();
   }
@@ -461,6 +538,7 @@ export class AddPayment implements OnInit {
     if (this.discountType === 'NONE') {
 
       this.amount = this.remainingAmount;
+      this.amountInput = formatMoneyInput(this.amount);
       return;
     }
 
@@ -477,6 +555,7 @@ export class AddPayment implements OnInit {
           this.remainingAmount - discount
         )
       );
+      this.amountInput = formatMoneyInput(this.amount);
 
       return;
     }
@@ -491,6 +570,7 @@ export class AddPayment implements OnInit {
       if (percentage >= 100) {
 
         this.amount = 0;
+        this.amountInput = formatMoneyInput(this.amount);
         return;
       }
 
@@ -498,6 +578,7 @@ export class AddPayment implements OnInit {
         this.remainingAmount /
         (1 + percentage / 100)
       );
+      this.amountInput = formatMoneyInput(this.amount);
     }
   }
 
@@ -530,11 +611,35 @@ export class AddPayment implements OnInit {
 
     this.errorMessage = '';
 
+    if (this.discountInputError) {
+      this.errorMessage = this.discountInputError;
+      this.cdr.detectChanges();
+      return;
+    }
+
+    if (this.amountInputError) {
+      this.errorMessage = this.amountInputError;
+      this.cdr.detectChanges();
+      return;
+    }
+
+    if (this.amount === null || this.amount === undefined) {
+      this.errorMessage = 'Payment amount is required.';
+      this.cdr.detectChanges();
+      return;
+    }
+
     if (!this.studentFee) {
 
       this.errorMessage =
         'Student fee information is not available.';
 
+      this.cdr.detectChanges();
+      return;
+    }
+
+    if (this.studentFee.status === 'PAID' || this.remainingAmount <= 0) {
+      this.errorMessage = 'This student fee is already fully paid.';
       this.cdr.detectChanges();
       return;
     }
@@ -1019,11 +1124,13 @@ export class AddPayment implements OnInit {
     try {
       const request = JSON.parse(this.pendingOperation.requestFingerprint) as PaymentRequest;
       this.amount = request.amount;
+      this.amountInput = formatMoneyInput(request.amount);
       this.paymentDate = request.paymentDate;
       this.paymentMethod = request.paymentMethod;
       this.paymentType = request.paymentType;
       this.discountType = request.discountType;
       this.discountValue = request.discountValue;
+      this.discountValueInput = formatMoneyInput(request.discountValue);
       this.notes = request.notes ?? '';
     } catch {
       this.pendingOperationCorrupt = true;

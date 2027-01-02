@@ -41,9 +41,9 @@
 }
 
 .feedback-card--success {
-  --feedback-accent: #15803d;
-  --feedback-border: #bbf7d0;
-  --feedback-background: #f0fdf4;
+  --feedback-accent: var(--profile-success);
+  --feedback-border: var(--profile-success-border);
+  --feedback-background: var(--profile-success-soft);
 }
 
 .feedback-card--info {
@@ -53,15 +53,15 @@
 }
 
 .feedback-card--warning {
-  --feedback-accent: #b45309;
-  --feedback-border: #fde68a;
-  --feedback-background: #fffbeb;
+  --feedback-accent: var(--profile-amber);
+  --feedback-border: var(--profile-amber-border);
+  --feedback-background: var(--profile-amber-soft);
 }
 
 .feedback-card--error {
-  --feedback-accent: var(--color-danger);
-  --feedback-border: #fecaca;
-  --feedback-background: #fef2f2;
+  --feedback-accent: var(--profile-danger);
+  --feedback-border: var(--profile-danger-border);
+  --feedback-background: var(--profile-danger-soft);
 }
 
 .feedback-icon {

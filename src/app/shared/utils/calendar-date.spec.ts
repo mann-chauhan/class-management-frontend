@@ -16,6 +16,17 @@ describe('calendarDateInTimeZone', () => {
       .toBe('2024-02-29');
   });
 
+  it('uses the institution calendar date at early-morning and late-evening UTC boundaries', () => {
+    // 01:30 in Kolkata on June 15 is still June 14 in UTC.
+    expect(calendarDateInTimeZone(new Date('2026-06-14T20:00:00Z'), 'Asia/Kolkata'))
+      .toBe('2026-06-15');
+    // The institution date rolls over at 18:30 UTC, not at UTC midnight.
+    expect(calendarDateInTimeZone(new Date('2026-06-15T18:29:59Z'), 'Asia/Kolkata'))
+      .toBe('2026-06-15');
+    expect(calendarDateInTimeZone(new Date('2026-06-15T18:30:00Z'), 'Asia/Kolkata'))
+      .toBe('2026-06-16');
+  });
+
   it('returns an empty string for missing or invalid values', () => {
     expect(calendarDateInTimeZone(null, 'Asia/Kolkata')).toBe('');
     expect(calendarDateInTimeZone(undefined, 'Asia/Kolkata')).toBe('');

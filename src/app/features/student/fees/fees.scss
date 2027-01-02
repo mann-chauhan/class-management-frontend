@@ -181,7 +181,7 @@
 
   padding-bottom: 18px;
 
-  border-bottom: 1px solid #e8edf3;
+  border-bottom: 1px solid var(--cms-table-row-border);
 }
 
 .fee-title {
@@ -862,15 +862,11 @@
 }
 
 .payment-row:nth-child(odd) {
-  background: #ffffff;
+  background: var(--cms-table-row-background);
 }
 
 .payment-row:nth-child(even) {
-  background: #f8fbff;
-}
-
-.payment-row:hover {
-  background: #eef6ff;
+  background: var(--cms-table-row-alternate-background);
 }
 
 .payment-item {
@@ -1633,6 +1629,7 @@
   .payments-panel,
   .receipt-modal {
     max-height: 94vh;
+    max-height: 94dvh;
 
     border-radius: 10px;
   }

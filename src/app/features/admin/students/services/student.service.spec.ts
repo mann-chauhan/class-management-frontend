@@ -10,6 +10,7 @@ describe('StudentService sensitive export authorization', () => {
   let service: StudentService;
   let api: {
     get: ReturnType<typeof vi.fn>;
+    patch: ReturnType<typeof vi.fn>;
     post: ReturnType<typeof vi.fn>;
     postBlob: ReturnType<typeof vi.fn>;
   };
@@ -17,6 +18,7 @@ describe('StudentService sensitive export authorization', () => {
   beforeEach(() => {
     api = {
       get: vi.fn(() => of({})),
+      patch: vi.fn(() => of({ success: true, message: 'ok', data: undefined })),
       post: vi.fn(() => of({})),
       postBlob: vi.fn(() => of(new Blob()))
     };
@@ -59,5 +61,11 @@ describe('StudentService sensitive export authorization', () => {
 
     const [, exportParams] = api.get.mock.calls[1];
     expect(exportParams.has('includeSummary')).toBe(false);
+  });
+
+  it('preserves an explicit false in the student status patch request', () => {
+    service.updateStatus(42, false).subscribe();
+
+    expect(api.patch).toHaveBeenCalledWith('/students/42/status', { isActive: false });
   });
 });

@@ -345,7 +345,7 @@ th {
 
   z-index: 5;
 
-  background: #ffffff;
+  background: var(--cms-table-header-background);
 
   font-size: 12px;
   font-weight: 700;
@@ -372,15 +372,11 @@ tbody tr {
 }
 
 tbody tr:nth-child(odd) {
-  background: #ffffff;
+  background: var(--cms-table-row-background);
 }
 
 tbody tr:nth-child(even) {
-  background: #f8fbff;
-}
-
-tbody tr:hover {
-  background: #eef6ff;
+  background: var(--cms-table-row-alternate-background);
 }
 
 .student-identity-column {
@@ -879,11 +875,8 @@ tbody tr:hover {
     background: #ffffff;
   }
 
-  tbody tr:nth-child(odd),
-  tbody tr:nth-child(even),
-  tbody tr:hover {
-    background: #ffffff;
-  }
+  tbody tr:nth-child(odd) { background: var(--cms-table-row-background); }
+  tbody tr:nth-child(even) { background: var(--cms-table-row-alternate-background); }
 
   td {
     display: flex;

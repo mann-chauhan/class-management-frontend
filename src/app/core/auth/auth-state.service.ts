@@ -18,6 +18,7 @@ import { UserRole } from '../models/user-role.model';
 import { StudentOverviewWizardStateService } from '../services/student-overview-wizard-state.service';
 import { Router } from '@angular/router';
 import { RefreshResponse } from '../../features/auth/models/login-response.model';
+import { ListNavigationContextService } from '../services/list-navigation-context.service';
 
 @Injectable({
   providedIn: 'root',
@@ -27,6 +28,7 @@ export class AuthStateService {
   constructor(
     private readonly tokenService: TokenService,
     private readonly studentOverviewWizardState: StudentOverviewWizardStateService,
+    private readonly listNavigationContext: ListNavigationContextService,
     private readonly injector: Injector,
     private readonly router: Router
   ) { }
@@ -55,6 +57,7 @@ export class AuthStateService {
   }
 
   startSession(): void {
+    this.listNavigationContext.clear();
     this.sessionGeneration++;
     this.sessionTerminated = false;
     this.localSessionCleared = false;
@@ -210,6 +213,7 @@ export class AuthStateService {
   }
 
   private clearLocalSession(): void {
+    this.listNavigationContext.clear();
     this.studentOverviewWizardState.clear();
     this.tokenService.removeAllTokens();
     this.injector.get(PermissionService).clear();

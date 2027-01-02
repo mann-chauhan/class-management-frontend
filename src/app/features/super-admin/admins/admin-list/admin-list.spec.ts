@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
+import { ListNavigationContextService } from '../../../../core/services/list-navigation-context.service';
 import { AdminService } from '../services/admin.service';
 import { AdminListComponent } from './admin-list';
 
@@ -14,6 +15,12 @@ describe('AdminListComponent status feedback', () => {
     updateAdminStatus: ReturnType<typeof vi.fn>;
   };
   let feedbackService: { show: ReturnType<typeof vi.fn> };
+  let router: { navigate: ReturnType<typeof vi.fn> };
+  let navigationContext: {
+    capture: ReturnType<typeof vi.fn>;
+    restoreForReturn: ReturnType<typeof vi.fn>;
+    restoreScrollAndFocus: ReturnType<typeof vi.fn>;
+  };
 
   const admin = (isActive: boolean) => ({
     id: 12,
@@ -35,12 +42,19 @@ describe('AdminListComponent status feedback', () => {
       updateAdminStatus: vi.fn()
     };
     feedbackService = { show: vi.fn() };
+    router = { navigate: vi.fn() };
+    navigationContext = {
+      capture: vi.fn(),
+      restoreForReturn: vi.fn(() => null),
+      restoreScrollAndFocus: vi.fn()
+    };
     await TestBed.configureTestingModule({
       imports: [AdminListComponent],
       providers: [
         { provide: AdminService, useValue: adminService },
         { provide: ActionFeedbackService, useValue: feedbackService },
-        { provide: Router, useValue: { navigate: vi.fn() } }
+        { provide: Router, useValue: router },
+        { provide: ListNavigationContextService, useValue: navigationContext }
       ]
     }).compileComponents();
 
@@ -79,6 +93,24 @@ describe('AdminListComponent status feedback', () => {
       kind: 'success',
       message: 'Admin activated successfully.'
     });
+  });
+
+  it('captures super-admin list state before opening an admin detail', () => {
+    component.searchTerm = 'Example';
+    component.statusFilter = 'ACTIVE';
+    component.currentPage = 2;
+
+    component.viewAdmin(12);
+
+    expect(navigationContext.capture).toHaveBeenCalledWith(
+      'super-admin-admins',
+      { searchTerm: 'Example', statusFilter: 'ACTIVE', currentPage: 2, pageSize: 50 },
+      'super-admin-admins-action-trigger-12',
+      'super-admin-admins-list'
+    );
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/super-admin/admins', 12, 'details'
+    ]);
   });
 
   it('shows one success toast for deactivation', () => {

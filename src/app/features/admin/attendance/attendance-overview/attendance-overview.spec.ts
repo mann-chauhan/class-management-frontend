@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach } from 'vitest';
 import { Observable, Subject, of } from 'rxjs';
 
 import { AttendanceService } from '../services/attendance.service';
@@ -19,6 +20,8 @@ describe('AttendanceOverview', () => {
   let sectionService: { getSections: ReturnType<typeof vi.fn> };
   let getAcademicYears: ReturnType<typeof vi.fn>;
 
+  afterEach(() => vi.useRealTimers());
+
   const dailyOverview = {
     academicYearId: 1,
     academicYearName: '2026–2027',
@@ -35,6 +38,8 @@ describe('AttendanceOverview', () => {
   };
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T12:00:00.000Z'));
     attendanceService = {
       getDailyOverview: vi.fn().mockReturnValue(of({ success: true, data: dailyOverview })),
       getAttendancePage: vi.fn().mockReturnValue(of({
@@ -97,6 +102,52 @@ describe('AttendanceOverview', () => {
     expect(fixture.nativeElement.textContent).toContain('87.5%');
   });
 
+  it('shows distinct register and records actions with a visible Actions heading', async () => {
+    const row = {
+      classId: 8,
+      className: 'VIII',
+      sectionId: 12,
+      sectionName: 'A',
+      eligibleStudentCount: 10,
+      present: 7,
+      absent: 1,
+      unmarked: 2,
+      attendanceRate: 87.5,
+      completionRate: 80,
+      completionStatus: 'PARTIALLY_MARKED' as const
+    };
+    fixture.destroy();
+    attendanceService.getDailyOverview.mockReturnValue(of({
+      success: true,
+      data: { ...dailyOverview, classSections: [row] }
+    }));
+    fixture = TestBed.createComponent(AttendanceOverview);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    const actionHeading = root.querySelector('thead th:last-child');
+    const primary = root.querySelector('.attendance-action-button--primary') as HTMLButtonElement;
+    const secondary = root.querySelector('.attendance-action-button--secondary') as HTMLButtonElement;
+    const openRegister = vi.spyOn(component, 'openRegister').mockImplementation(() => undefined);
+    const openDetailedRecords = vi.spyOn(component, 'openDetailedRecords').mockImplementation(() => undefined);
+
+    expect(actionHeading?.textContent?.trim()).toBe('Actions');
+    expect(primary.textContent).toContain('Open register');
+    expect(primary.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(primary.querySelector('use')?.getAttribute('href')).toBe('#sidebar-icon-clipboard-check');
+    expect(secondary.textContent).toContain('View records');
+    expect(secondary.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(secondary.querySelector('use')?.getAttribute('href')).toBe('#sidebar-icon-notebook');
+
+    primary.click();
+    secondary.click();
+    expect(openRegister).toHaveBeenCalledWith(row);
+    expect(openDetailedRecords).toHaveBeenCalledWith(row);
+  });
+
   it('preselects and displays the current year when page metadata arrives asynchronously', async () => {
     fixture.destroy();
     const delayedYears = new Subject<{
@@ -122,6 +173,27 @@ describe('AttendanceOverview', () => {
     expect(component.overviewAcademicYearId).toBe(6);
     expect(yearSelect.value).toBe('6');
     expect(attendanceService.getDailyOverview).toHaveBeenCalledWith(6, component.today);
+  });
+
+  it('clamps the default overview date to the current academic-year boundary', async () => {
+    fixture.destroy();
+    vi.setSystemTime(new Date('2027-01-01T12:00:00.000Z'));
+    getAcademicYears.mockReturnValue(of({
+      success: true,
+      data: { content: [{ id: 6, name: '2026', startDate: '2026-01-01',
+        endDate: '2026-12-31', isActive: true, isCurrent: true,
+        createdAt: '', updatedAt: '' }] }
+    }));
+    attendanceService.getDailyOverview.mockClear();
+
+    fixture = TestBed.createComponent(AttendanceOverview);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.today).toBe('2027-01-01');
+    expect(component.overviewDate).toBe('2026-12-31');
+    expect(attendanceService.getDailyOverview).toHaveBeenCalledWith(6, '2026-12-31');
   });
 
   it('loads detailed records only when that tab is selected', () => {

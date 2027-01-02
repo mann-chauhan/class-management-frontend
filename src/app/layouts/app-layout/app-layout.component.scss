@@ -1445,12 +1445,24 @@
   .notification-dropdown {
     position: fixed;
 
-    top: calc(var(--header-height, 64px) + 8px);
-    right: 16px;
-    left: 16px;
+    top: calc(env(safe-area-inset-top) + var(--header-height, 64px) + 8px);
+    right: max(16px, env(safe-area-inset-right));
+    left: max(16px, env(safe-area-inset-left));
 
     width: auto;
     max-width: none;
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--header-height, 64px) - 16px);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .notification-dropdown-content {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .notification-tab {
+    min-height: 44px;
   }
 }
 
@@ -1524,6 +1536,11 @@
     padding: 0 22px;
   }
 
+  .notification-button {
+    width: 44px;
+    height: 44px;
+  }
+
   .header-search-container {
     padding: 0 24px;
   }
@@ -1536,12 +1553,22 @@
 
 @media (max-width: 900px) {
 
+  .app-shell {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .main-area {
+    height: auto;
+  }
+
   .sidebar {
     position: fixed;
 
-    top: 0;
-    left: 0;
-    bottom: 0;
+    top: env(safe-area-inset-top);
+    right: auto;
+    bottom: env(safe-area-inset-bottom);
+    left: env(safe-area-inset-left);
+    height: auto;
 
     transform: translateX(-100%);
 
@@ -1561,6 +1588,8 @@
 
   .menu-button {
     display: flex;
+    width: 44px;
+    height: 44px;
   }
 
   .top-header {
@@ -1588,9 +1617,9 @@
   }
 
   .sidebar {
-    width: min(290px, 86vw);
+    width: min(290px, 86vw, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px));
 
-    flex-basis: min(290px, 86vw);
+    flex-basis: min(290px, 86vw, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px));
   }
 
   .sidebar-brand {
@@ -1616,6 +1645,7 @@
 
   .sidebar-nav {
     padding-top: 14px;
+    overscroll-behavior: contain;
   }
 
   .quick-actions {
@@ -1638,6 +1668,7 @@
   .header-search-container app-global-search {
     width: 100%;
   }
+
 }
 
 
@@ -1649,19 +1680,63 @@
 
   .header-search-container {
     padding-left: 8px;
+    padding-right: 8px;
   }
 
   .menu-button {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
   }
 
   .sidebar {
-    width: 86vw;
+    width: min(86vw, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px));
   }
 
   .user-card {
     padding: 8px;
+  }
+}
+
+
+@media (max-width: 900px) and (max-height: 480px) {
+
+  .notification-dropdown-header {
+    padding: 10px 12px;
+  }
+
+  .notification-tabs {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .notification-tab {
+    padding: 7px 8px;
+  }
+
+  .notification-dropdown-footer {
+    padding: 8px 12px;
+  }
+
+  .quick-actions {
+    max-height: min(150px, 24dvh);
+    margin-bottom: 6px;
+  }
+
+  .quick-actions-header {
+    padding-bottom: 4px;
+  }
+
+  .quick-action-description {
+    display: none;
+  }
+
+  .sidebar-brand {
+    min-height: 54px;
+  }
+
+  .sidebar-bottom {
+    padding-top: 7px;
+    padding-bottom: 7px;
   }
 }
 

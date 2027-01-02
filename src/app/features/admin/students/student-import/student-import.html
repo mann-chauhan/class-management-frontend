@@ -157,11 +157,14 @@
           <!-- VALIDATION ERRORS -->
           @if (validationResult.errors.length > 0) {
             <div class="errors-container">
-              <div class="errors-heading">Row-level Errors</div>
+              <div class="errors-heading">
+                <span>Row-level Errors</span>
+                <span class="errors-count">{{ validationResult.errors.length }} error entries</span>
+              </div>
 
               <div class="error-list">
                 @for (
-                  error of validationResult.errors;
+                  error of visibleValidationErrors;
                   track trackError($index, error)
                 ) {
                   <div class="row-error">
@@ -179,6 +182,15 @@
                   </div>
                 }
               </div>
+
+              @if (validationResult.errors.length > validationErrorPageSize) {
+                <app-pagination
+                  [currentPage]="validationErrorPage + 1"
+                  [totalItems]="validationResult.errors.length"
+                  [pageSize]="validationErrorPageSize"
+                  itemLabel="validation issues"
+                  (pageChange)="onValidationErrorPageChange($event)" />
+              }
             </div>
           } @else {
             <div class="validation-success">

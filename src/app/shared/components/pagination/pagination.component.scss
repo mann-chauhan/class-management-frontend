@@ -6,7 +6,7 @@
   display: block;
   width: 100%;
 
-  --primary: var(--color-primary-hover);
+  --primary: var(--color-primary);
   --primary-dark: var(--color-primary-active);
   --primary-light: var(--color-primary-soft);
 
@@ -211,11 +211,12 @@
 
   .pagination-controls {
     justify-content: center;
+    flex-wrap: wrap;
   }
 
   .pagination-button {
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
   }
 
   .pagination-ellipsis {
@@ -235,8 +236,8 @@
   }
 
   .pagination-button {
-    width: 30px;
-    height: 30px;
+    width: 44px;
+    height: 44px;
 
     font-size: 11px;
   }

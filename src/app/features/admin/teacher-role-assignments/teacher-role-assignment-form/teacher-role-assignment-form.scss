@@ -1132,25 +1132,125 @@
 @media (max-width: 700px) {
 
   .teacher-role-assignment-page {
-    padding: 20px 16px 30px;
+    padding: 12px 12px 20px;
   }
 
   .page-top h1 {
     font-size: 22px;
   }
 
-  .form-grid,
-  .scope-selection-grid {
+  .form-grid {
     grid-template-columns: 1fr;
-    gap: 13px;
+    gap: 10px;
+  }
+
+  .scope-selection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .scope-selection-grid .form-field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .form-field label {
+    margin-bottom: 5px;
+    font-size: 13px;
+  }
+
+  .form-field select {
+    height: 44px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .field-help {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .scope-type-section {
+    margin-bottom: 12px;
+  }
+
+  .scope-type-info {
+    align-items: flex-start;
+    margin-top: 7px;
+  }
+
+  .scope-type-info strong,
+  .scope-type-info span {
+    font-size: 12px;
+  }
+
+  .scope-type-info span {
+    line-height: 1.4;
+  }
+
+  .scope-type-info {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .scope-type-info-icon {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+  }
+
+  .all-classes-card {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .all-classes-card-icon {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
+  }
+
+  .all-classes-card-content strong,
+  .all-classes-card-content p {
+    font-size: 12px;
+  }
+
+  .add-scope-button,
+  .remove-scope-button,
+  .cancel-button,
+  .submit-button {
+    min-height: 44px;
+  }
+
+  .empty-scopes {
+    min-height: 80px;
+    padding: 12px;
+  }
+
+  .empty-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
   }
 
   .form-section {
-    padding: 18px 16px 20px;
+    padding: 12px 12px 14px;
   }
 
   .section-heading {
-    margin-bottom: 17px;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .section-heading p {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+
+  .step-number {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
   }
 
   .add-scope-wrapper,
@@ -1161,9 +1261,23 @@
 
   .add-scope-button {
     width: 100%;
+    min-height: 44px;
+  }
+
+  .add-scope-wrapper {
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+
+  .add-scope-hint {
+    font-size: 12px;
   }
 
   .footer-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
     width: 100%;
   }
 
@@ -1174,18 +1288,27 @@
 
   .scope-item {
     align-items: flex-start;
+    gap: 8px;
+    padding: 9px 10px;
+  }
+
+  .scope-main strong,
+  .scope-main span {
+    font-size: 12px;
+    overflow-wrap: anywhere;
   }
 
   .remove-scope-button {
     margin-left: auto;
+    min-height: 44px;
   }
 
   :host-context(.assignment-drawer) .form-section {
-    padding: 16px;
+    padding: 12px;
   }
 
   :host-context(.assignment-drawer) .form-footer {
-    padding: 14px 16px;
+    padding: 10px 12px;
   }
 }
 
@@ -1193,7 +1316,29 @@
 @media (max-width: 480px) {
 
   .teacher-role-assignment-page {
-    padding: 16px 12px 24px;
+    padding: 12px 10px 20px;
+  }
+
+  .form-grid,
+  .scope-selection-grid {
+    gap: 10px;
+  }
+
+  .form-section {
+    padding: 10px 10px 12px;
+  }
+
+  .section-heading {
+    margin-bottom: 13px;
+  }
+
+  .scope-list {
+    gap: 6px;
+  }
+
+  .scope-item {
+    gap: 8px;
+    padding: 9px 10px;
   }
 
   .title-row {
@@ -1228,20 +1373,35 @@
   }
 
   .footer-actions {
-    flex-direction: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .cancel-button,
   .submit-button {
     width: 100%;
+    min-height: 44px;
   }
 
   :host-context(.assignment-drawer) .form-section {
-    padding: 15px 14px;
+    padding: 10px;
   }
 
   :host-context(.assignment-drawer) .form-footer {
-    padding: 13px 14px;
+    padding: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .scope-selection-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .scope-selection-grid .form-field:first-child {
+    grid-column: auto;
+  }
+
+  .footer-actions {
+    grid-template-columns: 1fr;
   }
 }
 

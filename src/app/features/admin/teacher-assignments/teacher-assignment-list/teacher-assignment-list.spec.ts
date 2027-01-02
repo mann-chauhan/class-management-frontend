@@ -57,6 +57,7 @@ describe('TeacherAssignmentList', () => {
     component.createAssignment();
 
     expect(component.allAssignments).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('table.assignment-table.cms-data-table')).not.toBeNull();
     expect(router.navigate).toHaveBeenCalledWith([
       '/admin/teacher-assignments/create'
     ]);

@@ -142,6 +142,12 @@ describe('AppLayoutComponent teacher navigation', () => {
 
     expect(dashboardLink.querySelector('use')?.getAttribute('href')).toBe('#sidebar-icon-dashboard');
     expect(referencedSymbols.every(symbolId => symbolId && definedSymbols.has(symbolId))).toBe(true);
+    expect([
+      'school', 'receipt', 'bank', 'credit-card', 'clock', 'check-circle', 'x-circle',
+      'user', 'graduation-cap', 'shield-check', 'mail', 'phone', 'phone-call', 'map-pin', 'copy'
+    ].every(icon =>
+      definedSymbols.has(`sidebar-icon-${icon}`)
+    )).toBe(true);
     expect(quickActions).not.toBeNull();
     expect(navigation.contains(quickActions)).toBe(false);
     expect(quickActions.getAttribute('aria-labelledby')).toBe('quick-actions-title');

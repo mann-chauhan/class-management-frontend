@@ -149,7 +149,7 @@
             </div>
           } @else {
             <div class="table-scroll">
-              <table>
+              <table class="cms-data-table">
                 <thead>
                   <tr>
                     <th scope="col">Class</th>
@@ -160,7 +160,7 @@
                     <th scope="col" class="number-cell">Unmarked</th>
                     <th scope="col" class="number-cell">Attendance</th>
                     <th scope="col">Completion</th>
-                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -179,12 +179,16 @@
                         </span>
                       </td>
                       <td class="action-cell">
-                        <button type="button" class="secondary-button" (click)="openRegister(row)" aria-label="Open register for {{ row.className }}, {{ row.sectionName }}">
-                          Open register
-                        </button>
-                        <button type="button" class="secondary-button" (click)="openDetailedRecords(row)" aria-label="View records for {{ row.className }}, {{ row.sectionName }}">
-                          View records
-                        </button>
+                        <div class="attendance-action-group">
+                          <button type="button" class="attendance-action-button attendance-action-button--primary" (click)="openRegister(row)" aria-label="Open register for {{ row.className }}, {{ row.sectionName }}">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#sidebar-icon-clipboard-check"></use></svg>
+                            <span>Open register</span>
+                          </button>
+                          <button type="button" class="attendance-action-button attendance-action-button--secondary" (click)="openDetailedRecords(row)" aria-label="View records for {{ row.className }}, {{ row.sectionName }}">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#sidebar-icon-notebook"></use></svg>
+                            <span>View records</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   }
@@ -261,7 +265,7 @@
         </div>
       } @else {
         <div class="records-table-scroll" role="region" aria-label="Detailed attendance records" tabindex="0">
-          <table class="records-table">
+          <table class="records-table cms-data-table">
             <thead><tr>
               <th scope="col"><button type="button" (click)="sortHeader('studentName')">Student <span aria-hidden="true">{{ sortBy === 'studentName' ? (sortDirection === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
               <th scope="col">Class · Section</th>

@@ -419,6 +419,91 @@
 }
 
 /* =========================================================
+   ROSTER CONTROLS
+   ========================================================= */
+
+.roster-controls {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 24px 14px;
+}
+
+.roster-search {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 240px;
+  max-width: 360px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.roster-search input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 400;
+}
+
+.roster-search input:focus-visible,
+.roster-status-filter button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.roster-status-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.roster-status-filter button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.roster-status-filter button span {
+  color: #64748b;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.roster-status-filter button.active {
+  border-color: #bfdbfe;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-active);
+}
+
+.roster-status-filter button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* =========================================================
    STUDENT TABLE
    ========================================================= */
 
@@ -446,7 +531,7 @@
 .student-header {
   min-height: 42px;
 
-  background: #f8fafc;
+  background: var(--cms-table-header-background);
 
   border-bottom: 1px solid #e2e8f0;
 
@@ -466,18 +551,13 @@
 .student-row {
   min-height: 68px;
 
-  background: #ffffff;
-
   transition: background-color 0.12s ease;
 }
 
 .student-row + .student-row {
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--cms-table-row-border);
 }
 
-.student-row:hover {
-  background: #fafcff;
-}
 
 /* =========================================================
    STUDENT COLUMNS
@@ -914,6 +994,30 @@
     padding-right: 16px;
   }
 
+  .roster-controls {
+    align-items: stretch;
+    flex-direction: column;
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+
+  .roster-search {
+    max-width: none;
+  }
+
+  .roster-search input {
+    min-height: 44px;
+  }
+
+  .roster-status-filter {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .roster-status-filter button {
+    min-height: 44px;
+  }
+
   .feedback-message {
     margin-left: 16px;
     margin-right: 16px;
@@ -983,10 +1087,12 @@
 
   .attendance-button {
     flex: 1;
+    min-height: 44px;
   }
 
   .students-loading,
-  .empty-state {
+  .empty-state,
+  .filtered-empty-state {
     margin-left: 16px;
     margin-right: 16px;
   }
@@ -1055,7 +1161,8 @@
   }
 
   .students-loading,
-  .empty-state {
+  .empty-state,
+  .filtered-empty-state {
     margin-left: 12px;
     margin-right: 12px;
   }
@@ -1098,7 +1205,7 @@
 
   .attendance-button {
     min-width: 0;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 7px;
   }
 }

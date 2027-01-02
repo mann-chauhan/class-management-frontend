@@ -1,10 +1,12 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   OnInit,
   inject,
   HostListener,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -66,6 +68,9 @@ export class TeacherStudentListComponent implements OnInit {
   private readonly feedbackService =
     inject(ActionFeedbackService);
 
+  private readonly destroyRef = inject(DestroyRef);
+  private studentListRequestId = 0;
+
   // =========================================================
   // PERMISSIONS
   // =========================================================
@@ -106,6 +111,7 @@ export class TeacherStudentListComponent implements OnInit {
   students: TeacherStudent[] = [];
 
   selectedStudent: TeacherStudent | null = null;
+  private studentDetailTrigger: HTMLElement | null = null;
 
   openActionMenuStudentId: number | null = null;
 
@@ -175,15 +181,21 @@ export class TeacherStudentListComponent implements OnInit {
 
   confirmationConfirmLabel = 'Confirm';
 
-  pendingStudent: TeacherStudent | null = null;
+  pendingStudentId: number | null = null;
 
-  pendingAction: 'status' | 'delete' | null = null;
+  pendingAction: 'status' | 'delete' | 'notice' | null = null;
 
   pendingNewStatus: boolean | null = null;
 
   confirmationError = '';
 
   confirmationBusy = false;
+
+  lifecycleVerificationRequired = false;
+
+  confirmationTone: 'primary' | 'success' | 'warning' | 'danger' = 'danger';
+
+  private confirmedLifecycleRefreshMessage = '';
 
   // =========================================================
   // INIT
@@ -244,9 +256,7 @@ export class TeacherStudentListComponent implements OnInit {
   // =========================================================
 
   loadStudents(): void {
-    if (this.isLoading) {
-      return;
-    }
+    const requestId = ++this.studentListRequestId;
 
     this.isLoading = true;
 
@@ -271,11 +281,16 @@ export class TeacherStudentListComponent implements OnInit {
           this.sortDirection
 
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
 
         next: (response) => {
 
-          if (response.success) {
+          if (requestId !== this.studentListRequestId) {
+            return;
+          }
+
+          if (response?.success === true && response.data) {
 
             const data: TeacherStudentPage =
               response.data;
@@ -292,11 +307,16 @@ export class TeacherStudentListComponent implements OnInit {
             this.currentPage =
               data.number ?? this.currentPage;
 
+            this.lifecycleVerificationRequired = false;
+            this.confirmedLifecycleRefreshMessage = '';
+
           } else {
 
-            this.studentListError =
+            this.studentListError = this.confirmedLifecycleRefreshMessage ||
               response.message ||
-              'Unable to load students.';
+              (this.lifecycleVerificationRequired
+                ? 'The latest student state could not be verified. Reload the student list before trying another lifecycle action.'
+                : 'Unable to load students.');
           }
 
           this.isLoading = false;
@@ -305,6 +325,10 @@ export class TeacherStudentListComponent implements OnInit {
         },
 
         error: (error: unknown) => {
+
+          if (requestId !== this.studentListRequestId) {
+            return;
+          }
 
           console.error(
             'Failed to load teacher students:',
@@ -318,9 +342,10 @@ export class TeacherStudentListComponent implements OnInit {
               };
             };
 
-          this.studentListError =
-            httpError?.error?.message ||
-            'Unable to load students. Please try again.';
+          this.studentListError = this.confirmedLifecycleRefreshMessage ||
+            (this.lifecycleVerificationRequired
+              ? 'The latest student state could not be verified. Reload the student list before trying another lifecycle action.'
+              : httpError?.error?.message || 'Unable to load students. Please try again.');
 
           this.isLoading = false;
 
@@ -585,6 +610,9 @@ export class TeacherStudentListComponent implements OnInit {
   viewStudent(
     student: TeacherStudent
   ): void {
+    this.studentDetailTrigger = document.getElementById(
+      `teacher-student-actions-${student.studentId}`
+    );
     this.selectedStudent = student;
     this.loadStudentDetails(student.studentId);
   }
@@ -669,6 +697,15 @@ export class TeacherStudentListComponent implements OnInit {
 
     this.studentDetailError = '';
 
+    const trigger = this.studentDetailTrigger;
+    this.studentDetailTrigger = null;
+    queueMicrotask(() => {
+      const target = trigger?.isConnected
+        ? trigger
+        : document.getElementById('teacher-students-heading');
+      target?.focus({ preventScroll: true });
+    });
+
     this.cdr.markForCheck();
   }
 
@@ -707,7 +744,13 @@ export class TeacherStudentListComponent implements OnInit {
       return;
     }
 
-    if (student.isActive === null) {
+    if (this.lifecycleVerificationRequired) {
+      this.studentListError = 'Reload the student list to verify the current student state before trying another lifecycle action.';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    if (typeof student.isActive !== 'boolean') {
 
       this.studentListError =
         'Student status is unavailable.';
@@ -720,8 +763,7 @@ export class TeacherStudentListComponent implements OnInit {
     const newStatus =
       !student.isActive;
 
-    this.pendingStudent =
-      student;
+    this.pendingStudentId = student.studentId;
 
     this.pendingAction =
       'status';
@@ -733,20 +775,20 @@ export class TeacherStudentListComponent implements OnInit {
 
     this.confirmationTitle =
       newStatus
-        ? 'Activate Student?'
-        : 'Deactivate Student?';
+        ? 'Activate student?'
+        : 'Deactivate student?';
 
     this.confirmationMessage =
-      `Are you sure you want to ${
-        newStatus
-          ? 'activate'
-          : 'deactivate'
-      } ${this.getStudentName(student)}?`;
+      newStatus
+        ? `${this.getStudentName(student)} will become active again. Other authentication or institutional restrictions may still apply.`
+        : `Deactivation is reversible. ${this.getStudentName(student)}'s academic and financial history will remain.`;
 
     this.confirmationConfirmLabel =
       newStatus
         ? 'Activate'
         : 'Deactivate';
+
+    this.confirmationTone = newStatus ? 'success' : 'warning';
 
     this.showConfirmationDialog =
       true;
@@ -759,27 +801,51 @@ export class TeacherStudentListComponent implements OnInit {
       return;
     }
 
-    this.pendingStudent =
-      student;
+    if (this.lifecycleVerificationRequired) {
+      this.studentListError = 'Reload the student list to verify the current student state before trying another lifecycle action.';
+      this.cdr.markForCheck();
+      return;
+    }
 
-    this.pendingAction =
-      'delete';
+    this.pendingStudentId = student.studentId;
 
     this.pendingNewStatus =
       null;
 
+    if (student.isActive === true) {
+      this.pendingAction = 'notice';
+      this.confirmationError = '';
+      this.confirmationTitle = 'Deactivate student first';
+      this.confirmationMessage = `${this.getStudentName(student)} is active and cannot be permanently deleted. Deactivate the student first. Existing academic and financial history remains protected.`;
+      this.confirmationConfirmLabel = 'Understood';
+      this.confirmationTone = 'warning';
+      this.showConfirmationDialog = true;
+      return;
+    }
+
+    if (typeof student.isActive !== 'boolean') {
+      this.studentListError = 'Student status is unavailable. Reload the student list before attempting deletion.';
+      this.cdr.markForCheck();
+      this.pendingStudentId = null;
+      return;
+    }
+
+    this.pendingAction = 'delete';
+
     this.confirmationError = '';
 
     this.confirmationTitle =
-      'Delete Student?';
+      'Permanently delete student?';
 
     this.confirmationMessage =
-      `Are you sure you want to delete ${
+      `Permanently delete ${
         this.getStudentName(student)
-      }? This action cannot be undone.`;
+      } and the associated student account, attendance and enrollment records? Students with payment history cannot be deleted; unpaid fee assignments alone do not prevent deletion.`;
 
     this.confirmationConfirmLabel =
-      'Delete';
+      'Delete student';
+
+    this.confirmationTone = 'danger';
 
     this.showConfirmationDialog =
       true;
@@ -791,7 +857,7 @@ export class TeacherStudentListComponent implements OnInit {
 
   confirmAction(): void {
     if (
-      !this.pendingStudent ||
+      this.pendingStudentId === null ||
       !this.pendingAction ||
       this.confirmationBusy
     ) {
@@ -800,8 +866,7 @@ export class TeacherStudentListComponent implements OnInit {
       return;
     }
 
-    const student =
-      this.pendingStudent;
+    const studentId = this.pendingStudentId;
 
     const action =
       this.pendingAction;
@@ -809,8 +874,16 @@ export class TeacherStudentListComponent implements OnInit {
     const newStatus =
       this.pendingNewStatus;
 
+    if (action === 'notice') {
+      this.closeConfirmationDialog();
+      return;
+    }
+
     this.confirmationBusy = true;
     this.confirmationError = '';
+    this.confirmationConfirmLabel = action === 'delete'
+      ? 'Deleting...'
+      : 'Updating...';
     this.cdr.markForCheck();
 
     if (
@@ -819,14 +892,15 @@ export class TeacherStudentListComponent implements OnInit {
     ) {
       this.service
         .updateStudentStatus(
-          student.studentId,
+          studentId,
           newStatus
         )
+        .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
 
           next: (response) => {
 
-            if (response.success) {
+            if (response?.success === true) {
 
               this.feedbackService.show({
                 kind: 'success',
@@ -835,6 +909,8 @@ export class TeacherStudentListComponent implements OnInit {
                   : 'Student deactivated successfully.'
               });
 
+              this.lifecycleVerificationRequired = true;
+              this.confirmedLifecycleRefreshMessage = 'Student status was updated successfully, but the student list could not be refreshed. Reload the list to verify the current status.';
               this.closeConfirmationDialog();
               this.loadStudents();
 
@@ -845,6 +921,7 @@ export class TeacherStudentListComponent implements OnInit {
                 'Unable to update student status.';
 
               this.confirmationBusy = false;
+              this.confirmationConfirmLabel = newStatus ? 'Activate' : 'Deactivate';
 
               this.cdr.markForCheck();
             }
@@ -857,20 +934,7 @@ export class TeacherStudentListComponent implements OnInit {
               error
             );
 
-            const httpError =
-              error as {
-                error?: {
-                  message?: string;
-                };
-              };
-
-            this.confirmationError =
-              httpError?.error?.message ||
-              'Unable to update student status. Please try again.';
-
-            this.confirmationBusy = false;
-
-            this.cdr.markForCheck();
+            this.requireLifecycleVerification('status');
           }
 
         });
@@ -881,19 +945,22 @@ export class TeacherStudentListComponent implements OnInit {
     if (action === 'delete') {
       this.service
         .deleteStudent(
-          student.studentId
+          studentId
         )
+        .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
 
           next: (response) => {
 
-            if (response.success) {
+            if (response?.success === true) {
 
               this.feedbackService.show({
                 kind: 'success',
                 message: 'Student deleted successfully.'
               });
 
+              this.lifecycleVerificationRequired = true;
+              this.confirmedLifecycleRefreshMessage = 'Student was deleted successfully, but the student list could not be refreshed. Reload the list to verify the current records.';
               this.closeConfirmationDialog();
               this.loadStudents();
 
@@ -904,6 +971,7 @@ export class TeacherStudentListComponent implements OnInit {
                 'Unable to delete student.';
 
               this.confirmationBusy = false;
+              this.confirmationConfirmLabel = 'Delete student';
 
               this.cdr.markForCheck();
             }
@@ -916,20 +984,16 @@ export class TeacherStudentListComponent implements OnInit {
               error
             );
 
-            const httpError =
-              error as {
-                error?: {
-                  message?: string;
-                };
-              };
+            const errorBody = (error as { error?: { code?: string; message?: string } })?.error;
+            if (errorBody?.code === 'STUDENT_FINANCIAL_HISTORY') {
+              this.confirmationError = 'This student has payment history. The backend prevents deletion so payments and receipts remain available.';
+              this.confirmationBusy = false;
+              this.confirmationConfirmLabel = 'Delete student';
+              this.cdr.markForCheck();
+              return;
+            }
 
-            this.confirmationError =
-              httpError?.error?.message ||
-              'Unable to delete student. Please try again.';
-
-            this.confirmationBusy = false;
-
-            this.cdr.markForCheck();
+            this.requireLifecycleVerification('deletion');
           }
 
         });
@@ -961,8 +1025,7 @@ export class TeacherStudentListComponent implements OnInit {
 
     this.confirmationBusy = false;
 
-    this.pendingStudent =
-      null;
+    this.pendingStudentId = null;
 
     this.pendingAction =
       null;
@@ -970,6 +1033,19 @@ export class TeacherStudentListComponent implements OnInit {
     this.pendingNewStatus =
       null;
 
+    this.confirmationTone = 'danger';
+
+    this.cdr.markForCheck();
+  }
+
+  private requireLifecycleVerification(action: 'status' | 'deletion'): void {
+    this.studentListRequestId++;
+    this.isLoading = false;
+    this.lifecycleVerificationRequired = true;
+    this.closeConfirmationDialog();
+    this.studentListError = action === 'status'
+      ? 'Could not confirm the status update. Reload the student list to verify the current status before trying again.'
+      : 'Could not confirm deletion. Reload the student list to verify the current records before trying again.';
     this.cdr.markForCheck();
   }
 

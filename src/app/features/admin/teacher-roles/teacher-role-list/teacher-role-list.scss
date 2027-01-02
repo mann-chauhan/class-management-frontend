@@ -536,16 +536,13 @@
 }
 
 .roles-table tbody tr:nth-child(odd) {
-  background: #ffffff;
+  background: var(--cms-table-row-background);
 }
 
 .roles-table tbody tr:nth-child(even) {
-  background: #f8fbff;
+  background: var(--cms-table-row-alternate-background);
 }
 
-.roles-table tbody tr:hover {
-  background: #eef6ff;
-}
 .roles-table tbody tr:last-child td {
   border-bottom: 0;
 }

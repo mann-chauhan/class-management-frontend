@@ -280,7 +280,7 @@ table {
 }
 
 thead {
-  background: #f8fafc;
+  background: var(--cms-table-header-background);
   color: #64748b;
 }
 
@@ -304,10 +304,6 @@ tbody th {
 tbody tr:last-child th,
 tbody tr:last-child td {
   border-bottom: 0;
-}
-
-tbody tr:hover {
-  background: #fafcff;
 }
 
 .number-cell {
@@ -383,11 +379,76 @@ tbody tr:hover {
 }
 
 .action-cell {
-  white-space: nowrap;
+  white-space: normal;
 }
 
-.action-cell .secondary-button + .secondary-button {
-  margin-left: 6px;
+.attendance-action-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.attendance-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.attendance-action-button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.attendance-action-button--primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.attendance-action-button--primary:hover:not(:disabled) {
+  border-color: var(--color-primary-active);
+  background: var(--color-primary-active);
+}
+
+.attendance-action-button--secondary {
+  border-color: var(--profile-primary-border);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-active);
+}
+
+.attendance-action-button--secondary:hover:not(:disabled) {
+  border-color: #93c5fd;
+  background: #dbeafe;
+}
+
+.attendance-action-button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.attendance-action-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .empty-state {

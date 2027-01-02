@@ -7,6 +7,7 @@ import { AuthStateService } from './auth-state.service';
 import { PermissionService } from './permission.service';
 import { TokenService } from './token.service';
 import { StudentOverviewWizardStateService } from '../services/student-overview-wizard-state.service';
+import { ListNavigationContextService } from '../services/list-navigation-context.service';
 
 describe('AuthStateService', () => {
   let service: AuthStateService;
@@ -27,6 +28,7 @@ describe('AuthStateService', () => {
     refresh: ReturnType<typeof vi.fn>;
   };
   let router: { url: string; navigate: ReturnType<typeof vi.fn> };
+  let listNavigationContext: { clear: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     accessToken = 'access-token';
@@ -49,6 +51,7 @@ describe('AuthStateService', () => {
       refresh: vi.fn()
     };
     router = { url: '/admin/dashboard', navigate: vi.fn() };
+    listNavigationContext = { clear: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
@@ -57,7 +60,8 @@ describe('AuthStateService', () => {
         { provide: StudentOverviewWizardStateService, useValue: wizardState },
         { provide: PermissionService, useValue: permissionService },
         { provide: AuthService, useValue: authService },
-        { provide: Router, useValue: router }
+        { provide: Router, useValue: router },
+        { provide: ListNavigationContextService, useValue: listNavigationContext }
       ]
     });
 
@@ -71,6 +75,7 @@ describe('AuthStateService', () => {
     expect(wizardState.clear).toHaveBeenCalledTimes(1);
     expect(tokenService.removeAllTokens).toHaveBeenCalledTimes(1);
     expect(permissionService.clear).toHaveBeenCalledTimes(1);
+    expect(listNavigationContext.clear).toHaveBeenCalledTimes(1);
     expect(router.navigate).toHaveBeenCalledTimes(1);
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
@@ -240,6 +245,7 @@ describe('AuthStateService', () => {
     expect(accessToken).toBe('new-session-access');
     expect(refreshToken).toBe('new-session-refresh');
     expect(tokenService.removeAllTokens).not.toHaveBeenCalled();
+    expect(listNavigationContext.clear).toHaveBeenCalled();
   });
 
   it('clears local state even when logout fails', () => {

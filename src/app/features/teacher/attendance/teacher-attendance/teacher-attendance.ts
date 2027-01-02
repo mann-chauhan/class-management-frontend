@@ -33,6 +33,38 @@ import {
 } from '@angular/router';
 
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
+import {
+  ListNavigationContextService,
+  ListNavigationRestore
+} from '../../../../core/services/list-navigation-context.service';
+
+interface TeacherAttendanceNavigationState {
+  page: number;
+  pageSize: number;
+  search: string;
+  statusFilter: AttendanceStatus | 'ALL';
+  dateFilter: string;
+  academicYearFilter: number | null;
+  classFilter: number | null;
+  sectionFilter: number | null;
+  sortBy: string;
+  sortDirection: 'asc' | 'desc';
+}
+
+function isTeacherAttendanceNavigationState(value: unknown): value is TeacherAttendanceNavigationState {
+  if (!value || typeof value !== 'object') return false;
+  const state = value as Partial<TeacherAttendanceNavigationState>;
+  const validId = (id: unknown): boolean => id === null ||
+    (typeof id === 'number' && Number.isSafeInteger(id) && id > 0);
+  return Number.isSafeInteger(state.page) && (state.page ?? -1) >= 0 &&
+    Number.isSafeInteger(state.pageSize) && [10, 25, 50].includes(state.pageSize ?? 0) &&
+    typeof state.search === 'string' &&
+    (state.statusFilter === 'ALL' || state.statusFilter === 'PRESENT' || state.statusFilter === 'ABSENT') &&
+    typeof state.dateFilter === 'string' && validId(state.academicYearFilter) &&
+    validId(state.classFilter) && validId(state.sectionFilter) &&
+    typeof state.sortBy === 'string' &&
+    (state.sortDirection === 'asc' || state.sortDirection === 'desc');
+}
 
 @Component({
   selector: 'app-teacher-attendance',
@@ -62,6 +94,8 @@ export class TeacherAttendanceComponent implements OnInit {
 
   private readonly permissionService =
     inject(PermissionService);
+
+  private readonly listNavigationContext = inject(ListNavigationContextService);
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -100,6 +134,7 @@ export class TeacherAttendanceComponent implements OnInit {
   private readonly attendanceQueries = new Subject<AttendancePageQuery>();
   private readonly searchChanges = new Subject<string>();
   private lastAttendanceQuery = '';
+  private pendingNavigationRestore: ListNavigationRestore<TeacherAttendanceNavigationState> | null = null;
 
 columns: TableColumn[] = [
   {
@@ -170,6 +205,21 @@ columns: TableColumn[] = [
       const attendanceId =
         event.row.id;
 
+      if (Number.isSafeInteger(attendanceId) && attendanceId > 0) {
+        this.listNavigationContext.capture('teacher-attendance', {
+          page: this.page,
+          pageSize: this.pageSize,
+          search: this.search,
+          statusFilter: this.statusFilter,
+          dateFilter: this.dateFilter,
+          academicYearFilter: this.academicYearFilter,
+          classFilter: this.classFilter,
+          sectionFilter: this.sectionFilter,
+          sortBy: this.sortBy,
+          sortDirection: this.sortDirection
+        }, `teacher-attendance-action-trigger-${attendanceId}`, 'teacher-attendance-scroll');
+      }
+
       this.router.navigate([
         '/teacher/attendance/edit',
         attendanceId
@@ -178,6 +228,14 @@ columns: TableColumn[] = [
   }
 
   ngOnInit(): void {
+    this.pendingNavigationRestore = this.listNavigationContext.restoreForReturn(
+      'teacher-attendance',
+      isTeacherAttendanceNavigationState
+    );
+    if (this.pendingNavigationRestore) {
+      Object.assign(this, this.pendingNavigationRestore.state);
+    }
+
     this.bindAttendanceRequests();
     this.bindSearchChanges();
 
@@ -200,6 +258,7 @@ columns: TableColumn[] = [
             'Failed to load attendance permissions.';
 
           this.cdr.detectChanges();
+          this.restoreListNavigationPresentation();
         }
       });
   }
@@ -231,6 +290,13 @@ columns: TableColumn[] = [
         this.totalElements = 0;
       } else {
         const pageResponse = result.response.data;
+        const totalElements = pageResponse?.totalElements ?? 0;
+        const lastAvailablePage = Math.max(Math.ceil(totalElements / this.pageSize) - 1, 0);
+        if (this.page > lastAvailablePage) {
+          this.page = lastAvailablePage;
+          this.loadAttendance();
+          return;
+        }
         this.attendance = pageResponse?.content ?? [];
         this.page = pageResponse?.page ?? this.page;
         this.pageSize = pageResponse?.size ?? this.pageSize;
@@ -238,6 +304,7 @@ columns: TableColumn[] = [
       }
       this.loading = false;
       this.cdr.detectChanges();
+      this.restoreListNavigationPresentation();
     });
   }
 
@@ -381,6 +448,13 @@ columns: TableColumn[] = [
   private resetAndLoad(): void {
     this.page = 0;
     this.loadAttendance();
+  }
+
+  private restoreListNavigationPresentation(): void {
+    const context = this.pendingNavigationRestore;
+    if (!context) return;
+    this.pendingNavigationRestore = null;
+    this.listNavigationContext.restoreScrollAndFocus(context, 'teacher-attendance-heading');
   }
 
   clearFilters(): void {

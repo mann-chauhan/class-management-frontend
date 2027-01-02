@@ -10,6 +10,7 @@ import {
   ViewChild
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { ActivatedRoute, NavigationStart, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs';
@@ -66,6 +67,10 @@ import { StudentForm } from '../student-form/student-form';
 import { StudentLoginAccessService } from '../student-login-access/services/student-login-access.service';
 import { TokenService } from '../../../../core/auth/token.service';
 import {
+  ListNavigationContextService,
+  ListNavigationRestore
+} from '../../../../core/services/list-navigation-context.service';
+import {
   StudentExportColumnGroup,
   StudentExportDialogComponent
 } from './student-export-dialog';
@@ -91,6 +96,35 @@ interface StudentListRow extends Student {
   credentialStatusLabel?: string;
 }
 
+interface AdminStudentListNavigationState {
+  search: string;
+  page: number;
+  size: number;
+  sortBy: string | null;
+  sortDirection: 'asc' | 'desc' | null;
+  selectedAcademicYearId: number | null;
+  selectedClassId: number | null;
+  selectedSectionId: number | null;
+  viewMode: 'table' | 'cards';
+  visibleColumnKeys: string[];
+}
+
+function isAdminStudentListNavigationState(value: unknown): value is AdminStudentListNavigationState {
+  if (!value || typeof value !== 'object') return false;
+  const state = value as Partial<AdminStudentListNavigationState>;
+  const validId = (id: unknown): boolean => id === null ||
+    (typeof id === 'number' && Number.isSafeInteger(id) && id > 0);
+  return typeof state.search === 'string' &&
+    Number.isSafeInteger(state.page) && (state.page ?? -1) >= 0 &&
+    Number.isSafeInteger(state.size) && (state.size ?? 0) > 0 && (state.size ?? 501) <= 500 &&
+    (state.sortBy === null || typeof state.sortBy === 'string') &&
+    (state.sortDirection === null || state.sortDirection === 'asc' || state.sortDirection === 'desc') &&
+    validId(state.selectedAcademicYearId) && validId(state.selectedClassId) &&
+    validId(state.selectedSectionId) &&
+    (state.viewMode === 'table' || state.viewMode === 'cards') &&
+    Array.isArray(state.visibleColumnKeys) && state.visibleColumnKeys.every(key => typeof key === 'string');
+}
+
 type BulkValidationResult =
   | { kind: 'complete' }
   | { kind: 'partial'; partial: PartialFeedbackInput }
@@ -101,6 +135,7 @@ type BulkValidationResult =
   standalone: true,
 imports: [
   CommonModule,
+    A11yModule,
   FormsModule,
   DataTableComponent,
   PaginationComponent,
@@ -132,10 +167,19 @@ export class StudentList implements OnInit, OnDestroy {
   private readonly feedbackService = inject(ActionFeedbackService);
   private readonly loginAccessService = inject(StudentLoginAccessService);
   private readonly tokenService = inject(TokenService);
+  private readonly listNavigationContext = inject(ListNavigationContextService);
   private readonly revealTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private readonly pendingRevealRequests = new Map<number, Subscription>();
   private revealGeneration = 0;
   private navigationSubscription?: Subscription;
+  private studentListRequestId = 0;
+  private confirmedStatusRevision = 0;
+  private readonly confirmedStatusOverrides = new Map<
+    number,
+    { isActive: boolean; revision: number }
+  >();
+  private readonly lifecycleVerificationIds = new Set<number>();
+  private pendingNavigationRestore: ListNavigationRestore<AdminStudentListNavigationState> | null = null;
 
   editStudentId: number | null = null;
   editPopupOpen = false;
@@ -220,6 +264,7 @@ bulkEditableFields = [
 
   loading = false;
   errorMessage = '';
+  lifecycleVerificationRequired = false;
   importSuccessMessage = '';
 
   search = '';
@@ -336,9 +381,10 @@ bulkEditableFields = [
   confirmationCancelLabel = 'Cancel';
   confirmationSubmitting = false;
 
-  pendingStudent: Student | null = null;
-  pendingAction: 'status' | 'delete' | null = null;
+  pendingStudentId: number | null = null;
+  pendingAction: 'status' | 'delete' | 'notice' | null = null;
   pendingNewStatus: boolean | null = null;
+  confirmationTone: 'primary' | 'success' | 'warning' | 'danger' = 'danger';
 
   // =========================================================
   // STUDENT QUICK VIEW
@@ -574,24 +620,13 @@ bulkEditableFields = [
   // ACTIONS
   // =========================================================
 
-  actions: TableAction[] = [
-    {
-      label: 'View',
-      type: 'view'
-    },
-    {
-      label: 'Edit',
-      type: 'edit'
-    },
-    {
-      label: 'Status',
-      type: 'status'
-    },
-    {
-      label: 'Delete',
-      type: 'delete',
-      danger: true
-    }
+  readonly getStudentActions = (student: StudentListRow): TableAction[] => [
+    { label: 'View Student', type: 'view', iconSymbol: 'eye' },
+    { label: 'Edit Student', type: 'edit', iconSymbol: 'pencil', tone: 'primary' },
+    student.isActive
+      ? { label: 'Deactivate Student', type: 'status', iconSymbol: 'user-minus', tone: 'warning' }
+      : { label: 'Activate Student', type: 'status', iconSymbol: 'user-check', tone: 'success' },
+    { label: 'Delete Student', type: 'delete', iconSymbol: 'trash', tone: 'danger', danger: true }
   ];
 
   // =========================================================
@@ -600,6 +635,29 @@ bulkEditableFields = [
 
   ngOnInit(): void {
     this.applyResponsiveViewDefault();
+    const navigationRestore = this.listNavigationContext.restoreForReturn(
+      'admin-students',
+      isAdminStudentListNavigationState
+    );
+    if (navigationRestore) {
+      const state = navigationRestore.state;
+      this.search = state.search;
+      this.page = state.page;
+      this.size = state.size;
+      this.sortBy = state.sortBy;
+      this.sortDirection = state.sortDirection;
+      this.selectedAcademicYearId = state.selectedAcademicYearId;
+      this.selectedClassId = state.selectedClassId;
+      this.selectedSectionId = state.selectedSectionId;
+      this.viewMode = state.viewMode;
+      this.viewModeManuallySelected = true;
+      const availableColumnKeys = new Set(this.columns.map(column => column.key));
+      this.visibleColumnKeys = state.visibleColumnKeys.filter(key => availableColumnKeys.has(key));
+      if (this.visibleColumnKeys.length === 0) {
+        this.visibleColumnKeys = this.columns.map(column => column.key);
+      }
+      this.pendingNavigationRestore = navigationRestore;
+    }
     this.navigationSubscription = this.router.events?.subscribe(event => {
       if (event instanceof NavigationStart) {
         this.clearRevealedCodes();
@@ -817,7 +875,9 @@ bulkEditableFields = [
   // LOAD STUDENTS
   // =========================================================
 
-  loadStudents(): void {
+  loadStudents(afterConfirmedDeletion = false): void {
+    const requestId = ++this.studentListRequestId;
+    const statusRevisionAtRequest = this.confirmedStatusRevision;
     this.clearRevealedCodes();
     this.loading = true;
     this.errorMessage = '';
@@ -837,13 +897,39 @@ bulkEditableFields = [
         undefined,
         true
       )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
-          const pageStudents = response.data.content;
+          if (requestId !== this.studentListRequestId) {
+            return;
+          }
 
-          this.totalElements = response.data.totalElements;
+          if (response?.success !== true || !response.data) {
+            this.loading = false;
+            this.errorMessage = afterConfirmedDeletion
+              ? 'Student deleted successfully, but the student list could not be refreshed. Reload the list to verify the current records.'
+              : this.lifecycleVerificationRequired
+                ? 'The latest student status could not be verified. Reload the list before trying another lifecycle action.'
+                : response?.message || 'Failed to load students. Please try again.';
+            this.cdr.detectChanges();
+            return;
+          }
+
+          const pageStudents = response.data.content ?? [];
+          const totalElements = Number(response.data.totalElements ?? 0);
+          const lastAvailablePage = Math.max(Math.ceil(totalElements / this.size) - 1, 0);
+          if (this.page > lastAvailablePage) {
+            this.page = lastAvailablePage;
+            this.loadStudents();
+            return;
+          }
+
+          this.totalElements = totalElements;
           this.students = pageStudents.map(student => ({
             ...student,
+            isActive: this.statusForListResponse(student.id, student.isActive, statusRevisionAtRequest),
+            revealedSecretCode: undefined,
+            secretCodeLoading: false,
             enrollmentNumber: '',
             originalFee: Number(student.originalFee ?? 0),
             discountAmount: Number(student.discountAmount ?? 0),
@@ -855,11 +941,23 @@ bulkEditableFields = [
             attendancePercentage: Number(student.attendancePercentage ?? 0),
             credentialStatusLabel: this.credentialStatusLabel(student)
           }));
+          for (const [studentId, override] of this.confirmedStatusOverrides) {
+            if (override.revision <= statusRevisionAtRequest) {
+              this.confirmedStatusOverrides.delete(studentId);
+            }
+          }
+          this.lifecycleVerificationIds.clear();
+          this.lifecycleVerificationRequired = false;
           this.loading = false;
           this.cdr.detectChanges();
+          this.restoreListNavigationPresentation();
         },
 
         error: (error) => {
+          if (requestId !== this.studentListRequestId) {
+            return;
+          }
+
           console.error(
             'Failed to load students:'
           );
@@ -867,14 +965,29 @@ bulkEditableFields = [
           this.students = [];
           this.totalElements = 0;
 
-          this.errorMessage =
-            'Failed to load students. Please try again.';
+          this.errorMessage = afterConfirmedDeletion
+            ? 'Student deleted successfully, but the student list could not be refreshed. Reload the list to verify the current records.'
+            : this.lifecycleVerificationRequired
+              ? 'The latest student status could not be verified. Reload the list before trying another lifecycle action.'
+              : 'Failed to load students. Please try again.';
 
           this.loading = false;
 
           this.cdr.detectChanges();
+          this.restoreListNavigationPresentation();
         }
       });
+  }
+
+  private statusForListResponse(
+    studentId: number,
+    serverStatus: boolean,
+    requestRevision: number
+  ): boolean {
+    const override = this.confirmedStatusOverrides.get(studentId);
+    return override && override.revision > requestRevision
+      ? override.isActive
+      : serverStatus;
   }
 
   private credentialStatusLabel(student: Student): string {
@@ -1014,7 +1127,7 @@ bulkEditableFields = [
   }
 
   onStudentSelectionChange(selectedIds: number[]): void {
-  this.selectedStudentIds = selectedIds;
+    this.selectedStudentIds = [...new Set(selectedIds)];
 }
 
 get selectedStudentCount(): number {
@@ -1084,9 +1197,9 @@ confirmBulkDelete(): void {
     })
   ).subscribe({
     next: response => {
-      const result = response?.success === false
+      const result = response?.success !== true
         ? { kind: 'invalid' as const }
-        : this.validateBulkDeleteResponse(response?.data, studentIds);
+        : this.validateBulkDeleteResponse(response.data, studentIds);
 
       if (result.kind === 'complete') {
         const remainingTotal = Math.max(0, this.totalElements - studentIds.length);
@@ -1128,7 +1241,7 @@ confirmBulkDelete(): void {
     },
     error: (error: unknown) => {
       this.bulkDeleteError = this.isFinancialHistoryDeletionError(error)
-        ? 'One or more selected students have fee history. Deactivate them to preserve payments and receipts; remove them from this deletion selection.'
+        ? 'One or more selected students have payment history. Their financial records are protected; remove them from this deletion selection.'
         : 'Failed to delete the selected students. Please try again.';
       this.cdr.detectChanges();
     }
@@ -1428,9 +1541,9 @@ saveBulkEdit(): void {
     )
     .subscribe({
       next: response => {
-        const result = response?.success === false
+        const result = response?.success !== true
           ? { kind: 'invalid' as const }
-          : this.validateBulkUpdateResponse(response?.data, request.studentIds);
+          : this.validateBulkUpdateResponse(response.data, request.studentIds);
 
         if (result.kind === 'complete') {
           this.closeCompletedBulkEdit();
@@ -1659,32 +1772,43 @@ private closeUnconfirmedBulkEdit(): void {
       return;
     }
 
+    if (this.lifecycleVerificationIds.has(student.id)) {
+      this.errorMessage = 'Reload the student list to verify the current status before trying another lifecycle action.';
+      this.lifecycleVerificationRequired = true;
+      return;
+    }
+
+    const currentStudent = this.students.find(row => row.id === student.id);
+    if (!currentStudent) {
+      this.errorMessage = 'This student is no longer in the current list. Reload the student list before continuing.';
+      return;
+    }
+
     this.clearRevealedCodes();
 
     const newStatus =
-      !student.isActive;
+      !currentStudent.isActive;
 
-    const action =
-      newStatus
-        ? 'activate'
-        : 'deactivate';
-
-    this.pendingStudent = student;
+    this.pendingStudentId = currentStudent.id;
     this.pendingAction = 'status';
     this.pendingNewStatus = newStatus;
 
     this.confirmationTitle =
       newStatus
-        ? 'Activate Student?'
-        : 'Deactivate Student?';
+        ? 'Activate student?'
+        : 'Deactivate student?';
 
     this.confirmationMessage =
-      `Are you sure you want to ${action} ${student.name}?`;
+      newStatus
+        ? `${currentStudent.name} will become active again. Other authentication or institutional restrictions may still apply.`
+        : `Deactivation is reversible. ${currentStudent.name}'s academic and financial history will remain.`;
 
     this.confirmationConfirmLabel =
       newStatus
         ? 'Activate'
         : 'Deactivate';
+
+    this.confirmationTone = newStatus ? 'success' : 'warning';
 
     this.showConfirmationDialog = true;
   }
@@ -1698,18 +1822,43 @@ private closeUnconfirmedBulkEdit(): void {
       return;
     }
 
-    this.pendingStudent = student;
-    this.pendingAction = 'delete';
+    if (this.lifecycleVerificationIds.has(student.id)) {
+      this.errorMessage = 'Reload the student list to verify the current status before trying another lifecycle action.';
+      this.lifecycleVerificationRequired = true;
+      return;
+    }
+
+    const currentStudent = this.students.find(row => row.id === student.id);
+    if (!currentStudent) {
+      this.errorMessage = 'This student is no longer in the current list. Reload the student list before continuing.';
+      return;
+    }
+
+    this.pendingStudentId = currentStudent.id;
     this.pendingNewStatus = null;
 
+    if (currentStudent.isActive) {
+      this.pendingAction = 'notice';
+      this.confirmationTitle = 'Deactivate student first';
+      this.confirmationMessage = `${currentStudent.name} is active and cannot be permanently deleted. Deactivate the student first; this does not remove academic or financial history.`;
+      this.confirmationConfirmLabel = 'Understood';
+      this.confirmationTone = 'warning';
+      this.showConfirmationDialog = true;
+      return;
+    }
+
+    this.pendingAction = 'delete';
+
     this.confirmationTitle =
-      'Delete Student?';
+      'Permanently delete student?';
 
     this.confirmationMessage =
-      `Permanently delete ${student.name}? Students with fee history must be deactivated instead so their payments and receipts remain available.`;
+      `Permanently delete ${currentStudent.name} and the associated student account, attendance and enrollment records? Students with payment history cannot be deleted; unpaid fee assignments alone do not prevent deletion.`;
 
     this.confirmationConfirmLabel =
-      'Delete';
+      'Delete student';
+
+    this.confirmationTone = 'danger';
 
     this.showConfirmationDialog = true;
   }
@@ -1719,10 +1868,20 @@ private closeUnconfirmedBulkEdit(): void {
   // =========================================================
 
   confirmAction(): void {
-    const student = this.pendingStudent;
     const action = this.pendingAction;
 
-    if (!student || !action || this.confirmationSubmitting) {
+    if (!action || this.confirmationSubmitting) {
+      return;
+    }
+
+    if (action === 'notice') {
+      this.clearConfirmation();
+      this.cdr.detectChanges();
+      return;
+    }
+
+    const studentId = this.pendingStudentId;
+    if (studentId === null) {
       return;
     }
 
@@ -1740,11 +1899,13 @@ private closeUnconfirmedBulkEdit(): void {
 
       this.studentService
         .updateStatus(
-          student.id,
+          studentId,
           newStatus
         )
         .pipe(
+          takeUntilDestroyed(this.destroyRef),
           finalize(() => {
+            if (this.destroyRef.destroyed) return;
             this.confirmationSubmitting = false;
             if (this.showConfirmationDialog) {
               this.confirmationConfirmLabel = newStatus ? 'Activate' : 'Deactivate';
@@ -1754,9 +1915,19 @@ private closeUnconfirmedBulkEdit(): void {
           })
         )
         .subscribe({
-          next: () => {
-            student.isActive =
-              newStatus;
+          next: response => {
+            if (response?.success !== true) {
+              this.errorMessage = response?.message || 'Failed to update student status. Please try again.';
+              this.clearConfirmation();
+              this.cdr.detectChanges();
+              return;
+            }
+
+            const revision = ++this.confirmedStatusRevision;
+            this.confirmedStatusOverrides.set(studentId, { isActive: newStatus, revision });
+            this.students = this.students.map(row => row.id === studentId
+              ? { ...row, isActive: newStatus }
+              : row);
 
             this.feedbackService.show({
               kind: 'success',
@@ -1771,8 +1942,8 @@ private closeUnconfirmedBulkEdit(): void {
           },
 
           error: () => {
-            this.errorMessage =
-              'Failed to update student status. Please try again.';
+            this.requireLifecycleVerification(studentId);
+            this.errorMessage = 'Could not confirm the status update. Reload the student list to verify the current status before trying again.';
 
             this.clearConfirmation();
 
@@ -1787,22 +1958,38 @@ private closeUnconfirmedBulkEdit(): void {
       this.confirmationCancelLabel = 'Please wait...';
 
       this.studentService
-        .deleteStudent(student.id)
+        .deleteStudent(studentId)
         .pipe(
+          takeUntilDestroyed(this.destroyRef),
           finalize(() => {
+            if (this.destroyRef.destroyed) return;
             this.confirmationSubmitting = false;
             if (this.showConfirmationDialog) {
-              this.confirmationConfirmLabel = 'Delete';
+              this.confirmationConfirmLabel = 'Delete student';
               this.confirmationCancelLabel = 'Cancel';
             }
             this.cdr.detectChanges();
           })
         )
         .subscribe({
-          next: () => {
-            this.hideSecretCode(student);
-            this.students = this.students.filter(item => item.id !== student.id);
-            this.totalElements = Math.max(0, this.totalElements - 1);
+          next: response => {
+            if (response?.success !== true) {
+              this.errorMessage = response?.message || 'Failed to delete student. Please try again.';
+              this.clearConfirmation();
+              this.cdr.detectChanges();
+              return;
+            }
+
+            const wasOnCurrentPage = this.students.some(row => row.id === studentId);
+            this.hideSecretCode({ id: studentId });
+            this.students = this.students.filter(row => row.id !== studentId);
+            this.selectedStudentIds = this.selectedStudentIds.filter(id => id !== studentId);
+            this.confirmedStatusOverrides.delete(studentId);
+            if (wasOnCurrentPage) {
+              this.totalElements = Math.max(0, this.totalElements - 1);
+              const lastPage = Math.max(0, Math.ceil(this.totalElements / this.size) - 1);
+              this.page = Math.min(this.page, lastPage);
+            }
 
             this.feedbackService.show({
               kind: 'success',
@@ -1811,12 +1998,16 @@ private closeUnconfirmedBulkEdit(): void {
 
             this.clearConfirmation();
             this.cdr.detectChanges();
+            this.loadStudents(true);
           },
 
           error: (error: unknown) => {
-            this.errorMessage = this.isFinancialHistoryDeletionError(error)
-              ? 'This student has fee history. Deactivate the student to preserve payments and receipts.'
-              : 'Failed to delete student. Please try again.';
+            if (this.isFinancialHistoryDeletionError(error)) {
+              this.errorMessage = 'This student has payment history. The backend prevents deletion so payments and receipts remain available.';
+            } else {
+              this.requireLifecycleVerification(studentId);
+              this.errorMessage = 'Could not confirm deletion. Reload the student list to verify the current records before trying again.';
+            }
 
             this.clearConfirmation();
 
@@ -1829,6 +2020,13 @@ private closeUnconfirmedBulkEdit(): void {
   private isFinancialHistoryDeletionError(error: unknown): boolean {
     return (error as { error?: { code?: string } } | null)?.error?.code
       === 'STUDENT_FINANCIAL_HISTORY';
+  }
+
+  private requireLifecycleVerification(studentId: number): void {
+    this.studentListRequestId++;
+    this.loading = false;
+    this.lifecycleVerificationIds.add(studentId);
+    this.lifecycleVerificationRequired = true;
   }
 
   // =========================================================
@@ -1846,12 +2044,13 @@ private closeUnconfirmedBulkEdit(): void {
   private clearConfirmation(): void {
     this.showConfirmationDialog = false;
 
-    this.pendingStudent = null;
+    this.pendingStudentId = null;
     this.pendingAction = null;
     this.pendingNewStatus = null;
     this.confirmationSubmitting = false;
     this.confirmationConfirmLabel = 'Confirm';
     this.confirmationCancelLabel = 'Cancel';
+    this.confirmationTone = 'danger';
   }
 
   // =========================================================
@@ -2097,12 +2296,37 @@ private closeUnconfirmedBulkEdit(): void {
   openStudentWorkspace(
     studentId: number
   ): void {
+    if (!Number.isSafeInteger(studentId) || studentId <= 0) return;
+
+    this.listNavigationContext.capture('admin-students', {
+      search: this.search,
+      page: this.page,
+      size: this.size,
+      sortBy: this.sortBy,
+      sortDirection: this.sortDirection,
+      selectedAcademicYearId: this.selectedAcademicYearId,
+      selectedClassId: this.selectedClassId,
+      selectedSectionId: this.selectedSectionId,
+      viewMode: this.viewMode,
+      visibleColumnKeys: [...this.visibleColumnKeys]
+    }, this.viewMode === 'cards'
+      ? `admin-student-open-${studentId}`
+      : `admin-students-student-name-${studentId}`, 'admin-students-scroll');
+    this.selectedStudentIds = [];
+    this.bulkSelectionMode = false;
     this.closeStudentQuickView();
 
     this.router.navigate([
       '/admin/students',
       studentId
     ]);
+  }
+
+  private restoreListNavigationPresentation(): void {
+    const context = this.pendingNavigationRestore;
+    if (!context) return;
+    this.pendingNavigationRestore = null;
+    this.listNavigationContext.restoreScrollAndFocus(context, 'admin-students-heading');
   }
 
   private formatCurrency(value: number): string {

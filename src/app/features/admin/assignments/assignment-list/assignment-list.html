@@ -59,11 +59,18 @@
 
 
     @if (errorMessage) {
-      <app-inline-feedback
-        kind="error"
-        title="Assignment action failed"
-        [message]="errorMessage"
-        announcementPriority="polite" />
+      <div class="assignment-error">
+        <app-inline-feedback
+          kind="error"
+          [title]="loadFailed ? 'Unable to load assignments' : 'Assignment action failed'"
+          [message]="errorMessage"
+          announcementPriority="polite" />
+        @if (loadFailed) {
+          <button type="button" class="assignment-retry-button" [disabled]="loading" (click)="loadAssignments()">
+            Retry loading assignments
+          </button>
+        }
+      </div>
 
     }
 
@@ -73,10 +80,6 @@
   [columns]="columns"
 
   [data]="assignments"
-
-  [enableSearch]="true"
-
-  [searchPlaceholder]="'Search assignments...'"
 
   [loading]="loading"
 

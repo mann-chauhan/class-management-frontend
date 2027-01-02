@@ -759,7 +759,7 @@
 
   border-radius: 9px;
 
-  background: #f8fafc;
+  background: var(--cms-table-header-background);
   color: #475569;
 
   svg {
@@ -876,7 +876,7 @@
   min-height: 54px;
   padding: 0 17px;
 
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--cms-table-row-border);
 
   color: #475569;
   font-size: 12px;
@@ -885,9 +885,6 @@
     border-bottom: 0;
   }
 
-  &:hover {
-    background: #fafbfc;
-  }
 }
 
 
@@ -1089,7 +1086,32 @@
 @media (max-width: 600px) {
 
   .teacher-dashboard {
-    padding: 18px 15px 28px;
+    padding: 12px 10px 24px;
+  }
+
+  .page-title-group {
+    gap: 10px;
+  }
+
+  .page-title-image {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+  }
+
+  .page-title-image img {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 0;
+  }
+
+  .page-title-content h1 {
+    font-size: 22px;
+  }
+
+  .page-title-content p {
+    margin-top: 4px;
+    font-size: 12px;
   }
 
 
@@ -1107,11 +1129,50 @@
 
   .refresh-button {
     align-self: flex-start;
+    min-height: 44px;
   }
 
 
   .stats-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-card {
+    padding: 8px;
+  }
+
+  .stat-card-top {
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  .stat-icon {
+    width: 30px;
+    height: 30px;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .stat-caption {
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .stat-value {
+    font-size: clamp(20px, 6vw, 24px);
+    text-align: center;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    text-align: center;
   }
 
 
@@ -1128,7 +1189,14 @@
 
 
   .attendance-metrics {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .attendance-summary-card,
+  .attendance-chart-card {
+    padding: 12px;
   }
 
 
@@ -1140,8 +1208,8 @@
 
 @media (max-width: 420px) {
   .assignment-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 9px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }
 
@@ -1155,13 +1223,13 @@
 
 
   .stat-card {
-    padding: 15px;
+    padding: 10px;
   }
 
 
   .attendance-summary-card,
   .attendance-chart-card {
-    padding: 15px;
+    padding: 10px;
   }
 
 }

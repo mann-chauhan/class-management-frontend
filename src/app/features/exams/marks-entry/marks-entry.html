@@ -37,6 +37,14 @@
         <div>
           <h2>Candidate roster</h2>
           <p>{{ totalElements }} students · Select students for a bulk action.</p>
+          @if (!loadingMarks && marks.length > 0) {
+            <p class="page-progress" aria-live="polite">
+              This page: {{ marks.length }} candidate{{ marks.length === 1 ? '' : 's' }} ·
+              {{ pageValidScoreCount }} valid score{{ pageValidScoreCount === 1 ? '' : 's' }} ·
+              {{ pageMissingScoreCount }} pending ·
+              {{ pageInvalidDraftCount }} invalid draft{{ pageInvalidDraftCount === 1 ? '' : 's' }}
+            </p>
+          }
         </div>
         <button type="button" class="secondary-btn" (click)="refresh()"
           [disabled]="loadingMarks || saving">Refresh</button>
@@ -106,7 +114,7 @@
         </div>
       } @else {
         <div class="table-scroll">
-          <table>
+          <table class="cms-data-table">
             <thead>
               <tr>
                 <th class="checkbox-cell">
@@ -161,15 +169,24 @@
                         type="number"
                         inputmode="decimal"
                         [name]="'score-' + mark.candidateId"
+                        [attr.data-candidate-id]="mark.candidateId"
                         [ngModel]="mark.score"
                         (ngModelChange)="onScoreChange(mark, $event)"
+                        (keydown.enter)="onScoreEnter($event)"
                         min="0"
                         [max]="exam!.maximumMarks"
                         step="0.01"
                         [disabled]="saving || bulkActionStatus !== null"
+                        [attr.aria-invalid]="scoreError(mark) ? 'true' : null"
+                        [attr.aria-describedby]="scoreError(mark) ? 'score-error-' + mark.candidateId : null"
                         [attr.aria-label]="'Score for ' + mark.firstName + ' ' + mark.lastName"
                         placeholder="Enter score"
                       />
+                      @if (scoreError(mark)) {
+                        <small class="score-error" [id]="'score-error-' + mark.candidateId" role="alert">
+                          {{ scoreError(mark) }}
+                        </small>
+                      }
                     } @else {
                       <span class="no-score">—</span>
                     }

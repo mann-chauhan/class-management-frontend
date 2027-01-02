@@ -94,6 +94,12 @@ p {
   border-bottom: 1px solid #edf0f5;
 }
 
+.page-progress {
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .bulk-bar {
   align-items: center;
   flex-wrap: wrap;
@@ -258,7 +264,7 @@ table {
 }
 
 th {
-  background: #fff;
+  background: var(--cms-table-header-background);
   color: #64748b;
   font-size: 10px;
   font-weight: 750;
@@ -278,17 +284,13 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
-tbody tr:hover {
-  background: #fbfcff;
-}
-
 tbody tr.row-dirty {
-  background: #f5f8ff;
+  background: var(--cms-table-row-dirty-background);
 }
 
 tbody tr.row-selected {
   box-shadow: inset 3px 0 #2456d6;
-  background: #eef4ff;
+  background: var(--cms-table-row-selected-background);
 }
 
 td strong {
@@ -331,6 +333,19 @@ input[type='checkbox'] {
 .score-input:focus {
   border-color: #557ce7;
   box-shadow: 0 0 0 3px rgb(36 86 214 / 10%);
+}
+
+.score-input[aria-invalid='true'] {
+  border-color: #b42318;
+}
+
+.score-error {
+  display: block;
+  margin-top: 5px;
+  max-width: 180px;
+  color: #b42318;
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 .mobile-field-label {
@@ -528,12 +543,20 @@ input[type='checkbox'] {
     padding: 9px 11px;
     border: 1px solid #e4e9f1;
     border-radius: 10px;
-    background: #ffffff;
+    background: var(--cms-table-row-background);
+  }
+
+  tbody tr:nth-child(even) {
+    background: var(--cms-table-row-alternate-background);
   }
 
   tbody tr.row-dirty,
   tbody tr.row-selected {
-    background: #f5f8ff;
+    background: var(--cms-table-row-dirty-background);
+  }
+
+  tbody tr.row-selected {
+    background: var(--cms-table-row-selected-background);
   }
 
   tbody td {
@@ -585,5 +608,30 @@ input[type='checkbox'] {
     min-width: 0;
     min-height: 44px;
     font-size: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .marks-page {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  tbody {
+    gap: 7px;
+    padding: 8px;
+  }
+
+  tbody tr {
+    gap: 2px 7px;
+    padding: 8px 9px;
+  }
+
+  tbody td {
+    padding: 5px 1px;
+  }
+
+  .mobile-field-label {
+    margin-bottom: 4px;
   }
 }

@@ -1,4 +1,4 @@
-<div class="page" [class.export-modal-open]="exportDialogOpen">
+<div id="admin-students-scroll" class="page" [class.export-modal-open]="exportDialogOpen">
 
   <!-- =====================================================
        PAGE HEADER
@@ -12,7 +12,7 @@
       </div>
 
       <div class="page-title-content">
-        <h1>Students</h1>
+        <h1 id="admin-students-heading" tabindex="-1">Students</h1>
 
         <p>
           Manage all students, admissions and academic records
@@ -256,6 +256,11 @@
       title="Student list action needs attention"
       [message]="errorMessage"
       announcementPriority="polite" />
+    @if (lifecycleVerificationRequired) {
+    <button type="button" class="lifecycle-reload-button" (click)="loadStudents()">
+      Reload student list
+    </button>
+    }
 
     }
 
@@ -324,7 +329,7 @@
          TABLE VIEW
          =================================================== -->
     @if (viewMode === 'table') {
-    <app-data-table [columns]="visibleColumns" [data]="students" [loading]="loading" [actions]="actions"
+    <app-data-table [columns]="visibleColumns" [data]="students" [loading]="loading" [focusIdPrefix]="'admin-students'" [rowActions]="getStudentActions"
       [showActions]="true" [stickyFirstColumn]="true" [enableSelection]="bulkSelectionMode" [selectedRowIds]="selectedStudentIds"
       [serverSideSorting]="true" (sortChange)="onSortChange($event)"
       (selectionChange)="onStudentSelectionChange($event)" (actionClick)="onAction($event)"
@@ -483,7 +488,7 @@
         <!-- Card actions -->
         <div class="student-card-footer">
 
-          <button type="button" class="card-action primary" (click)="openStudentWorkspace(student.id)">
+          <button type="button" class="card-action primary" [id]="'admin-student-open-' + student.id" (click)="openStudentWorkspace(student.id)">
 
             Open
 
@@ -535,7 +540,8 @@
        ===================================================== -->
   <app-confirmation-dialog [visible]="showConfirmationDialog" [title]="confirmationTitle"
     [message]="confirmationMessage" [confirmLabel]="confirmationConfirmLabel"
-    [cancelLabel]="confirmationCancelLabel" [danger]="true"
+    [cancelLabel]="confirmationCancelLabel" [danger]="confirmationTone === 'danger'"
+    [tone]="confirmationTone" [busy]="confirmationSubmitting" [busyLabel]="confirmationCancelLabel"
     (confirmed)="confirmAction()" (cancelled)="cancelConfirmation()">
   </app-confirmation-dialog>
 
@@ -549,6 +555,9 @@
         class="student-edit-modal bulk-delete-dialog"
         role="dialog"
         aria-modal="true"
+        cdkTrapFocus
+        [cdkTrapFocusAutoCapture]="true"
+        tabindex="-1"
         aria-labelledby="bulkDeleteTitle"
         aria-describedby="bulkDeleteDescription"
         (click)="$event.stopPropagation()">
@@ -561,9 +570,9 @@
           <h2 id="bulkDeleteTitle">Permanently delete students?</h2>
 
           <div id="bulkDeleteDescription" class="bulk-delete-warning">
-            <strong>Only inactive students without fee history can be deleted.</strong>
-            Students with fee assignments, payments or receipts must remain inactive
-            so their financial history stays available. For eligible students,
+            <strong>Only inactive students with no payment records can be deleted.</strong>
+            Unpaid fee assignments alone do not prevent deletion. Any payment history
+            blocks deletion so payments and receipts remain available. For eligible students,
             enrollment and linked login data are permanently deleted. If any
             selected student has protected history, the entire request is rejected.
           </div>
@@ -637,7 +646,7 @@
 
   <div class="student-edit-overlay" (click)="closeEditStudent()">
 
-    <div class="student-edit-modal" role="dialog" aria-modal="true" aria-labelledby="editStudentTitle"
+    <div class="student-edit-modal" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" tabindex="-1" aria-labelledby="editStudentTitle"
       (click)="$event.stopPropagation()">
 
       <!-- Popup header -->
@@ -681,7 +690,7 @@
   @if (addPopupOpen) {
   <div class="student-edit-overlay" (click)="closeAddStudent()">
 
-    <div class="student-edit-modal" role="dialog" aria-modal="true" aria-labelledby="addStudentTitle"
+    <div class="student-edit-modal" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" tabindex="-1" aria-labelledby="addStudentTitle"
       (click)="$event.stopPropagation()">
 
       <div class="student-edit-modal-header">
@@ -739,6 +748,9 @@
       class="bulk-edit-drawer"
       role="dialog"
       aria-modal="true"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      tabindex="-1"
       aria-labelledby="bulkEditTitle"
       (click)="$event.stopPropagation()">
 

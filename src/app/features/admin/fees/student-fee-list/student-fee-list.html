@@ -1,4 +1,4 @@
-<main class="student-fee-page">
+<main id="admin-fees-list" class="student-fee-page" tabindex="-1">
 
   <!-- =====================================================
        ERROR
@@ -362,7 +362,7 @@
 
       <div class="table-wrapper">
 
-        <table>
+        <table class="cms-data-table">
 
           <thead>
 
@@ -516,6 +516,7 @@
                     <button
                       type="button"
                       class="action-menu-trigger"
+                      [id]="'admin-fee-actions-' + fee.id"
                       aria-label="Fee actions"
                       title="Actions"
                       (click)="toggleActionMenu(fee.id)">

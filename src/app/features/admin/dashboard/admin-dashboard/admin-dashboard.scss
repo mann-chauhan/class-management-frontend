@@ -1166,7 +1166,7 @@
 
 .attendance-table-row {
   padding: 10px 0;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--cms-table-row-border);
 }
 
 .attendance-table-row:last-child {
@@ -2140,14 +2140,14 @@
   }
 
   .page-title-image {
-    width: 76px;
-    height: 72px;
-    flex: 0 0 76px;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
   }
 
   .page-title-image img {
-    width: 76px;
-    height: 72px;
+    width: 48px;
+    height: 48px;
     margin-bottom: 0;
   }
 
@@ -2469,14 +2469,14 @@
   }
 
   .page-title-image {
-    width: 64px;
-    height: 60px;
-    flex-basis: 64px;
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
   }
 
   .page-title-image img {
-    width: 64px;
-    height: 60px;
+    width: 48px;
+    height: 48px;
   }
 
   .page-title-content h1 {
@@ -2488,18 +2488,16 @@
   }
 
   .student-stats,
-  .teacher-stats {
-    grid-template-columns: 1fr;
+  .teacher-stats,
+  .academic-stats,
+  .teacher-assignment-stats,
+  .attendance-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .student-chart,
   .teacher-chart {
     justify-content: flex-start;
-  }
-
-  .academic-stats,
-  .teacher-assignment-stats {
-    grid-template-columns: 1fr;
   }
 
   .current-academic-year {
@@ -2513,10 +2511,6 @@
 
   .content-title small {
     display: none;
-  }
-
-  .attendance-summary-grid {
-    grid-template-columns: 1fr;
   }
 
   .attendance-table-header,

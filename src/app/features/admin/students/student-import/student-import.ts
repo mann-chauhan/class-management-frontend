@@ -30,6 +30,7 @@ import { SectionService } from '../../academic/classes/section.service';
 import { FeeStructureService } from '../../fees/services/fee-structure.service';
 import { ActionFeedbackService } from '../../../../core/services/action-feedback.service';
 import { InlineFeedbackComponent } from '../../../../shared/components/inline-feedback/inline-feedback.component';
+import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 
 import {
   StudentImportError,
@@ -59,7 +60,7 @@ interface StudentImportMapCandidate {
 @Component({
   selector: 'app-student-import',
   standalone: true,
-  imports: [InlineFeedbackComponent],
+  imports: [InlineFeedbackComponent, PaginationComponent],
   templateUrl: './student-import.html',
   styleUrl: './student-import.scss'
 })
@@ -92,6 +93,9 @@ export class StudentImportComponent {
 
   validationResult: StudentImportValidationResponse | null = null;
 
+  readonly validationErrorPageSize = 10;
+  validationErrorPage = 0;
+
   setupConfirmed = false;
 
   private setupApprovals = new Map<string, boolean>();
@@ -118,6 +122,22 @@ export class StudentImportComponent {
 
   get selectedFileSizeKb(): number {
     return Math.round((this.selectedFile?.size ?? 0) / 1024);
+  }
+
+  get visibleValidationErrors(): StudentImportError[] {
+    const errors = this.validationResult?.errors ?? [];
+    const start = this.validationErrorPage * this.validationErrorPageSize;
+    return errors.slice(start, start + this.validationErrorPageSize);
+  }
+
+  onValidationErrorPageChange(pageOneBased: number): void {
+    const totalPages = Math.ceil(
+      (this.validationResult?.errors.length ?? 0) / this.validationErrorPageSize
+    );
+    if (!Number.isSafeInteger(pageOneBased) || pageOneBased < 1 || pageOneBased > totalPages) {
+      return;
+    }
+    this.validationErrorPage = pageOneBased - 1;
   }
 
   onFileSelected(event: Event): void {
@@ -899,6 +919,7 @@ this.getMapCandidates(issue).subscribe({
   }
 
   private resetFileSpecificState(): void {
+    this.validationErrorPage = 0;
     this.setupApprovals.clear();
     this.feeAmountOverrides.clear();
     this.resolutionDecisions.clear();

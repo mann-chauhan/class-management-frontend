@@ -271,9 +271,9 @@
                 No class-wise fee data available.
             </div>
 
-            <div *ngIf="classAnalysis.length > 0" class="class-list">
+            <div *ngIf="classAnalysis.length > 0" class="class-list cms-data-list">
 
-                <article *ngFor="let item of classAnalysis" class="class-row">
+                <article *ngFor="let item of classAnalysis" class="class-row cms-data-row">
                     <div class="class-main">
                         <div class="class-name">
                             <strong>{{ item.className }}</strong>
@@ -331,8 +331,8 @@
                     No outstanding student requires follow-up.
                 </div>
 
-                <div *ngIf="actionRows.length > 0" class="student-list">
-                    <article *ngFor="let row of actionRows" class="student-row">
+                <div *ngIf="actionRows.length > 0" class="student-list cms-data-list">
+                    <article *ngFor="let row of actionRows" class="student-row cms-data-row">
                         <div class="student-identity">
                             <div class="avatar">
                                 {{ row.studentName.charAt(0) }}

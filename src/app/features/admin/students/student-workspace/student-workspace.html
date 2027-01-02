@@ -147,8 +147,13 @@
             <!-- Summary -->
             <div class="overview-grid">
 
-                <div class="info-card">
-                    <span class="card-label">Student</span>
+                <div class="info-card info-card--identity">
+                    <div class="info-card-heading">
+                        <span class="workspace-icon-tile workspace-icon-tile--identity info-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-users"></use></svg>
+                        </span>
+                        <span class="card-label">Student</span>
+                    </div>
 
                     <strong>
                         {{ studentName }}
@@ -159,8 +164,13 @@
                     </small>
                 </div>
 
-                <div class="info-card">
-                    <span class="card-label">Roll Number</span>
+                <div class="info-card info-card--identifier">
+                    <div class="info-card-heading">
+                        <span class="workspace-icon-tile workspace-icon-tile--identifier info-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-notebook"></use></svg>
+                        </span>
+                        <span class="card-label">Roll Number</span>
+                    </div>
 
                     <strong>
                         {{ student.rollNumber || '—' }}
@@ -171,8 +181,13 @@
                     </small>
                 </div>
 
-                <div class="info-card">
-                    <span class="card-label">Class & Section</span>
+                <div class="info-card info-card--academic">
+                    <div class="info-card-heading">
+                        <span class="workspace-icon-tile workspace-icon-tile--academic info-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-presentation"></use></svg>
+                        </span>
+                        <span class="card-label">Class & Section</span>
+                    </div>
 
                     <strong>
                         {{ student.className || '—' }}
@@ -186,8 +201,13 @@
                     </small>
                 </div>
 
-                <div class="info-card">
-                    <span class="card-label">Academic Year</span>
+                <div class="info-card info-card--academic">
+                    <div class="info-card-heading">
+                        <span class="workspace-icon-tile workspace-icon-tile--academic info-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-calendar-check"></use></svg>
+                        </span>
+                        <span class="card-label">Academic Year</span>
+                    </div>
 
                     <strong>
                         {{ student.academicYearName || '—' }}
@@ -212,33 +232,63 @@
 
                 <div class="details-grid">
 
-                    <div class="detail-card">
-                        <span>School</span>
+                    <div class="detail-card detail-card--academic">
+                        <div class="detail-card-label">
+                            <span class="workspace-icon-tile workspace-icon-tile--academic detail-card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-school"></use></svg>
+                            </span>
+                            School
+                        </div>
                         <strong>{{ student.schoolName || 'No School' }}</strong>
                     </div>
 
-                    <div class="detail-card">
-                        <span>Academic Year</span>
+                    <div class="detail-card detail-card--academic">
+                        <div class="detail-card-label">
+                            <span class="workspace-icon-tile workspace-icon-tile--academic detail-card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-calendar-check"></use></svg>
+                            </span>
+                            Academic Year
+                        </div>
                         <strong>{{ student.academicYearName || '—' }}</strong>
                     </div>
 
-                    <div class="detail-card">
-                        <span>Class</span>
+                    <div class="detail-card detail-card--academic">
+                        <div class="detail-card-label">
+                            <span class="workspace-icon-tile workspace-icon-tile--academic detail-card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-presentation"></use></svg>
+                            </span>
+                            Class
+                        </div>
                         <strong>{{ student.className || '—' }}</strong>
                     </div>
 
-                    <div class="detail-card">
-                        <span>Section</span>
+                    <div class="detail-card detail-card--academic">
+                        <div class="detail-card-label">
+                            <span class="workspace-icon-tile workspace-icon-tile--academic detail-card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-dashboard"></use></svg>
+                            </span>
+                            Section
+                        </div>
                         <strong>{{ student.sectionName || '—' }}</strong>
                     </div>
 
-                    <div class="detail-card">
-                        <span>Roll Number</span>
+                    <div class="detail-card detail-card--identifier">
+                        <div class="detail-card-label">
+                            <span class="workspace-icon-tile workspace-icon-tile--identifier detail-card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-notebook"></use></svg>
+                            </span>
+                            Roll Number
+                        </div>
                         <strong>{{ student.rollNumber || '—' }}</strong>
                     </div>
 
-                    <div class="detail-card">
-                        <span>Enrollment Number</span>
+                    <div class="detail-card detail-card--identifier">
+                        <div class="detail-card-label">
+                            <span class="workspace-icon-tile workspace-icon-tile--identifier detail-card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-clipboard-check"></use></svg>
+                            </span>
+                            Enrollment Number
+                        </div>
                         <strong>{{ student.enrollmentNumber || '—' }}</strong>
                     </div>
 
@@ -247,101 +297,195 @@
             </div>
 
             <!-- Module Summary -->
+            <div class="module-summary" role="group" aria-label="Student module summaries">
 
-            <div class="module-summary">
+                <section class="module-summary-card module-summary-card--attendance" aria-labelledby="attendance-summary-title">
+                    <div class="module-summary-heading">
+                        <span class="workspace-icon-tile workspace-icon-tile--teal module-summary-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-calendar-check"></use></svg>
+                        </span>
+                        <h3 id="attendance-summary-title">Attendance</h3>
+                    </div>
+                    <button type="button" aria-label="View attendance details" (click)="setActiveTab('attendance')">View details</button>
 
-                <!-- Attendance -->
-                <div class="module-summary-card">
-
-                    <div class="module-summary-icon">✓</div>
-
-                    <div class="module-summary-content">
-                        <strong>Attendance</strong>
-
+                    <div class="module-summary-content module-summary-content--attendance">
                         @if (attendanceLoading) {
-                        <span>Loading attendance...</span>
+                        <span class="module-summary-state" role="status">Loading attendance…</span>
+                        } @else if (attendanceError) {
+                        <span class="module-summary-state module-summary-state--error" role="status">Attendance information unavailable</span>
                         } @else if (attendanceTotalCount === 0) {
-                        <span>No attendance records</span>
+                        <span class="module-summary-state" role="status">No attendance records</span>
                         } @else {
-                        <span>
-                            {{ attendancePercentage }}% attendance
-                        </span>
-
-                        <small>
-                            {{ attendancePresentCount }} present
-                            ·
-                            {{ attendanceAbsentCount }} absent
-                        </small>
-                        }
-                    </div>
-
-                    <button type="button" (click)="setActiveTab('attendance')">
-                        Open
-                    </button>
-
-                </div>
-
-                <!-- Fees -->
-                <div class="module-summary-card">
-
-                    <div class="module-summary-icon">₹</div>
-
-                    <div class="module-summary-content">
-                        <strong>Fees</strong>
-
-                        @if (feesLoading) {
-                        <span>Loading fees...</span>
-                        } @else if (!studentFee) {
-                        <span>No fee record</span>
-                        } @else {
-                        <span>
-                            ₹{{ studentFee.paidAmount | number:'1.0-2' }}
-                            paid
-                        </span>
-
-                        <small>
-                            @if (studentFee.remainingAmount > 0) {
-                            ₹{{ studentFee.remainingAmount | number:'1.0-2' }}
-                            remaining
-                            } @else {
-                            Fully paid
+                        <div class="attendance-summary-metrics" role="group" aria-label="Attendance metrics">
+                            <div class="attendance-summary-metric attendance-summary-metric--percentage">
+                                <strong class="attendance-summary-number">{{ attendancePercentage }}%</strong>
+                                <span class="attendance-summary-label">Attendance</span>
+                            </div>
+                            <div class="attendance-summary-metric attendance-summary-metric--present">
+                                <span class="workspace-icon-tile workspace-icon-tile--success attendance-count-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-check-circle"></use></svg>
+                                </span>
+                                <strong class="attendance-summary-number">{{ attendancePresentCount }}</strong>
+                                <span class="attendance-summary-label">Present</span>
+                            </div>
+                            <div class="attendance-summary-metric attendance-summary-metric--absent">
+                                <span class="workspace-icon-tile workspace-icon-tile--danger attendance-count-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-x-circle"></use></svg>
+                                </span>
+                                <strong class="attendance-summary-number">{{ attendanceAbsentCount }}</strong>
+                                <span class="attendance-summary-label">Absent</span>
+                            </div>
+                        </div>
+                        <div class="attendance-distribution" role="img"
+                            [attr.aria-label]="'Attendance distribution: ' + attendancePresentCount + ' present, ' + attendanceAbsentCount + ' absent, ' + attendanceOtherCount + ' other statuses.'">
+                            <span class="attendance-distribution-segment attendance-distribution-segment--present"
+                                [style.flex-grow]="attendancePresentCount"></span>
+                            <span class="attendance-distribution-segment attendance-distribution-segment--absent"
+                                [style.flex-grow]="attendanceAbsentCount"></span>
+                            @if (attendanceOtherCount > 0) {
+                            <span class="attendance-distribution-segment attendance-distribution-segment--other"
+                                [style.flex-grow]="attendanceOtherCount"></span>
                             }
-                        </small>
+                        </div>
                         }
                     </div>
+                </section>
 
-                    <button type="button" (click)="setActiveTab('fees')">
-                        Open
-                    </button>
-
-                </div>
-
-                <div class="module-summary-card">
-                    <div class="module-summary-icon">%</div>
-                    <div class="module-summary-content">
-                        <strong>Marks</strong>
-                        @if (!marksLoaded) { <span>View exam results</span> }
-                        @else if (marksTotalElements === 0) { <span>No marks available</span> }
-                        @else { <span>{{ marksTotalElements }} exam result{{ marksTotalElements === 1 ? '' : 's' }}</span> }
+                <section class="module-summary-card module-summary-card--fees" aria-labelledby="fees-summary-title">
+                    <div class="module-summary-heading">
+                        <span class="workspace-icon-tile workspace-icon-tile--primary module-summary-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-wallet"></use></svg>
+                        </span>
+                        <h3 id="fees-summary-title">Fees</h3>
                     </div>
-                    <button type="button" (click)="setActiveTab('marks')">Open</button>
-                </div>
+                    <button type="button" aria-label="View fee details" (click)="setActiveTab('fees')">View details</button>
 
-                <div class="module-summary-card">
-                    <div class="module-summary-icon">▣</div>
-                    <div class="module-summary-content">
-                        <strong>School Performance</strong>
-                        @if (!schoolPerformanceLoaded) {
-                        <span>View external-school history</span>
-                        } @else if (!schoolPerformanceSummary?.totalExams) {
-                        <span>No performance records</span>
+                    <div class="module-summary-content module-summary-content--fees">
+                        @if (feesLoading) {
+                        <span class="module-summary-state" role="status">Loading fees…</span>
+                        } @else if (feesError) {
+                        <span class="module-summary-state module-summary-state--error" role="status">Fee information unavailable</span>
+                        } @else if (!studentFee) {
+                        <span class="module-summary-state" role="status">No fee record</span>
                         } @else {
-                        <span>{{ schoolPerformanceSummary?.totalExams }} exam{{ schoolPerformanceSummary?.totalExams === 1 ? '' : 's' }}</span>
-                        <small>{{ schoolPerformanceSummary?.overallAveragePercentage | number:'1.2-2' }}% weighted average</small>
+                        <div class="fee-primary-metric">
+                            <span class="fee-primary-label">
+                                <span class="workspace-icon-tile workspace-icon-tile--primary fee-summary-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-receipt"></use></svg>
+                                </span>
+                                Total Payable
+                            </span>
+                            <strong>₹{{ studentFee.payableAmount | number:'1.0-2' }}</strong>
+                        </div>
+                        <div class="fee-summary-values" role="group" aria-label="Paid and remaining fee amounts">
+                            <div class="fee-summary-value fee-summary-value--paid">
+                                <span class="fee-summary-label">
+                                    <span class="workspace-icon-tile workspace-icon-tile--success fee-summary-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-check-circle"></use></svg>
+                                    </span>
+                                    Paid
+                                </span>
+                                <strong>₹{{ studentFee.paidAmount | number:'1.0-2' }}</strong>
+                            </div>
+                            <div class="fee-summary-value"
+                                [class.fee-summary-value--remaining]="studentFee.remainingAmount > 0"
+                                [class.fee-summary-value--settled]="studentFee.remainingAmount <= 0">
+                                <span class="fee-summary-label">
+                                    @if (studentFee.remainingAmount > 0) {
+                                    <span class="workspace-icon-tile workspace-icon-tile--amber fee-summary-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-clock"></use></svg>
+                                    </span>
+                                    } @else {
+                                    <span class="workspace-icon-tile workspace-icon-tile--success fee-summary-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-check-circle"></use></svg>
+                                    </span>
+                                    }
+                                    Remaining
+                                </span>
+                                <strong>₹{{ studentFee.remainingAmount | number:'1.0-2' }}</strong>
+                                @if (studentFee.remainingAmount <= 0) {
+                                <span class="fee-summary-settled">Fully paid</span>
+                                }
+                            </div>
+                        </div>
+                        @if (feePaymentProgress; as progress) {
+                        <div class="fee-progress-block">
+                            <div class="fee-payment-progress" role="img"
+                                [attr.aria-label]="'Payment progress: ₹' + (studentFee.paidAmount | number:'1.0-2') + ' cash paid, ₹' + (progress.paymentDiscountAmount | number:'1.0-2') + ' payment discounts, ₹' + (studentFee.remainingAmount | number:'1.0-2') + ' remaining.'">
+                                <span class="fee-payment-progress-segment fee-payment-progress-segment--paid"
+                                    [style.width.%]="progress.paidPercent"></span>
+                                @if (progress.paymentDiscountPercent > 0) {
+                                <span class="fee-payment-progress-segment fee-payment-progress-segment--discount"
+                                    [style.width.%]="progress.paymentDiscountPercent"></span>
+                                }
+                                <span class="fee-payment-progress-segment fee-payment-progress-segment--remaining"
+                                    [style.width.%]="progress.remainingPercent"></span>
+                            </div>
+                            @if (progress.paymentDiscountAmount > 0) {
+                            <span class="fee-payment-discount-note">
+                                Payment discount: ₹{{ progress.paymentDiscountAmount | number:'1.0-2' }}
+                            </span>
+                            }
+                        </div>
+                        }
                         }
                     </div>
-                    <button type="button" (click)="openSchoolPerformanceTab()">Open</button>
-                </div>
+                </section>
+
+                <section class="module-summary-card module-summary-card--marks" aria-labelledby="marks-summary-title">
+                    <div class="module-summary-heading">
+                        <span class="workspace-icon-tile workspace-icon-tile--purple module-summary-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-chart-column"></use></svg>
+                        </span>
+                        <h3 id="marks-summary-title">Marks</h3>
+                    </div>
+                    <button type="button" aria-label="Open marks tab" (click)="setActiveTab('marks')">Open</button>
+
+                    <div class="module-summary-content">
+                        @if (marksLoading) {
+                        <span class="module-summary-state" role="status">Loading exam results…</span>
+                        } @else if (marksError) {
+                        <span class="module-summary-state module-summary-state--error" role="status">Exam results unavailable</span>
+                        } @else if (!marksLoaded) {
+                        <span class="module-summary-state" role="status">Exam results not loaded yet</span>
+                        } @else if (marksTotalElements === 0) {
+                        <span class="module-summary-state" role="status">No marks available</span>
+                        } @else {
+                        <div class="module-summary-metric">
+                            <strong class="module-summary-metric-value">{{ marksTotalElements }}</strong>
+                            <span class="module-summary-metric-label">exam result{{ marksTotalElements === 1 ? '' : 's' }}</span>
+                        </div>
+                        }
+                    </div>
+                </section>
+
+                <section class="module-summary-card module-summary-card--performance" aria-labelledby="performance-summary-title">
+                    <div class="module-summary-heading">
+                        <span class="workspace-icon-tile workspace-icon-tile--slate module-summary-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-chart-pie"></use></svg>
+                        </span>
+                        <h3 id="performance-summary-title">School Performance</h3>
+                    </div>
+                    <button type="button" aria-label="Open school performance tab" (click)="openSchoolPerformanceTab()">Open</button>
+
+                    <div class="module-summary-content">
+                        @if (schoolPerformanceLoading) {
+                        <span class="module-summary-state" role="status">Loading school performance…</span>
+                        } @else if (schoolPerformanceError) {
+                        <span class="module-summary-state module-summary-state--error" role="status">School performance unavailable</span>
+                        } @else if (!schoolPerformanceLoaded) {
+                        <span class="module-summary-state" role="status">External-school history not loaded yet</span>
+                        } @else if (!schoolPerformanceSummary?.totalExams) {
+                        <span class="module-summary-state" role="status">No performance records</span>
+                        } @else {
+                        <div class="module-summary-metric">
+                            <strong class="module-summary-metric-value">{{ schoolPerformanceSummary?.overallAveragePercentage | number:'1.2-2' }}%</strong>
+                            <span class="module-summary-metric-label">weighted average</span>
+                        </div>
+                        <small class="performance-summary-supporting">{{ schoolPerformanceSummary?.totalExams }} exam{{ schoolPerformanceSummary?.totalExams === 1 ? '' : 's' }}</small>
+                        }
+                    </div>
+                </section>
 
             </div>
 
@@ -354,250 +498,614 @@
 
         @case ('personal') {
 
-        <section class="content-section">
-
+        <section class="content-section personal-section" aria-labelledby="personal-information-heading">
             <div class="section-heading">
-                <div>
-                    <h2>Personal Information</h2>
-                    <p>Basic contact and identity information.</p>
-                </div>
+                <h2 id="personal-information-heading">Personal Information</h2>
             </div>
 
-            <div class="details-grid">
+            <div class="personal-information-grid">
+                <section class="personal-information-card personal-information-card--identity"
+                    aria-labelledby="identity-information-heading">
+                    <header class="personal-card-heading">
+                        <span class="personal-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <use href="#sidebar-icon-user"></use>
+                            </svg>
+                        </span>
+                        <h3 id="identity-information-heading">Identity Information</h3>
+                    </header>
 
-                <div class="detail-card">
-                    <span>Name</span>
-                    <strong>{{ student.name || '—' }}</strong>
-                </div>
+                    <dl class="personal-fields personal-fields--identity">
+                        <div class="personal-field personal-field--full">
+                            <dt>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <use href="#sidebar-icon-user"></use>
+                                </svg>
+                                Full Name
+                            </dt>
+                            <dd class="personal-field-value">{{ displayStudentValue(student.name) }}</dd>
+                        </div>
 
-                <div class="detail-card">
-                    <span>Address</span>
-                    <strong>{{ student.address || '—' }}</strong>
-                </div>
+                        <div class="personal-field">
+                            <dt>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <use href="#sidebar-icon-users"></use>
+                                </svg>
+                                Gender
+                            </dt>
+                            <dd class="personal-field-value">{{ displayStudentValue(student.gender) }}</dd>
+                        </div>
 
-                <div class="detail-card">
-                    <span>Email</span>
-                    <strong>{{ student.email || '—' }}</strong>
-                </div>
+                        <div class="personal-field">
+                            <dt>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <use href="#sidebar-icon-shield-check"></use>
+                                </svg>
+                                Student Status
+                            </dt>
+                            <dd>
+                                <span class="personal-status-badge"
+                                    [class.personal-status-badge--active]="student.isActive"
+                                    [class.personal-status-badge--inactive]="!student.isActive">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <use [attr.href]="student.isActive ? '#sidebar-icon-check-circle' : '#sidebar-icon-x-circle'"></use>
+                                    </svg>
+                                    {{ student.isActive ? 'Active' : 'Inactive' }}
+                                </span>
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
 
-                <div class="detail-card">
-                    <span>Phone</span>
-                    <strong>{{ student.phone || '—' }}</strong>
-                </div>
+                <section class="personal-information-card personal-information-card--contact"
+                    aria-labelledby="contact-information-heading">
+                    <header class="personal-card-heading">
+                        <span class="personal-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <use href="#sidebar-icon-phone"></use>
+                            </svg>
+                        </span>
+                        <h3 id="contact-information-heading">Contact Information</h3>
+                    </header>
 
-                <div class="detail-card">
-                    <span>Alternative Phone</span>
-                    <strong>{{ student.alternatePhone || '—' }}</strong>
-                </div>
+                    <dl class="personal-fields personal-fields--contact">
+                        <div class="personal-field personal-field--full">
+                            <dt>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <use href="#sidebar-icon-mail"></use>
+                                </svg>
+                                Email Address
+                            </dt>
+                            <dd class="personal-field-value-row">
+                                <span class="personal-field-value">{{ displayStudentValue(student.email) }}</span>
+                                @if (isCopyableEmail(student.email)) {
+                                <button type="button" class="personal-copy-button" aria-label="Copy email address"
+                                    title="Copy email address" (click)="copyPersonalField('Email address', student.email)">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <use href="#sidebar-icon-copy"></use>
+                                    </svg>
+                                </button>
+                                }
+                            </dd>
+                        </div>
 
-                <div class="detail-card">
-                    <span>Gender</span>
-                    <strong>{{ student.gender || '—' }}</strong>
-                </div>
+                        <div class="personal-field">
+                            <dt>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <use href="#sidebar-icon-phone"></use>
+                                </svg>
+                                Primary Phone
+                            </dt>
+                            <dd class="personal-field-value-row">
+                                <span class="personal-field-value">{{ displayStudentValue(student.phone) }}</span>
+                                @if (isCopyablePhone(student.phone)) {
+                                <button type="button" class="personal-copy-button" aria-label="Copy primary phone"
+                                    title="Copy primary phone" (click)="copyPersonalField('Primary phone', student.phone)">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <use href="#sidebar-icon-copy"></use>
+                                    </svg>
+                                </button>
+                                }
+                            </dd>
+                        </div>
 
-                <div class="detail-card">
-                    <span>Status</span>
-                    <strong>
-                        {{ student.isActive ? 'Active' : 'Inactive' }}
-                    </strong>
-                </div>
+                        <div class="personal-field">
+                            <dt>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <use href="#sidebar-icon-phone-call"></use>
+                                </svg>
+                                Alternative Phone
+                            </dt>
+                            <dd class="personal-field-value-row">
+                                <span class="personal-field-value">{{ displayStudentValue(student.alternatePhone) }}</span>
+                                @if (isCopyablePhone(student.alternatePhone)) {
+                                <button type="button" class="personal-copy-button" aria-label="Copy alternative phone"
+                                    title="Copy alternative phone" (click)="copyPersonalField('Alternative phone', student.alternatePhone)">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <use href="#sidebar-icon-copy"></use>
+                                    </svg>
+                                </button>
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
 
+                <section class="personal-information-card personal-information-card--address"
+                    aria-labelledby="address-information-heading">
+                    <header class="personal-card-heading">
+                        <span class="personal-card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <use href="#sidebar-icon-map-pin"></use>
+                            </svg>
+                        </span>
+                        <h3 id="address-information-heading">Address Information</h3>
+                    </header>
+
+                    <dl class="personal-fields">
+                        <div class="personal-field personal-field--full">
+                            <dt>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <use href="#sidebar-icon-map-pin"></use>
+                                </svg>
+                                Residential Address
+                            </dt>
+                            <dd class="personal-field-value personal-address-value">{{ displayStudentValue(student.address) }}</dd>
+                        </div>
+                    </dl>
+                </section>
             </div>
-
         </section>
         }
 
         @case ('academic') {
 
-        <section class="content-section">
-
+        <section class="content-section academic-section" aria-labelledby="academic-information-heading">
             <div class="section-heading">
-                <div>
-                    <h2>Academic Information</h2>
-                    <p>Current enrollment and academic placement.</p>
-                </div>
+                <h2 id="academic-information-heading">Academic Information</h2>
             </div>
 
-            <div class="details-grid">
+            <div class="academic-profile-grid">
+                <section class="academic-card academic-placement-card" aria-labelledby="academic-placement-heading">
+                    <header class="academic-card-heading">
+                        <span class="academic-card-icon academic-card-icon--placement" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <use href="#sidebar-icon-graduation-cap"></use>
+                            </svg>
+                        </span>
+                        <h3 id="academic-placement-heading">Academic Placement</h3>
+                    </header>
 
-                <div class="detail-card">
-                    <span>Academic Year</span>
-                    <strong>{{ student.academicYearName || '—' }}</strong>
-                </div>
+                    <dl class="academic-placement-grid">
+                        <div class="academic-placement-field academic-placement-field--year">
+                            <dt>
+                                <span class="academic-placement-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                        <use href="#sidebar-icon-calendar-check"></use>
+                                    </svg>
+                                </span>
+                                Academic Year
+                            </dt>
+                            <dd>{{ displayStudentValue(student.academicYearName) }}</dd>
+                        </div>
 
-                <div class="detail-card">
-                    <span>Class</span>
-                    <strong>{{ student.className || '—' }}</strong>
-                </div>
+                        <div class="academic-placement-field academic-placement-field--class">
+                            <dt>
+                                <span class="academic-placement-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                        <use href="#sidebar-icon-presentation"></use>
+                                    </svg>
+                                </span>
+                                Class
+                            </dt>
+                            <dd>{{ displayStudentValue(student.className) }}</dd>
+                        </div>
 
-                <div class="detail-card">
-                    <span>Section</span>
-                    <strong>{{ student.sectionName || '—' }}</strong>
-                </div>
+                        <div class="academic-placement-field academic-placement-field--section">
+                            <dt>
+                                <span class="academic-placement-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                        <use href="#sidebar-icon-users"></use>
+                                    </svg>
+                                </span>
+                                Section
+                            </dt>
+                            <dd>{{ displayStudentValue(student.sectionName) }}</dd>
+                        </div>
+                    </dl>
+                </section>
 
-                <div class="detail-card">
-                    <span>Board-Medium</span>
-                    <strong>{{ student.boardMediumName || '—' }}</strong>
-                </div>
+                <section class="academic-card academic-structure-card" aria-labelledby="academic-structure-heading">
+                    <header class="academic-card-heading">
+                        <span class="academic-card-icon academic-card-icon--structure" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <use href="#sidebar-icon-book-open"></use>
+                            </svg>
+                        </span>
+                        <h3 id="academic-structure-heading">Academic Structure</h3>
+                    </header>
 
-                <div class="detail-card">
-                    <span>Branch</span>
-                    <strong>{{ student.branchName || '—' }}</strong>
-                </div>
+                    <dl class="academic-detail-list">
+                        <div class="academic-detail-row">
+                            <dt>
+                                <span class="academic-detail-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                        <use href="#sidebar-icon-book-open"></use>
+                                    </svg>
+                                </span>
+                                Board / Medium
+                            </dt>
+                            <dd>{{ displayStudentValue(student.boardMediumName) }}</dd>
+                        </div>
 
-                <div class="detail-card">
-                    <span>Roll Number</span>
-                    <strong>{{ student.rollNumber || '—' }}</strong>
-                </div>
+                        <div class="academic-detail-row">
+                            <dt>
+                                <span class="academic-detail-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                        <use href="#sidebar-icon-school"></use>
+                                    </svg>
+                                </span>
+                                Branch
+                            </dt>
+                            <dd>{{ displayStudentValue(student.branchName) }}</dd>
+                        </div>
+                    </dl>
+                </section>
 
-                <div class="detail-card">
-                    <span>Enrollment Number</span>
-                    <strong>{{ student.enrollmentNumber || '—' }}</strong>
-                </div>
+                <section class="academic-card academic-enrollment-card" aria-labelledby="enrollment-details-heading">
+                    <header class="academic-card-heading">
+                        <span class="academic-card-icon academic-card-icon--enrollment" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <use href="#sidebar-icon-notebook"></use>
+                            </svg>
+                        </span>
+                        <h3 id="enrollment-details-heading">Enrollment Details</h3>
+                    </header>
 
+                    <dl class="academic-detail-list">
+                        <div class="academic-detail-row">
+                            <dt>
+                                <span class="academic-detail-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                        <use href="#sidebar-icon-notebook"></use>
+                                    </svg>
+                                </span>
+                                Roll Number
+                            </dt>
+                            <dd class="academic-identifier-value">
+                                <span>{{ displayStudentValue(student.rollNumber) }}</span>
+                                @if (isCopyableAcademicIdentifier(student.rollNumber)) {
+                                <button type="button" class="academic-copy-button" aria-label="Copy roll number"
+                                    title="Copy roll number" (click)="copyAcademicIdentifier('Roll number', student.rollNumber)">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <use href="#sidebar-icon-copy"></use>
+                                    </svg>
+                                </button>
+                                }
+                            </dd>
+                        </div>
+
+                        <div class="academic-detail-row">
+                            <dt>
+                                <span class="academic-detail-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                        <use href="#sidebar-icon-clipboard-check"></use>
+                                    </svg>
+                                </span>
+                                Enrollment Number
+                            </dt>
+                            <dd class="academic-identifier-value">
+                                <span>{{ displayStudentValue(student.enrollmentNumber) }}</span>
+                                @if (isCopyableAcademicIdentifier(student.enrollmentNumber)) {
+                                <button type="button" class="academic-copy-button" aria-label="Copy enrollment number"
+                                    title="Copy enrollment number" (click)="copyAcademicIdentifier('Enrollment number', student.enrollmentNumber)">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <use href="#sidebar-icon-copy"></use>
+                                    </svg>
+                                </button>
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
             </div>
-
         </section>
         }
 
         @case ('attendance') {
 
-        <section class="content-section">
-
+        <section class="content-section attendance-dashboard" aria-labelledby="attendance-dashboard-title">
             <div class="section-heading">
                 <div>
-                    <h2>Attendance</h2>
-                    <p>Attendance summary and recent attendance records.</p>
+                    <h2 id="attendance-dashboard-title">Attendance</h2>
+                    <p>Summary across all recorded dates, with a filterable attendance history.</p>
                 </div>
             </div>
 
             @if (attendanceLoading) {
-
-            <div class="workspace-module-loading">
-                <div class="loading-spinner"></div>
-                <span>Loading attendance...</span>
+            <div class="workspace-module-loading attendance-loading" role="status" aria-busy="true">
+                <div class="loading-spinner" aria-hidden="true"></div>
+                <span>Loading attendance history…</span>
             </div>
-
+            } @else if (attendanceError) {
+            <div class="attendance-error-state" role="alert">
+                <div>
+                    <strong>Attendance information is unavailable</strong>
+                    <p>{{ attendanceError }}</p>
+                </div>
+                <button type="button" class="attendance-secondary-button" (click)="retryAttendance()">Retry</button>
+            </div>
             } @else {
-
-            <!-- Attendance Summary -->
-            <div class="attendance-summary">
-
-                <div class="attendance-stat attendance-stat-primary">
-                    <span class="attendance-stat-label">Attendance Rate</span>
-
-                    <strong>
-                        {{ attendancePercentage }}%
-                    </strong>
-
-                    <small>
-                        {{ attendanceTotalCount }} recorded days
-                    </small>
-                </div>
-
-                <div class="attendance-stat">
-                    <span class="attendance-stat-label">Present</span>
-
-                    <strong>
-                        {{ attendancePresentCount }}
-                    </strong>
-
-                    <small>
-                        Days present
-                    </small>
-                </div>
-
-                <div class="attendance-stat">
-                    <span class="attendance-stat-label">Absent</span>
-
-                    <strong>
-                        {{ attendanceAbsentCount }}
-                    </strong>
-
-                    <small>
-                        Days absent
-                    </small>
-                </div>
-
-            </div>
-
-            @if (attendanceError) {
-
-            <div class="attendance-message">
-                {{ attendanceError }}
-            </div>
-
-            } @else if (attendanceTotalCount === 0) {
-
-            <div class="module-placeholder">
-                <div class="placeholder-icon">✓</div>
-
-                <h3>No attendance records</h3>
-
-                <p>
-                    No attendance records are available for this student yet.
-                </p>
-            </div>
-
-            } @else {
-
-            <!-- Recent Attendance -->
-            <div class="attendance-records">
-
-                <div class="attendance-records-header">
-                    <div>
-                        <h3>Recent Attendance</h3>
-                        <p>Latest attendance records for this student.</p>
+            <section class="attendance-kpi-grid" aria-label="Attendance summary for all recorded dates">
+                <article class="attendance-kpi attendance-kpi--rate">
+                    <span class="attendance-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-chart-pie"></use></svg>
+                    </span>
+                    <div class="attendance-kpi-copy">
+                        <span class="attendance-kpi-label">Attendance Rate</span>
+                        <strong>{{ attendanceTotalCount > 0 ? attendancePercentage + '%' : '—' }}</strong>
+                        <small>{{ attendanceTotalCount > 0 ? 'Present ÷ recorded days' : 'No records to calculate' }}</small>
                     </div>
+                </article>
+                <article class="attendance-kpi attendance-kpi--recorded">
+                    <span class="attendance-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-notebook"></use></svg>
+                    </span>
+                    <div class="attendance-kpi-copy">
+                        <span class="attendance-kpi-label">Recorded Days</span>
+                        <strong>{{ attendanceTotalCount }}</strong>
+                        <small>Attendance records available</small>
+                    </div>
+                </article>
+                <article class="attendance-kpi attendance-kpi--present">
+                    <span class="attendance-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-check-circle"></use></svg>
+                    </span>
+                    <div class="attendance-kpi-copy">
+                        <span class="attendance-kpi-label">Present</span>
+                        <strong>{{ attendancePresentCount }}</strong>
+                        <small>Days marked present</small>
+                    </div>
+                </article>
+                <article class="attendance-kpi attendance-kpi--absent">
+                    <span class="attendance-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-x-circle"></use></svg>
+                    </span>
+                    <div class="attendance-kpi-copy">
+                        <span class="attendance-kpi-label">Absent</span>
+                        <strong>{{ attendanceAbsentCount }}</strong>
+                        <small>Days marked absent</small>
+                    </div>
+                </article>
+            </section>
+
+            @if (attendanceTotalCount > 0) {
+            <section class="attendance-distribution-card" aria-label="Attendance distribution across all recorded dates">
+                <div class="attendance-distribution-heading">
+                    <h3>Attendance distribution</h3>
+                    <span>{{ attendanceTotalCount }} recorded days</span>
+                </div>
+                <div class="attendance-history-distribution" role="img"
+                    [attr.aria-label]="'Attendance distribution: ' + attendancePresentCount + ' present and ' + attendanceAbsentCount + ' absent out of ' + attendanceTotalCount + ' recorded days.'">
+                    @if (attendancePresentCount > 0) {
+                    <span class="attendance-history-segment attendance-history-segment--present" [style.flex-grow]="attendancePresentCount"></span>
+                    }
+                    @if (attendanceAbsentCount > 0) {
+                    <span class="attendance-history-segment attendance-history-segment--absent" [style.flex-grow]="attendanceAbsentCount"></span>
+                    }
+                </div>
+                <div class="attendance-distribution-legend" aria-hidden="true">
+                    <span><i class="attendance-legend-swatch attendance-legend-swatch--present"></i>Present <strong>{{ attendancePresentCount }}</strong></span>
+                    <span><i class="attendance-legend-swatch attendance-legend-swatch--absent"></i>Absent <strong>{{ attendanceAbsentCount }}</strong></span>
+                </div>
+            </section>
+            }
+
+            <section class="attendance-history" aria-labelledby="attendance-history-title">
+                <header class="attendance-history-header">
+                    <div>
+                        <h3 id="attendance-history-title">Attendance history</h3>
+                        <p>{{ attendanceTotalCount }} records across all available dates</p>
+                    </div>
+                    <div class="attendance-view-toggle" role="group" aria-label="Attendance history view">
+                        <button type="button" [attr.aria-pressed]="attendanceViewMode === 'list'" (click)="setAttendanceViewMode('list')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#sidebar-icon-notebook"></use></svg>
+                            <span>List</span>
+                        </button>
+                        <button type="button" [attr.aria-pressed]="attendanceViewMode === 'calendar'" (click)="setAttendanceViewMode('calendar')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#sidebar-icon-calendar-check"></use></svg>
+                            <span>Calendar</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div class="attendance-history-toolbar" role="group" aria-label="Attendance history filters">
+                    <label class="attendance-filter-field">
+                        <span>Date period</span>
+                        <select [ngModel]="attendanceDateFilterMode" (ngModelChange)="onAttendanceDateFilterModeChange($event)">
+                            <option value="all">All available dates</option>
+                            <option value="month">Selected month</option>
+                            <option value="range">Custom date range</option>
+                        </select>
+                    </label>
+                    @if (attendanceDateFilterMode === 'month') {
+                    <label class="attendance-filter-field attendance-filter-field--month">
+                        <span>Month</span>
+                        <input type="month" [ngModel]="attendanceSelectedMonth" (ngModelChange)="onAttendanceMonthChange($event)" aria-label="Attendance month" />
+                    </label>
+                    } @else if (attendanceDateFilterMode === 'range') {
+                    <label class="attendance-filter-field">
+                        <span>From</span>
+                        <input type="date" [ngModel]="attendanceDateFrom" (ngModelChange)="attendanceDateFrom = $event; onAttendanceDateRangeChange()" aria-label="Attendance start date" />
+                    </label>
+                    <label class="attendance-filter-field">
+                        <span>To</span>
+                        <input type="date" [ngModel]="attendanceDateTo" (ngModelChange)="attendanceDateTo = $event; onAttendanceDateRangeChange()" aria-label="Attendance end date" />
+                    </label>
+                    }
+                    <label class="attendance-filter-field">
+                        <span>Status</span>
+                        <select [ngModel]="attendanceStatusFilter" (ngModelChange)="onAttendanceStatusChange($event)">
+                            <option value="ALL">All statuses</option>
+                            <option value="PRESENT">Present</option>
+                            <option value="ABSENT">Absent</option>
+                        </select>
+                    </label>
+                    <label class="attendance-filter-field">
+                        <span>Sort by date</span>
+                        <select [ngModel]="attendanceSortDirection" (ngModelChange)="onAttendanceSortChange($event)">
+                            <option value="desc">Newest first</option>
+                            <option value="asc">Oldest first</option>
+                        </select>
+                    </label>
+                    <button type="button" class="attendance-reset-button" [disabled]="!attendanceFiltersAreActive" (click)="resetAttendanceFilters()">Reset filters</button>
                 </div>
 
-                <div class="attendance-table-wrapper">
+                @if (attendanceFilterError) {
+                <p class="attendance-filter-error" role="alert">{{ attendanceFilterError }}</p>
+                }
 
-                    <table class="attendance-table">
-
+                @if (attendanceTotalCount === 0) {
+                <div class="attendance-history-empty" role="status">
+                    <span class="attendance-empty-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-calendar-check"></use></svg>
+                    </span>
+                    <h4>No attendance records</h4>
+                    <p>There are no recorded attendance dates for this student.</p>
+                </div>
+                } @else if (attendanceFilteredRecords.length === 0 && attendanceViewMode === 'list') {
+                <div class="attendance-history-empty" role="status">
+                    <span class="attendance-empty-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><use href="#sidebar-icon-notebook"></use></svg>
+                    </span>
+                    <h4>No matching attendance records</h4>
+                    <p>Change the date or status filters to see available records.</p>
+                    <button type="button" class="attendance-secondary-button" (click)="resetAttendanceFilters()">Reset filters</button>
+                </div>
+                } @else if (attendanceViewMode === 'list') {
+                <div class="attendance-table-wrapper" role="region" aria-label="Attendance history records" tabindex="0">
+                    <table class="attendance-history-table cms-data-table">
                         <thead>
                             <tr>
-                                <th>Date</th>
-                                <th>Status</th>
+                                <th scope="col">Attendance date</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Academic year</th>
+                                <th scope="col">Class and section</th>
+                                <th scope="col">Marked by</th>
                             </tr>
                         </thead>
-
                         <tbody>
-
-                            @for (
-                            item of recentAttendance;
-                            track item.id
-                            ) {
-
+                            @for (row of attendancePageRows; track row.record.id) {
                             <tr>
-
                                 <td>
-                                    {{ item.attendanceDate }}
+                                    <strong>{{ row.formattedDate }}</strong>
+                                    <span class="attendance-row-weekday">{{ row.weekday }}</span>
                                 </td>
-
                                 <td>
-                                    <span class="attendance-status" [class.absent]="item.status === 'ABSENT'">
-                                        <span class="attendance-status-dot"></span>
-                                        {{ item.status === 'PRESENT' ? 'Present' : 'Absent' }}
+                                    <span class="attendance-status-badge" [class.attendance-status-badge--absent]="row.record.status === 'ABSENT'">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                            <use [attr.href]="row.record.status === 'PRESENT' ? '#sidebar-icon-check-circle' : '#sidebar-icon-x-circle'"></use>
+                                        </svg>
+                                        {{ row.record.status === 'PRESENT' ? 'Present' : 'Absent' }}
                                     </span>
                                 </td>
-
+                                <td>{{ row.record.academicYearName }}</td>
+                                <td>{{ row.record.className }}<span class="attendance-row-section">Section {{ row.record.sectionName }}</span></td>
+                                <td>{{ row.record.markedByTeacherName || 'Not provided' }}</td>
                             </tr>
-
                             }
-
                         </tbody>
-
                     </table>
-
                 </div>
-
-            </div>
-
+                <div class="attendance-history-pagination">
+                    <label class="attendance-page-size">
+                        <span>Rows per page</span>
+                        <select [ngModel]="attendancePageSize" (ngModelChange)="onAttendancePageSizeChange($event)" aria-label="Attendance rows per page">
+                            @for (size of attendancePageSizeOptions; track size) {
+                            <option [ngValue]="size">{{ size }}</option>
+                            }
+                        </select>
+                    </label>
+                    <app-pagination
+                        [currentPage]="attendancePage + 1"
+                        [totalItems]="attendanceFilteredRecords.length"
+                        [pageSize]="attendancePageSize"
+                        (pageChange)="onAttendancePageChange($event)">
+                    </app-pagination>
+                </div>
+                } @else {
+                @if (attendanceFilteredRecords.length === 0) {
+                <div class="attendance-calendar-no-results" role="status">
+                    <span>No attendance records match the current filters in this month.</span>
+                    <button type="button" class="attendance-secondary-button" (click)="resetAttendanceFilters()">Reset filters</button>
+                </div>
+                }
+                <div class="attendance-calendar-header">
+                    <button type="button" class="attendance-calendar-nav" aria-label="Previous month" (click)="changeAttendanceCalendarMonth(-1)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"></path></svg>
+                    </button>
+                    <h4>{{ attendanceCalendarTitle }}</h4>
+                    <button type="button" class="attendance-calendar-nav" aria-label="Next month" (click)="changeAttendanceCalendarMonth(1)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"></path></svg>
+                    </button>
+                </div>
+                <div class="attendance-calendar" role="grid" [attr.aria-label]="'Attendance calendar for ' + attendanceCalendarTitle">
+                    <div class="attendance-calendar-weekdays" role="row">
+                        <span role="columnheader">Mon</span><span role="columnheader">Tue</span><span role="columnheader">Wed</span><span role="columnheader">Thu</span><span role="columnheader">Fri</span><span role="columnheader">Sat</span><span role="columnheader">Sun</span>
+                    </div>
+                    @for (week of attendanceCalendarWeeks; track $index) {
+                    <div class="attendance-calendar-week" role="row">
+                        @for (day of week; track day.key) {
+                        <div class="attendance-calendar-day" role="gridcell" [class.attendance-calendar-day--outside]="!day.inCurrentMonth" [class.attendance-calendar-day--recorded]="day.records.length > 0" [attr.aria-label]="day.ariaLabel">
+                            <span class="attendance-calendar-number">{{ day.day }}</span>
+                            <span class="attendance-calendar-markers" aria-hidden="true">
+                                @for (record of day.records; track record.id) {
+                                <span class="attendance-calendar-marker" [class.attendance-calendar-marker--absent]="record.status === 'ABSENT'">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                        <use [attr.href]="record.status === 'PRESENT' ? '#sidebar-icon-check-circle' : '#sidebar-icon-x-circle'"></use>
+                                    </svg>
+                                </span>
+                                }
+                            </span>
+                        </div>
+                        }
+                    </div>
+                    }
+                </div>
+                <div class="attendance-calendar-legend" aria-label="Calendar status legend">
+                    <span><i class="attendance-legend-swatch attendance-legend-swatch--present" aria-hidden="true"></i>Present</span>
+                    <span><i class="attendance-legend-swatch attendance-legend-swatch--absent" aria-hidden="true"></i>Absent</span>
+                    <span><i class="attendance-legend-swatch attendance-legend-swatch--unrecorded" aria-hidden="true"></i>No record</span>
+                </div>
+                }
+            </section>
             }
-
-            }
-
         </section>
         }
 
@@ -608,6 +1116,12 @@
                     <h2>Fees</h2>
                     <p>Fee summary and payment history for this student.</p>
                 </div>
+                @if (canAddPayment) {
+                <button type="button" class="fee-action-primary fee-add-payment-button" (click)="openAddPaymentPopup()">
+                    <span class="fee-add-payment-plus" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14"></path></svg></span>
+                    Add Payment
+                </button>
+                }
             </div>
 
             @if (feesLoading) {
@@ -628,27 +1142,58 @@
             } @else {
 
             <!-- Fee Summary -->
-            <div class="fee-summary">
+            <div class="fee-summary" aria-label="Fee totals">
 
                 <div class="fee-stat fee-stat-primary">
-                    <span class="fee-stat-label">Payable Amount</span>
-                    <strong>₹{{ studentFee.payableAmount | number:'1.0-2' }}</strong>
+                    <span class="fee-stat-label">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#sidebar-icon-receipt"></use></svg>
+                        Total Payable
+                    </span>
+                    <strong>₹{{ formatFeeAmount(studentFee.payableAmount) }}</strong>
                     <small>Total amount after discount</small>
                 </div>
 
-                <div class="fee-stat">
-                    <span class="fee-stat-label">Paid</span>
-                    <strong>₹{{ studentFee.paidAmount | number:'1.0-2' }}</strong>
+                <div class="fee-stat fee-stat-paid">
+                    <span class="fee-stat-label">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#sidebar-icon-check-circle"></use></svg>
+                        Amount Paid
+                    </span>
+                    <strong>₹{{ formatFeeAmount(studentFee.paidAmount) }}</strong>
                     <small>Amount received</small>
                 </div>
 
-                <div class="fee-stat fee-stat-warning">
-                    <span class="fee-stat-label">Remaining</span>
-                    <strong>₹{{ studentFee.remainingAmount | number:'1.0-2' }}</strong>
-                    <small>Amount pending</small>
+                <div class="fee-stat" [class.fee-stat-warning]="studentFee.remainingAmount > 0" [class.fee-stat-settled]="studentFee.remainingAmount <= 0">
+                    <span class="fee-stat-label">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <use [attr.href]="studentFee.remainingAmount > 0 ? '#sidebar-icon-clock' : '#sidebar-icon-check-circle'"></use>
+                        </svg>
+                        Remaining Amount
+                    </span>
+                    <strong>₹{{ formatFeeAmount(studentFee.remainingAmount) }}</strong>
+                    <small>{{ studentFee.remainingAmount > 0 ? 'Balance remaining' : 'Fully settled' }}</small>
                 </div>
 
             </div>
+
+            @if (feePaymentProgress; as progress) {
+            <div class="fee-summary-progress">
+                <div class="fee-summary-progress-bar" role="img"
+                    [attr.aria-label]="'Fee distribution: ₹' + formatFeeAmount(studentFee.paidAmount) + ' cash paid, ₹' + formatFeeAmount(progress.paymentDiscountAmount) + ' payment discount, ₹' + formatFeeAmount(studentFee.remainingAmount) + ' remaining.'">
+                    <span class="fee-summary-progress-paid" [style.width.%]="progress.paidPercent"></span>
+                    @if (progress.paymentDiscountPercent > 0) {
+                    <span class="fee-summary-progress-discount" [style.width.%]="progress.paymentDiscountPercent"></span>
+                    }
+                    <span class="fee-summary-progress-remaining" [style.width.%]="progress.remainingPercent"></span>
+                </div>
+                <div class="fee-summary-progress-legend">
+                    <span><i class="fee-legend-dot fee-legend-dot--paid" aria-hidden="true"></i>Cash paid</span>
+                    @if (progress.paymentDiscountAmount > 0) {
+                    <span><i class="fee-legend-dot fee-legend-dot--discount" aria-hidden="true"></i>Payment discount ₹{{ formatFeeAmount(progress.paymentDiscountAmount) }}</span>
+                    }
+                    <span><i class="fee-legend-dot fee-legend-dot--remaining" aria-hidden="true"></i>Remaining</span>
+                </div>
+            </div>
+            }
 
             <!-- Fee Details -->
             <div class="fee-details-card">
@@ -663,7 +1208,7 @@
                     <span class="fee-status" [class.paid]="studentFee.status === 'PAID'"
                         [class.remaining]="studentFee.status === 'REMAINING'"
                         [class.unpaid]="studentFee.status === 'UNPAID'">
-                        {{ studentFee.status }}
+                        {{ formatFeeStatus(studentFee.status) }}
                     </span>
                 </div>
 
@@ -671,22 +1216,35 @@
 
                     <div class="fee-detail-item">
                         <span>Original Amount</span>
-                        <strong>₹{{ studentFee.originalAmount | number:'1.0-2' }}</strong>
+                        <strong>₹{{ formatFeeAmount(studentFee.originalAmount) }}</strong>
                     </div>
 
                     <div class="fee-detail-item">
                         <span>Discount</span>
-                        <strong>₹{{ studentFee.discountAmount | number:'1.0-2' }}</strong>
+                        <strong>₹{{ formatFeeAmount(studentFee.discountAmount) }}</strong>
                     </div>
 
                     <div class="fee-detail-item">
                         <span>Discount Type</span>
-                        <strong>{{ studentFee.discountType || '—' }}</strong>
+                        <strong>{{ formatFeeEnum(studentFee.discountType) }}</strong>
                     </div>
 
                     <div class="fee-detail-item">
                         <span>Discount Value</span>
-                        <strong>{{ studentFee.discountValue || 0 }}</strong>
+                        <strong>
+                            @if (studentFee.discountType === 'PERCENTAGE') {
+                            {{ studentFee.discountValue || 0 }}%
+                            } @else if (studentFee.discountType === 'FIXED_AMOUNT') {
+                            ₹{{ formatFeeAmount(studentFee.discountValue) }}
+                            } @else {
+                            —
+                            }
+                        </strong>
+                    </div>
+
+                    <div class="fee-detail-item">
+                        <span>Payable Amount</span>
+                        <strong>₹{{ formatFeeAmount(studentFee.payableAmount) }}</strong>
                     </div>
 
                 </div>
@@ -702,70 +1260,100 @@
                         <p>Payments recorded against this student's fee.</p>
                     </div>
 
-                    <div class="fee-card-actions">
-
-                        <button type="button" class="fee-action-button fee-action-primary"
-                            (click)="openAddPaymentPopup()">
-                            + Add Payment
-                        </button>
-
-                    </div>
                 </div>
 
-                @if (feePayments.length === 0) {
-                <div class="fee-empty-payments">
+                @if (feePaymentsLoading) {
+                <div class="fee-empty-payments" role="status" aria-live="polite">Loading payment history…</div>
+                } @else if (feePaymentsError) {
+                <div class="fee-payment-history-error" role="alert">
+                    <span>{{ feePaymentsError }}</span>
+                    <button type="button" class="payment-row-action payment-history-retry" (click)="retryFeePayments()" aria-label="Retry loading payment history">Retry</button>
+                </div>
+                } @else if (feePayments.length === 0) {
+                <div class="fee-empty-payments" role="status">
                     <span>No payments recorded yet.</span>
                 </div>
                 } @else {
+                <div class="fee-payment-history-content">
+                <div class="fee-payment-ledger-summary">
+                    <span>{{ feePayments.length }} recorded {{ feePayments.length === 1 ? 'payment' : 'payments' }}</span>
+                    <label for="feePaymentPageSize">Rows per page</label>
+                    <select id="feePaymentPageSize" [ngModel]="feePaymentPageSize" (ngModelChange)="setFeePaymentPageSize($event)">
+                        <option [ngValue]="10">10</option>
+                        <option [ngValue]="25">25</option>
+                        <option [ngValue]="50">50</option>
+                    </select>
+                </div>
 
                 <div class="fee-payments-table-wrapper">
-                    <table class="fee-payments-table">
+                    <table class="fee-payments-table cms-data-table">
                         <thead>
                             <tr>
                                 <th>Date</th>
-                                <th>Amount</th>
-                                <th>Payment Method</th>
-                                <th>Payment Type</th>
+                                <th>Transaction</th>
+                                <th class="payment-number-heading">Cash received</th>
+                                <th class="payment-number-heading">Discount</th>
                                 <th>Status</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
 
                         <tbody>
-                            @for (payment of feePayments; track payment.id) {
+                            @for (payment of pagedFeePayments; track payment.id) {
                             <tr>
-                                <td>{{ payment.paymentDate }}</td>
+                                <td class="payment-date-cell">
+                                    {{ formatCalendarPaymentDate(payment.paymentDate) }}
+                                </td>
 
-                                <td class="payment-amount">
-                                    ₹{{ payment.amount | number:'1.0-2' }}
+                                <td class="payment-transaction-cell">
+                                    <span class="payment-method-label">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use [attr.href]="'#sidebar-icon-' + paymentMethodIcon(payment.paymentMethod)"></use></svg>
+                                        {{ formatPaymentMethod(payment.paymentMethod) }}
+                                    </span>
+                                    <small>{{ formatFeeEnum(payment.paymentType) }}</small>
+                                    @if (payment.notes?.trim(); as note) {
+                                    <small class="payment-extra-note">{{ note }}</small>
+                                    }
+                                    @if (paymentRevisionReason(payment); as revisionReason) {
+                                    <small class="payment-extra-note">Revision: {{ revisionReason }}</small>
+                                    }
+                                    @if (isValidPaymentReference(payment.revisedFromPaymentId)) {
+                                    <small class="payment-extra-note">Revised from payment #{{ payment.revisedFromPaymentId }}</small>
+                                    }
+                                </td>
+
+                                <td class="payment-amount">₹{{ formatFeeAmount(payment.amount) }}</td>
+                                <td class="payment-discount-amount">
+                                    <span [attr.aria-label]="payment.discountAmount > 0 ? 'Payment discount' : 'No payment discount'">
+                                        {{ payment.discountAmount > 0 ? '₹' + formatFeeAmount(payment.discountAmount) : '—' }}
+                                    </span>
                                 </td>
 
                                 <td>
-                                    {{ payment.paymentMethod || '—' }}
-                                </td>
-
-                                <td>
-                                    {{ payment.paymentType || '—' }}
-                                </td>
-
-                                <td>
-                                    <span class="payment-status">
-                                        {{ payment.status || 'Recorded' }}
+                                    <span class="payment-status"
+                                        [class.payment-status--verified]="payment.status === 'VERIFIED'"
+                                        [class.payment-status--invalid]="payment.status === 'INVALID'">
+                                        @if (payment.status === 'VERIFIED') {
+                                        <svg class="payment-verified-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#sidebar-icon-check-circle"></use></svg>
+                                        }
+                                        {{ formatPaymentStatus(payment.status) }}
                                     </span>
                                 </td>
 
                                 <td class="payment-actions-cell">
 
                                     @if (payment.status === 'VERIFIED') {
-                                    <button type="button" class="payment-row-action" (click)="openPaymentEdit(payment)">
+                                    <button type="button" class="payment-row-action payment-row-action--edit" (click)="openPaymentEdit(payment)" aria-label="Edit payment">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg>
                                         Edit
                                     </button>
                                     } @else {
                                     <span class="payment-row-no-action">—</span>
                                     }
 
-                                    <button type="button" class="payment-row-action"
-                                        (click)="openPaymentReceipt(payment)">
+                                    <button type="button" class="payment-row-action payment-row-action--receipt"
+                                        (click)="openPaymentReceipt(payment)" aria-label="View payment receipt">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#sidebar-icon-receipt"></use></svg>
                                         Receipt
                                     </button>
 
@@ -776,8 +1364,10 @@
                     </table>
                 </div>
 
+                <app-pagination [currentPage]="feePaymentPage" [totalItems]="feePayments.length"
+                    [pageSize]="feePaymentPageSize" (pageChange)="feePaymentPage = $event" />
+                </div>
                 }
-
             </div>
             }
         </section>
@@ -809,7 +1399,7 @@
             </div>
             } @else {
             <div class="marks-table-wrapper">
-                <table class="marks-table">
+                <table class="marks-table cms-data-table">
                     <caption class="visually-hidden">Exam results for {{ studentName }}</caption>
                     <thead><tr><th>Subject</th><th>Exam</th><th>Exam Date</th><th>Score</th><th>Maximum Marks</th><th>Status</th></tr></thead>
                     <tbody>
@@ -842,11 +1432,12 @@
             <div class="section-heading school-performance-heading">
                 <div>
                     <h2>School Performance</h2>
-                    <p>Historical exam performance from the student's external schools.</p>
+                    <p>Examination results from the student's external schools.</p>
                 </div>
                 <button type="button" class="school-performance-primary-action"
-                    (click)="openAddSchoolPerformance()">
-                    + Add Record
+                    (click)="openAddSchoolPerformance()" aria-label="Add examination record">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    Add Record
                 </button>
             </div>
 
@@ -871,28 +1462,19 @@
                 </label>
 
                 <label>
-                    <span>Sort by</span>
-                    <select [(ngModel)]="schoolPerformanceSortBy"
-                        (ngModelChange)="onSchoolPerformanceSortChange()">
-                        @for (option of schoolPerformanceSortOptions; track option.value) {
+                    <span>Sort order</span>
+                    <select [ngModel]="schoolPerformanceSortOrder"
+                        (ngModelChange)="onSchoolPerformanceSortOrderChange($event)">
+                        @for (option of schoolPerformanceSortOrderOptions; track option.value) {
                         <option [ngValue]="option.value">{{ option.label }}</option>
                         }
-                    </select>
-                </label>
-
-                <label>
-                    <span>Direction</span>
-                    <select [(ngModel)]="schoolPerformanceSortDirection"
-                        (ngModelChange)="onSchoolPerformanceSortChange()">
-                        <option [ngValue]="'desc'">Descending</option>
-                        <option [ngValue]="'asc'">Ascending</option>
                     </select>
                 </label>
 
                 @if (schoolPerformanceHasActiveFilters || schoolPerformanceSortBy !== 'examDate' || schoolPerformanceSortDirection !== 'desc') {
                 <button type="button" class="school-performance-clear-filters"
                     (click)="clearSchoolPerformanceFilters()">
-                    Clear filters
+                    Reset
                 </button>
                 }
             </div>
@@ -909,31 +1491,49 @@
             </div>
             } @else {
             <div class="school-performance-summary-grid">
-                <div class="school-performance-stat school-performance-stat-primary">
-                    <span>Total Exams</span>
-                    <strong>{{ schoolPerformanceSummary?.totalExams ?? 0 }}</strong>
-                </div>
-                <div class="school-performance-stat">
-                    <span>Obtained Marks</span>
-                    <strong>{{ schoolPerformanceSummary?.totalObtainedMarks ?? 0 | number:'1.0-2' }}</strong>
-                </div>
-                <div class="school-performance-stat">
-                    <span>Maximum Marks</span>
-                    <strong>{{ schoolPerformanceSummary?.totalMaximumMarks ?? 0 | number:'1.0-2' }}</strong>
-                </div>
-                <div class="school-performance-stat">
-                    <span>Weighted Average</span>
-                    <strong>{{ schoolPerformanceSummary?.overallAveragePercentage === null || schoolPerformanceSummary?.overallAveragePercentage === undefined ? '—' : (schoolPerformanceSummary?.overallAveragePercentage | number:'1.2-2') + '%' }}</strong>
-                </div>
-                <div class="school-performance-stat">
-                    <span>Highest Exam</span>
-                    <strong>{{ schoolPerformanceSummary?.highestExamPercentage === null || schoolPerformanceSummary?.highestExamPercentage === undefined ? '—' : (schoolPerformanceSummary?.highestExamPercentage | number:'1.2-2') + '%' }}</strong>
-                </div>
-                <div class="school-performance-stat">
-                    <span>Schools Represented</span>
-                    <strong>{{ schoolPerformanceSummary?.schoolsRepresented ?? 0 }}</strong>
-                </div>
+                <article class="school-performance-stat school-performance-stat--average">
+                    <span class="school-performance-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><use href="#sidebar-icon-chart-column"></use></svg>
+                    </span>
+                    <div class="school-performance-stat-copy">
+                        <span>Weighted average</span>
+                        <strong>{{ schoolPerformanceSummary?.overallAveragePercentage === null || schoolPerformanceSummary?.overallAveragePercentage === undefined ? '—' : (schoolPerformanceSummary?.overallAveragePercentage | number:'1.2-2') + '%' }}</strong>
+                    </div>
+                </article>
+                <article class="school-performance-stat school-performance-stat--highest">
+                    <span class="school-performance-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><use href="#sidebar-icon-chart-pie"></use></svg>
+                    </span>
+                    <div class="school-performance-stat-copy">
+                        <span>Highest exam score</span>
+                        <strong>{{ schoolPerformanceSummary?.highestExamPercentage === null || schoolPerformanceSummary?.highestExamPercentage === undefined ? '—' : (schoolPerformanceSummary?.highestExamPercentage | number:'1.2-2') + '%' }}</strong>
+                    </div>
+                </article>
+                <article class="school-performance-stat school-performance-stat--marks">
+                    <span class="school-performance-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><use href="#sidebar-icon-clipboard-check"></use></svg>
+                    </span>
+                    <div class="school-performance-stat-copy">
+                        <span>Total marks</span>
+                        <strong>{{ schoolPerformanceSummary?.totalObtainedMarks ?? 0 | number:'1.0-2' }} <small>/ {{ schoolPerformanceSummary?.totalMaximumMarks ?? 0 | number:'1.0-2' }}</small></strong>
+                        <small class="school-performance-stat-detail">Obtained / maximum</small>
+                    </div>
+                </article>
+                <article class="school-performance-stat school-performance-stat--exams">
+                    <span class="school-performance-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><use href="#sidebar-icon-school"></use></svg>
+                    </span>
+                    <div class="school-performance-stat-copy">
+                        <span>Total examinations</span>
+                        <strong>{{ schoolPerformanceSummary?.totalExams ?? 0 }}</strong>
+                        <small class="school-performance-stat-detail">
+                            {{ schoolPerformanceSummary?.schoolsRepresented ?? 0 }}
+                            {{ schoolPerformanceSummary?.schoolsRepresented === 1 ? 'school' : 'schools' }} represented
+                        </small>
+                    </div>
+                </article>
             </div>
+            <p class="school-performance-summary-scope">Summary covers all recorded examinations and is independent of the history filters.</p>
 
             @if (schoolPerformanceError) {
             <div class="school-performance-message school-performance-message-inline" role="alert">
@@ -941,35 +1541,139 @@
             </div>
             }
 
-            @if (!schoolPerformanceRecords.length) {
-            <div class="module-placeholder school-performance-empty-state">
-                <div class="placeholder-icon">▣</div>
-                @if (schoolPerformanceHasActiveFilters) {
-                <h3>No matching school performance records</h3>
-                <p>Try changing or clearing the search and school filters.</p>
-                <button type="button" class="school-performance-clear-filters"
-                    (click)="clearSchoolPerformanceFilters()">
-                    Clear filters
-                </button>
+            <section class="school-performance-insight" aria-labelledby="schoolPerformanceInsightTitle">
+                <div class="school-performance-insight-heading">
+                    <div>
+                        <h3 id="schoolPerformanceInsightTitle">Performance over time</h3>
+                        <p>Individual examination scores, ordered by examination date.</p>
+                    </div>
+                    @if (schoolPerformanceChartLoaded) {
+                    <span class="school-performance-range">{{ schoolPerformanceChartRangeLabel }}</span>
+                    }
+                </div>
+
+                @if (schoolPerformanceVisualizationMode === 'loading') {
+                <div class="school-performance-visual-message" aria-live="polite">
+                    <span class="loading-spinner" aria-hidden="true"></span>
+                    <span>Loading examination history…</span>
+                </div>
+                } @else if (schoolPerformanceVisualizationMode === 'error') {
+                <div class="school-performance-visual-message school-performance-visual-message--error" role="alert">
+                    <span>{{ schoolPerformanceChartError }}</span>
+                    <button type="button" (click)="retrySchoolPerformanceChart()">Retry chart</button>
+                </div>
+                } @else if (schoolPerformanceVisualizationMode === 'empty') {
+                <div class="school-performance-visual-message school-performance-visual-message--empty">
+                    <span class="school-performance-visual-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><use href="#sidebar-icon-book-open"></use></svg>
+                    </span>
+                    <div>
+                        <strong>No examination history yet</strong>
+                        <p>Add a record to start this student's external-school history.</p>
+                    </div>
+                </div>
+                } @else if (schoolPerformanceVisualizationMode === 'trend') {
+                <div class="school-performance-chart-layout">
+                    <div class="school-performance-chart" role="img" aria-label="Chronological examination score trend from 0 to 100 percent"
+                        aria-describedby="schoolPerformanceTrendText">
+                        <canvas baseChart [type]="'line'" [data]="schoolPerformanceChartData"
+                            [options]="schoolPerformanceChartOptions" aria-hidden="true"></canvas>
+                    </div>
+                    <p class="visually-hidden" id="schoolPerformanceTrendText">{{ schoolPerformanceTrendAccessibleText }}</p>
+                </div>
+                @if (schoolPerformanceUndatedRecordCount || schoolPerformanceInvalidChartRecordCount) {
+                <p class="school-performance-chart-note">
+                    @if (schoolPerformanceUndatedRecordCount) {
+                    {{ schoolPerformanceUndatedRecordCount }} record{{ schoolPerformanceUndatedRecordCount === 1 ? ' has' : 's have' }} no examination date and {{ schoolPerformanceUndatedRecordCount === 1 ? 'is' : 'are' }} not plotted.
+                    }
+                    @if (schoolPerformanceInvalidChartRecordCount) {
+                    {{ schoolPerformanceInvalidChartRecordCount }} record{{ schoolPerformanceInvalidChartRecordCount === 1 ? ' has' : 's have' }} score data outside the supported range and {{ schoolPerformanceInvalidChartRecordCount === 1 ? 'is' : 'are' }} not plotted.
+                    }
+                </p>
+                }
+                } @else if (schoolPerformanceVisualizationMode === 'single' && schoolPerformanceFeaturedRecord) {
+                <article class="school-performance-latest">
+                    <div class="school-performance-latest-score">
+                        <strong>{{ schoolPerformanceFeaturedRecord.percentage | number:'1.2-2' }}%</strong>
+                        <span>score</span>
+                    </div>
+                    <div class="school-performance-latest-details">
+                        <h4>{{ schoolPerformanceTrendRecords.length === 1 && schoolPerformanceChartTotalElements > 1 ? 'Latest dated examination' : 'Latest examination' }}</h4>
+                        <strong>{{ schoolPerformanceFeaturedRecord.examName }}</strong>
+                        <span>{{ schoolPerformanceFeaturedRecord.schoolName }}</span>
+                        <span>{{ schoolPerformanceFeaturedRecord.examDate ? formatSchoolPerformanceDate(schoolPerformanceFeaturedRecord.examDate) : 'Date not recorded' }}</span>
+                        <span>{{ schoolPerformanceFeaturedRecord.obtainedMarks | number:'1.0-2' }} / {{ schoolPerformanceFeaturedRecord.maximumMarks | number:'1.0-2' }} marks</span>
+                    </div>
+                    <p class="school-performance-latest-note">
+                        @if (schoolPerformanceChartTotalElements > 1) {
+                        A chronological trend needs at least two valid, dated examination records.
+                        } @else {
+                        A historical trend needs another dated examination record.
+                        }
+                    </p>
+                </article>
                 } @else {
-                <h3>No school performance records</h3>
-                <p>Add a historical exam record to keep the student's external-school history together.</p>
-                <button type="button" class="school-performance-primary-action" (click)="openAddSchoolPerformance()">
-                    Add First Record
-                </button>
+                <div class="school-performance-visual-message school-performance-visual-message--empty">
+                    <span class="school-performance-visual-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><use href="#sidebar-icon-calendar-check"></use></svg>
+                    </span>
+                    <div>
+                    <strong>{{ schoolPerformanceInvalidChartRecordCount ? 'Some score data cannot be plotted' : 'Examination dates are needed for a trend' }}</strong>
+                    <p>
+                        @if (schoolPerformanceInvalidChartRecordCount) {
+                        {{ schoolPerformanceInvalidChartRecordCount }} recent record{{ schoolPerformanceInvalidChartRecordCount === 1 ? ' has' : 's have' }} invalid score data.
+                        }
+                        @if (schoolPerformanceUndatedRecordCount) {
+                        {{ schoolPerformanceUndatedRecordCount }} recent record{{ schoolPerformanceUndatedRecordCount === 1 ? ' has' : 's have' }} no valid examination date.
+                        }
+                        @if (!schoolPerformanceInvalidChartRecordCount && !schoolPerformanceUndatedRecordCount) {
+                        {{ schoolPerformanceChartTotalElements }} records are available, but there are not enough valid dated scores to show a trend.
+                        }
+                    </p>
+                    </div>
+                </div>
+                }
+            </section>
+
+            <div class="school-performance-ledger-heading">
+                <div>
+                    <h3>Examination history</h3>
+                    <p>{{ schoolPerformanceTotalElements }} matching record{{ schoolPerformanceTotalElements === 1 ? '' : 's' }}</p>
+                </div>
+                <label class="school-performance-page-size">
+                    <span>Rows per page</span>
+                    <select [ngModel]="schoolPerformancePageSize"
+                        (ngModelChange)="schoolPerformancePageSizeChange($event)"
+                        aria-label="Rows per page">
+                        @for (size of schoolPerformancePageSizeOptions; track size) {
+                        <option [ngValue]="size">{{ size }}</option>
+                        }
+                    </select>
+                </label>
+            </div>
+
+            @if (!schoolPerformanceRecords.length) {
+            <div class="school-performance-empty-state">
+                @if (schoolPerformanceHasActiveFilters) {
+                <h4>No matching examinations</h4>
+                <p>Change the search or school filter to see more records.</p>
+                <button type="button" class="school-performance-clear-filters"
+                    (click)="clearSchoolPerformanceFilters()">Reset filters</button>
+                } @else {
+                <h4>No examination records</h4>
+                <p>Add an external-school examination using the button above.</p>
                 }
             </div>
             } @else {
             <div class="school-performance-table-wrapper">
-                <table class="school-performance-table">
+                <table class="school-performance-table cms-data-table">
                     <caption class="visually-hidden">School performance records for {{ studentName }}</caption>
                     <thead>
                         <tr>
                             <th>School</th>
                             <th>Exam</th>
                             <th>Date</th>
-                            <th>Obtained</th>
-                            <th>Maximum</th>
+                            <th>Marks</th>
                             <th>Percentage</th>
                             <th>Actions</th>
                         </tr>
@@ -977,17 +1681,20 @@
                     <tbody>
                         @for (record of schoolPerformanceRecords; track record.id) {
                         <tr>
-                            <td>{{ record.schoolName }}</td>
-                            <td>{{ record.examName }}</td>
-                            <td>{{ record.examDate || '—' }}</td>
-                            <td>{{ record.obtainedMarks | number:'1.0-2' }}</td>
-                            <td>{{ record.maximumMarks | number:'1.0-2' }}</td>
-                            <td>{{ record.percentage | number:'1.2-2' }}%</td>
+                            <td class="school-performance-name-cell"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sidebar-icon-school"></use></svg><span>{{ record.schoolName }}</span></td>
+                            <td class="school-performance-name-cell"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sidebar-icon-book-open"></use></svg><span>{{ record.examName }}</span></td>
+                            <td>{{ formatSchoolPerformanceDate(record.examDate) }}</td>
+                            <td class="school-performance-numeric-cell">{{ record.obtainedMarks | number:'1.0-2' }} <span>/ {{ record.maximumMarks | number:'1.0-2' }}</span></td>
+                            <td class="school-performance-percentage-cell"><strong>{{ record.percentage | number:'1.2-2' }}%</strong><span class="school-performance-record-bar" aria-hidden="true"><span [style.width.%]="record.percentage"></span></span></td>
                             <td class="school-performance-actions">
-                                <button type="button" (click)="openEditSchoolPerformance(record)">Edit</button>
-                                <button type="button" class="danger" [disabled]="schoolPerformanceDeletingId === record.id"
+                                <button type="button" class="school-performance-edit-button" (click)="openEditSchoolPerformance(record)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z" /></svg>
+                                    <span>Edit</span>
+                                </button>
+                                <button type="button" class="school-performance-delete-button" [disabled]="schoolPerformanceDeletingId === record.id"
                                     (click)="deleteSchoolPerformance(record)">
-                                    {{ schoolPerformanceDeletingId === record.id ? 'Deleting…' : 'Delete' }}
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg>
+                                    <span>{{ schoolPerformanceDeletingId === record.id ? 'Deleting…' : 'Delete' }}</span>
                                 </button>
                             </td>
                         </tr>
@@ -995,20 +1702,40 @@
                     </tbody>
                 </table>
             </div>
-            @if (schoolPerformanceTotalPages > 1) {
-            <div class="school-performance-pagination" aria-label="School performance pagination">
-                <button type="button" [disabled]="schoolPerformancePage === 0"
-                    (click)="schoolPerformancePageChange(schoolPerformancePage - 1)">Previous</button>
-                <span>Page {{ schoolPerformancePage + 1 }} of {{ schoolPerformanceTotalPages }}</span>
-                <button type="button" [disabled]="schoolPerformancePage >= schoolPerformanceTotalPages - 1"
-                    (click)="schoolPerformancePageChange(schoolPerformancePage + 1)">Next</button>
+            <div class="school-performance-mobile-list cms-data-list">
+                @for (record of schoolPerformanceRecords; track record.id) {
+                <article class="school-performance-mobile-record cms-data-row">
+                    <div class="school-performance-mobile-record-header">
+                        <div>
+                            <span class="school-performance-mobile-school"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sidebar-icon-school"></use></svg>{{ record.schoolName }}</span>
+                            <h4>{{ record.examName }}</h4>
+                        </div>
+                        <strong>{{ record.percentage | number:'1.2-2' }}%</strong>
+                    </div>
+                    <div class="school-performance-mobile-record-details">
+                        <span><small>Date</small>{{ formatSchoolPerformanceDate(record.examDate) }}</span>
+                        <span><small>Marks</small>{{ record.obtainedMarks | number:'1.0-2' }} / {{ record.maximumMarks | number:'1.0-2' }}</span>
+                    </div>
+                    <div class="school-performance-mobile-actions">
+                        <button type="button" class="school-performance-edit-button" (click)="openEditSchoolPerformance(record)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z" /></svg> Edit
+                        </button>
+                        <button type="button" class="school-performance-delete-button" [disabled]="schoolPerformanceDeletingId === record.id"
+                            (click)="deleteSchoolPerformance(record)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg>
+                            {{ schoolPerformanceDeletingId === record.id ? 'Deleting…' : 'Delete' }}
+                        </button>
+                    </div>
+                </article>
+                }
             </div>
-            }
+            <app-pagination [currentPage]="schoolPerformancePage + 1"
+                [totalItems]="schoolPerformanceTotalElements" [pageSize]="schoolPerformancePageSize"
+                (pageChange)="schoolPerformancePageChange($event - 1)" />
             }
             }
         </section>
         }
-
         }
 
     </main>
@@ -1020,7 +1747,7 @@
 @if (editPopupOpen && studentId !== null) {
 <div class="student-edit-overlay" (click)="closeEditPopup()">
 
-    <div class="student-edit-modal" role="dialog" aria-modal="true" aria-labelledby="workspaceEditStudentTitle"
+    <div class="student-edit-modal" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" tabindex="-1" aria-labelledby="workspaceEditStudentTitle"
         (click)="$event.stopPropagation()">
 
         <div class="student-edit-modal-header">
@@ -1057,7 +1784,7 @@
 @if (addPaymentPopupOpen && studentFee) {
 <div class="student-payment-overlay" (click)="closeAddPaymentPopup()">
 
-    <div class="student-payment-modal" role="dialog" aria-modal="true" aria-labelledby="addPaymentTitle"
+    <div class="student-payment-modal student-payment-add-modal" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" tabindex="-1" aria-labelledby="addPaymentTitle"
         (click)="$event.stopPropagation()">
 
         <div class="student-payment-modal-header">
@@ -1090,6 +1817,7 @@
 <div class="payment-edit-overlay" (click)="closePaymentEdit()">
 
     <div class="student-payment-modal student-payment-edit-modal" role="dialog" aria-modal="true"
+        cdkTrapFocus [cdkTrapFocusAutoCapture]="true" tabindex="-1"
         aria-labelledby="editPaymentTitle" (click)="$event.stopPropagation()">
 
         <div class="student-payment-modal-header">
@@ -1139,8 +1867,15 @@
                         Amount
                     </label>
 
-                    <input id="editPaymentAmount" type="number" min="0" step="0.01" [(ngModel)]="editPaymentAmount"
-                        [disabled]="paymentSaving">
+                    <div class="student-payment-money-input">
+                        <span aria-hidden="true">₹</span>
+                        <input id="editPaymentAmount" type="text" inputmode="decimal" [(ngModel)]="editPaymentAmountInput"
+                            (ngModelChange)="onEditPaymentAmountChange()" [attr.aria-invalid]="editPaymentAmountError ? 'true' : null"
+                            [attr.aria-describedby]="editPaymentAmountError ? 'editPaymentAmount-error' : null" [disabled]="paymentSaving">
+                    </div>
+                    @if (editPaymentAmountError) {
+                    <small id="editPaymentAmount-error" class="student-payment-field-error" role="alert">{{ editPaymentAmountError }}</small>
+                    }
                 </div>
 
                 <!-- Discount Type -->
@@ -1149,7 +1884,7 @@
                         Discount Type
                     </label>
 
-                    <select id="editDiscountType" [(ngModel)]="editDiscountType" [disabled]="paymentSaving">
+                    <select id="editDiscountType" [(ngModel)]="editDiscountType" (ngModelChange)="onEditDiscountTypeChange()" [disabled]="paymentSaving">
 
                         <option value="NONE">No Discount</option>
                         <option value="PERCENTAGE">Percentage</option>
@@ -1160,14 +1895,23 @@
                 </div>
 
                 <!-- Discount Value -->
+                @if (editDiscountType !== 'NONE') {
                 <div class="student-payment-form-group">
                     <label for="editDiscountValue">
                         Discount Value
                     </label>
 
-                    <input id="editDiscountValue" type="number" min="0" step="0.01" [(ngModel)]="editDiscountValue"
-                        [disabled]="paymentSaving">
+                    <div class="student-payment-money-input">
+                        <span aria-hidden="true">{{ editDiscountType === 'PERCENTAGE' ? '%' : '₹' }}</span>
+                        <input id="editDiscountValue" type="text" inputmode="decimal" [(ngModel)]="editDiscountValueInput"
+                            (ngModelChange)="onEditDiscountValueChange()" [attr.aria-invalid]="editDiscountValueError ? 'true' : null"
+                            [attr.aria-describedby]="editDiscountValueError ? 'editDiscountValue-error' : null" [disabled]="paymentSaving">
+                    </div>
+                    @if (editDiscountValueError) {
+                    <small id="editDiscountValue-error" class="student-payment-field-error" role="alert">{{ editDiscountValueError }}</small>
+                    }
                 </div>
+                }
 
                 <!-- Payment Method -->
                 <div class="student-payment-form-group">
@@ -1249,7 +1993,7 @@
 @if (receiptPopupOpen) {
 <div class="student-receipt-overlay" (click)="closeReceiptPopup()">
 
-    <div class="student-receipt-modal" role="dialog" aria-modal="true" aria-labelledby="studentReceiptTitle"
+    <div class="student-receipt-modal" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" tabindex="-1" aria-labelledby="studentReceiptTitle"
         (click)="$event.stopPropagation()">
 
 <div class="student-receipt-modal-header">
@@ -1312,7 +2056,7 @@
 @if (downloadPopupOpen) {
 <div class="student-download-overlay" (click)="closeDownloadPopup()">
 
-    <div class="student-download-modal" role="dialog" aria-modal="true" aria-labelledby="downloadReportTitle"
+    <div class="student-download-modal" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" tabindex="-1" aria-labelledby="downloadReportTitle"
         (click)="$event.stopPropagation()">
 
         <div class="student-download-modal-header">
@@ -1455,6 +2199,7 @@
 @if (schoolPerformanceModalOpen) {
 <div class="school-performance-overlay" (click)="closeSchoolPerformanceModal()">
     <div class="school-performance-modal" role="dialog" aria-modal="true"
+        cdkTrapFocus [cdkTrapFocusAutoCapture]="true" tabindex="-1"
         aria-labelledby="schoolPerformanceModalTitle" (click)="$event.stopPropagation()">
         <div class="school-performance-modal-header">
             <div>
@@ -1516,17 +2261,23 @@
 
                 <label>
                     Maximum marks <span>*</span>
-                    <input name="maximumMarks" type="number" min="0.01" step="0.01" inputmode="decimal"
+                    <input name="maximumMarks" type="text" inputmode="decimal" maxlength="9" autocomplete="off"
                         [(ngModel)]="schoolPerformanceForm.maximumMarks"
                         [disabled]="schoolPerformanceSaving" required />
                 </label>
 
                 <label>
                     Obtained marks <span>*</span>
-                    <input name="obtainedMarks" type="number" min="0" step="0.01" inputmode="decimal"
+                    <input name="obtainedMarks" type="text" inputmode="decimal" maxlength="9" autocomplete="off"
                         [(ngModel)]="schoolPerformanceForm.obtainedMarks"
                         [disabled]="schoolPerformanceSaving" required />
                 </label>
+            </div>
+
+            <div class="school-performance-percentage-preview" aria-live="polite">
+                <span>Calculated percentage</span>
+                <strong>{{ schoolPerformancePercentagePreview === null ? '—' : (schoolPerformancePercentagePreview | number:'1.2-2') + '%' }}</strong>
+                <small>Preview only; the saved result remains calculated by the server.</small>
             </div>
 
             <small class="school-performance-form-hint">
@@ -1537,8 +2288,11 @@
                 <button type="button" class="secondary-button" [disabled]="schoolPerformanceSaving"
                     (click)="closeSchoolPerformanceModal()">Cancel</button>
                 <button type="submit" class="school-performance-primary-action"
-                    [disabled]="schoolPerformanceSaving || isSchoolPerformanceDateInvalid()">
-                    {{ schoolPerformanceSaving ? 'Saving…' : (schoolPerformanceEditingRecord ? 'Save Changes' : 'Add Record') }}
+                    [disabled]="!canSaveSchoolPerformance">
+                    @if (!schoolPerformanceSaving) {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    }
+                    {{ schoolPerformanceSaving ? 'Saving…' : (schoolPerformanceEditingRecord ? 'Save Changes' : 'Save Record') }}
                 </button>
             </div>
         </form>
@@ -1551,7 +2305,7 @@
   [busy]="schoolPerformanceDeletingId !== null"
   busyLabel="Deleting..."
   title="Delete school performance record?"
-  [message]="'Delete the exam record “' + (schoolPerformanceDeleteRecord?.examName || '') + '”? This action cannot be undone.'"
+  [message]="schoolPerformanceDeleteMessage"
   confirmLabel="Delete"
   cancelLabel="Cancel"
   [danger]="true"

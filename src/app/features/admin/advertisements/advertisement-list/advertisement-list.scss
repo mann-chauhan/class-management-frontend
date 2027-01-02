@@ -143,15 +143,11 @@ td {
 
 th {
   color: #64748b;
-  background: #f8fafc;
+  background: var(--cms-table-header-background);
   font-size: 11px;
   letter-spacing: .045em;
   text-transform: uppercase;
   white-space: nowrap;
-}
-
-tbody tr:hover {
-  background: #fbfcff;
 }
 
 tbody tr:last-child td {

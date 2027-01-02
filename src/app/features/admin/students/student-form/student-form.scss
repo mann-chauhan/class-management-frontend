@@ -802,6 +802,7 @@
 
 @media (max-width: 800px) {
 .page {
+  height: calc(100dvh - 110px);
   padding: 18px 6px 30px 18px;
 }
 

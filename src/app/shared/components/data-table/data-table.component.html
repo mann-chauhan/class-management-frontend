@@ -2,7 +2,7 @@
 
   @if (loading) {
 
-  <div class="table-loading">
+  <div class="table-loading" role="status" aria-live="polite" aria-busy="true">
 
     <div class="loading-spinner"></div>
 
@@ -12,9 +12,9 @@
 
   } @else {
 
-  <div class="table-scroll" (scroll)="closeActionMenu()">
+  <div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0" (scroll)="closeActionMenu()">
 
-    <table class="data-table">
+    <table class="data-table cms-data-table">
 
       <thead>
 
@@ -26,7 +26,7 @@
         selectedRowIds.length > 0 &&
         !isAllDisplayedRowsSelected()
       " (click)="$event.stopPropagation()" (change)="toggleSelectAllDisplayedRows()"
-              aria-label="Select all visible students" />
+              aria-label="Select all visible rows" />
           </th>
           }
 
@@ -92,7 +92,9 @@
         track trackRow($index, row)
         ) {
 
-        <tr>
+        <tr
+          [class.row-selected]="enableSelection && isRowSelected(row)"
+          [attr.aria-selected]="enableSelection && isRowSelected(row) ? 'true' : null">
 
           @if (enableSelection) {
           <td class="selection-cell">
@@ -228,7 +230,7 @@
 
                 {{ section.name }}
 
-                <button type="button" title="Edit" (click)="
+                <button type="button" [attr.aria-label]="'Edit section ' + section.name" (click)="
                     onActionClick(
                       {
                         label: 'Edit Section',
@@ -240,7 +242,7 @@
                   ✎
                 </button>
 
-                <button type="button" title="Delete" (click)="
+                <button type="button" [attr.aria-label]="'Delete section ' + section.name" (click)="
                     onActionClick(
                       {
                         label: 'Delete Section',
@@ -890,7 +892,7 @@
             column.type === 'student-name'
             ) {
 
-            <div class="student-name-cell" role="link" tabindex="0" [title]="'Open ' + getCellValue(row, column)"
+            <div class="student-name-cell" [attr.id]="focusIdPrefix ? focusIdPrefix + '-student-name-' + row['id'] : null" role="link" tabindex="0" [title]="'Open ' + getCellValue(row, column)"
               (click)="onStudentNameClick(row, $event)">
 
               <div class="student-name-avatar">
@@ -960,7 +962,7 @@
 
           <td class="actions-cell">
 
-            <button type="button" class="action-menu-trigger" aria-label="Open role actions" [attr.aria-expanded]="
+            <button type="button" class="action-menu-trigger" [attr.id]="focusIdPrefix ? focusIdPrefix + '-action-trigger-' + getRowId(row, $index) : null" aria-label="Open row actions" [attr.aria-expanded]="
                 openActionRowId === getRowId(row, $index)
               " (click)="
                 toggleActionMenu(
@@ -990,7 +992,7 @@
              EMPTY STATE
              ========================================================== -->
 
-        <tr>
+        <tr class="cms-table-empty-row">
 
           <td class="empty-cell" [attr.colspan]="
               columns.length +
@@ -1045,7 +1047,10 @@
     track trackAction($index, action)
     ) {
 
-    <button type="button" class="action-menu-item" [class.danger]="action.danger" (click)="
+    <button type="button" class="action-menu-item" [class.danger]="action.danger || action.tone === 'danger'"
+      [class.action-menu-item--primary]="action.tone === 'primary'"
+      [class.action-menu-item--success]="action.tone === 'success'"
+      [class.action-menu-item--warning]="action.tone === 'warning'" (click)="
         onActionMenuClick(
           action,
           openActionRow
@@ -1054,8 +1059,16 @@
 
       @if (action.icon) {
 
-      <span class="action-menu-icon">
+      <span class="action-menu-icon" aria-hidden="true">
         {{ action.icon }}
+      </span>
+
+      } @else if (action.iconSymbol) {
+
+      <span class="action-menu-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <use [attr.href]="'#sidebar-icon-' + action.iconSymbol"></use>
+        </svg>
       </span>
 
       }

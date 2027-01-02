@@ -78,6 +78,16 @@ describe('ConfirmationDialogComponent', () => {
     trigger.remove();
   });
 
+  it('exposes the busy state on the dialog while a confirmation is processing', async () => {
+    fixture.componentRef.setInput('visible', true);
+    fixture.componentRef.setInput('busy', true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.getAttribute('aria-busy')).toBe('true');
+  });
+
   it('supports normal and danger variants', async () => {
     fixture.componentRef.setInput('danger', false);
     fixture.componentRef.setInput('visible', true);
@@ -88,6 +98,21 @@ describe('ConfirmationDialogComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.dialog-icon-danger')).toBeTruthy();
+  });
+
+  it('supports opt-in success and warning tones without changing the legacy variants', async () => {
+    fixture.componentRef.setInput('tone', 'success');
+    fixture.componentRef.setInput('visible', true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.dialog-icon-success')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.confirm-button-success')).toBeTruthy();
+
+    fixture.componentRef.setInput('tone', 'warning');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.dialog-icon-warning')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.confirm-button-warning')).toBeTruthy();
   });
 
   it('disables both actions and shows the busy label while processing', async () => {

@@ -64,6 +64,11 @@
 
   max-width: 420px;
 
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
   box-sizing: border-box;
 
   padding: 28px;
@@ -110,6 +115,16 @@
   background: var(--danger-light);
 
   color: var(--danger);
+}
+
+.dialog-icon-success {
+  background: var(--profile-success-soft, #edf7f1);
+  color: var(--profile-success-foreground, #1d6a46);
+}
+
+.dialog-icon-warning {
+  background: var(--profile-amber-soft, #fbf4e8);
+  color: var(--profile-amber-foreground, #865514);
 }
 
 
@@ -273,6 +288,36 @@
   border-color: var(--primary-dark);
 
   background: var(--primary-dark);
+}
+
+.confirm-button-success {
+  border-color: var(--profile-success-foreground, #1d6a46);
+  background: var(--profile-success-foreground, #1d6a46);
+}
+
+.confirm-button-success:hover {
+  border-color: #155538;
+  background: #155538;
+}
+
+.confirm-button-warning {
+  border-color: var(--profile-amber-foreground, #865514);
+  background: var(--profile-amber-foreground, #865514);
+}
+
+.confirm-button-warning:hover {
+  border-color: #6d4511;
+  background: #6d4511;
+}
+
+.confirm-button-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.confirm-button-danger:hover {
+  border-color: var(--danger-dark);
+  background: var(--danger-dark);
 }
 
 

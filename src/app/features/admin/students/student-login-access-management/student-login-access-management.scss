@@ -158,15 +158,11 @@ tbody tr {
 }
 
 tbody tr:nth-child(odd) {
-  background: #ffffff;
+  background: var(--cms-table-row-background);
 }
 
 tbody tr:nth-child(even) {
-  background: #f8fbff;
-}
-
-tbody tr:hover {
-  background: #eef6ff;
+  background: var(--cms-table-row-alternate-background);
 }
 
 tbody tr:last-child td {

@@ -1017,11 +1017,11 @@
 @media (max-width: 650px) {
 
   .student-dashboard {
-    padding: 18px 12px 28px;
+    padding: 12px 10px 22px;
   }
 
   .dashboard-header {
-    margin-bottom: 20px;
+    margin-bottom: 14px;
   }
 
   .header-content {
@@ -1031,15 +1031,15 @@
   }
 
   .header-image {
-    width: 76px;
-    height: 72px;
+    width: 48px;
+    height: 48px;
 
-    flex: 0 0 76px;
+    flex: 0 0 48px;
   }
 
   .header-image img {
-    width: 76px;
-    height: 72px;
+    width: 48px;
+    height: 48px;
 
     margin-bottom: 0;
   }
@@ -1069,12 +1069,49 @@
   }
 
   .kpi-grid {
-    grid-template-columns:
-      1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
   }
 
   .academic-card {
-    grid-column: auto;
+    grid-column: 1 / -1;
+  }
+
+  .kpi-card {
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100px;
+    padding: 10px;
+  }
+
+  .kpi-icon {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+    margin: 0 0 6px;
+  }
+
+  .kpi-content {
+    width: 100%;
+    text-align: center;
+  }
+
+  .kpi-label {
+    font-size: 10px;
+  }
+
+  .kpi-value {
+    font-size: clamp(13px, 4.4vw, 17px);
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+
+  .kpi-meta {
+    font-size: 9px;
   }
 
   .attendance-visual {
@@ -1093,6 +1130,18 @@
   .fee-breakdown {
     grid-template-columns:
       1fr;
+  }
+
+  .fee-summary {
+    min-height: auto;
+  }
+
+  .fee-progress {
+    margin-top: 16px;
+  }
+
+  .fee-breakdown {
+    margin-top: 16px;
   }
 
   .profile-strip {
@@ -1124,19 +1173,19 @@
 @media (max-width: 480px) {
 
   .student-dashboard {
-    padding: 14px 8px 24px;
+    padding: 10px 8px 20px;
   }
 
   .header-image {
-    width: 64px;
-    height: 60px;
+    width: 48px;
+    height: 48px;
 
-    flex-basis: 64px;
+    flex-basis: 48px;
   }
 
   .header-image img {
-    width: 64px;
-    height: 60px;
+    width: 48px;
+    height: 48px;
   }
 
   .header-text h1 {
@@ -1148,7 +1197,12 @@
   }
 
   .dashboard-card {
-    padding: 16px;
+    padding: 12px;
+  }
+
+  .card-header {
+    gap: 10px;
+    margin-bottom: 12px;
   }
 
   .card-header h2 {
@@ -1156,18 +1210,19 @@
   }
 
   .radial-chart {
-    width: 155px;
-    height: 155px;
+    width: 132px;
+    height: 132px;
 
-    flex-basis: 155px;
+    flex-basis: 132px;
   }
 
   .radial-center strong {
-    font-size: 25px;
+    font-size: 21px;
   }
 
   .attendance-stats {
-    gap: 12px;
+    gap: 10px;
+    margin-top: 12px;
   }
 
   .trend-item {

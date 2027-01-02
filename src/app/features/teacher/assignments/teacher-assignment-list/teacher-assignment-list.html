@@ -60,6 +60,12 @@
 
         {{ errorMessage }}
 
+        @if (loadFailed) {
+          <button type="button" class="assignment-retry-button" [disabled]="loading" (click)="loadAssignments()">
+            Retry loading assignments
+          </button>
+        }
+
       </div>
 
     }
@@ -67,6 +73,7 @@
 
     <!-- Data Table -->
 <app-data-table
+  class="teacher-assignment-table"
 
   [columns]="columns"
 
@@ -77,10 +84,6 @@
   [actions]="actions"
 
   [showActions]="true"
-
-  [enableSearch]="true"
-
-  [searchPlaceholder]="'Search assignments...'"
 
   (actionClick)="onAction($event)">
 

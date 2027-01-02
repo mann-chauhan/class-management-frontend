@@ -16,6 +16,37 @@ import { ClassService } from '../../academic/classes/class.service';
 import { StudentFeeService } from '../services/student-fee.service';
 import { StudentFee } from '../models/student-fee.model';
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
+import {
+  ListNavigationContextService,
+  ListNavigationRestore
+} from '../../../../core/services/list-navigation-context.service';
+
+interface AdminFeeListNavigationState {
+  page: number;
+  pageSize: number;
+  academicYearFilter: number | 'ALL';
+  classFilter: number | 'ALL';
+  searchTerm: string;
+  statusFilter: 'ALL' | 'PAID' | 'REMAINING' | 'UNPAID';
+  feeRangeFilter: 'ALL' | '0_10000' | '10000_25000' | '25000_PLUS';
+  sortField: 'NONE' | 'STUDENT_NAME' | 'PAYABLE_AMOUNT' | 'PAID_AMOUNT' | 'REMAINING_AMOUNT';
+  sortDirection: 'ASC' | 'DESC';
+}
+
+function isAdminFeeListNavigationState(value: unknown): value is AdminFeeListNavigationState {
+  if (!value || typeof value !== 'object') return false;
+  const state = value as Partial<AdminFeeListNavigationState>;
+  const validId = (id: unknown): boolean => id === 'ALL' ||
+    (typeof id === 'number' && Number.isSafeInteger(id) && id > 0);
+  return Number.isSafeInteger(state.page) && (state.page ?? -1) >= 0 &&
+    Number.isSafeInteger(state.pageSize) && [10, 25, 50].includes(state.pageSize ?? 0) &&
+    validId(state.academicYearFilter) && validId(state.classFilter) &&
+    typeof state.searchTerm === 'string' &&
+    ['ALL', 'PAID', 'REMAINING', 'UNPAID'].includes(state.statusFilter ?? '') &&
+    ['ALL', '0_10000', '10000_25000', '25000_PLUS'].includes(state.feeRangeFilter ?? '') &&
+    ['NONE', 'STUDENT_NAME', 'PAYABLE_AMOUNT', 'PAID_AMOUNT', 'REMAINING_AMOUNT'].includes(state.sortField ?? '') &&
+    (state.sortDirection === 'ASC' || state.sortDirection === 'DESC');
+}
 
 @Component({
   selector: 'app-student-fee-list',
@@ -44,6 +75,10 @@ export class StudentFeeList implements OnInit, OnDestroy {
 
   private readonly cdr =
     inject(ChangeDetectorRef);
+
+  private readonly listNavigationContext =
+    inject(ListNavigationContextService);
+  private pendingNavigationRestore: ListNavigationRestore<AdminFeeListNavigationState> | null = null;
 
 
   // =====================================================
@@ -127,6 +162,11 @@ export class StudentFeeList implements OnInit, OnDestroy {
 
   ngOnInit(): void {
 
+    this.pendingNavigationRestore = this.listNavigationContext.restoreForReturn(
+      'admin-fees',
+      isAdminFeeListNavigationState
+    );
+
     this.loadAcademicYears();
 
   }
@@ -159,16 +199,15 @@ export class StudentFeeList implements OnInit, OnDestroy {
           this.academicYearService.findCurrentYear(this.academicYears);
 
 
-        if (currentYear) {
+        const restoredYear = this.pendingNavigationRestore?.state.academicYearFilter;
+        if (restoredYear !== undefined && restoredYear !== 'ALL' &&
+            !this.academicYears.some(year => year.id === restoredYear)) {
+          this.listNavigationContext.clear();
+          this.pendingNavigationRestore = null;
+        }
 
-          this.academicYearFilter =
-            currentYear.id;
-
-        } else {
-
-          this.academicYearFilter =
-            'ALL';
-
+        if (!this.pendingNavigationRestore) {
+          this.academicYearFilter = currentYear?.id ?? 'ALL';
         }
 
 
@@ -191,6 +230,7 @@ export class StudentFeeList implements OnInit, OnDestroy {
           'Failed to load academic years.';
 
         this.cdr.detectChanges();
+        this.restoreListNavigationPresentation();
 
       }
 
@@ -214,6 +254,8 @@ export class StudentFeeList implements OnInit, OnDestroy {
 
         this.filterClassesByYear();
 
+        this.applyPendingNavigationState();
+
         this.loadStudentFees();
 
       },
@@ -233,6 +275,7 @@ export class StudentFeeList implements OnInit, OnDestroy {
           'Failed to load classes.';
 
         this.cdr.detectChanges();
+        this.restoreListNavigationPresentation();
 
       }
 
@@ -317,6 +360,14 @@ export class StudentFeeList implements OnInit, OnDestroy {
     }).subscribe({
       next: (response) => {
         const data = response.data;
+        const totalPages = Number(data?.totalPages ?? 0);
+        const lastAvailablePage = Math.max(totalPages - 1, 0);
+        if (this.page > lastAvailablePage) {
+          this.page = lastAvailablePage;
+          this.loadStudentFees();
+          return;
+        }
+
         this.studentFees = data?.content ?? [];
         this.page = data?.page ?? 0;
         this.pageSize = data?.size ?? this.pageSize;
@@ -327,6 +378,7 @@ export class StudentFeeList implements OnInit, OnDestroy {
         this.totalRemainingAmount = Number(data?.totalRemaining ?? 0);
         this.loading = false;
         this.cdr.detectChanges();
+        this.restoreListNavigationPresentation();
       },
       error: (error) => this.handleLoadError(error, 'Failed to load student fees.')
     });
@@ -361,6 +413,7 @@ export class StudentFeeList implements OnInit, OnDestroy {
       fallbackMessage;
 
     this.cdr.detectChanges();
+    this.restoreListNavigationPresentation();
 
   }
 
@@ -535,6 +588,8 @@ export class StudentFeeList implements OnInit, OnDestroy {
     fee: StudentFee
   ): void {
 
+    this.captureNavigationContext(`admin-fee-actions-${fee.id}`);
+
     this.closeActionMenu();
 
     this.router.navigate([
@@ -552,6 +607,8 @@ export class StudentFeeList implements OnInit, OnDestroy {
   editStudentFee(
     fee: StudentFee
   ): void {
+
+    this.captureNavigationContext(`admin-fee-actions-${fee.id}`);
 
     this.closeActionMenu();
 
@@ -572,11 +629,12 @@ export class StudentFeeList implements OnInit, OnDestroy {
     fee: StudentFee
   ): void {
 
-    this.closeActionMenu();
-
     if (fee.remainingAmount <= 0) {
       return;
     }
+
+    this.captureNavigationContext(`admin-fee-actions-${fee.id}`);
+    this.closeActionMenu();
 
     this.router.navigate([
       '/admin/fees/student-fees',
@@ -594,6 +652,8 @@ export class StudentFeeList implements OnInit, OnDestroy {
   viewReceipts(
     fee: StudentFee
   ): void {
+
+    this.captureNavigationContext(`admin-fee-actions-${fee.id}`);
 
     this.closeActionMenu();
 
@@ -629,6 +689,64 @@ export class StudentFeeList implements OnInit, OnDestroy {
 
     this.openActionMenuId = null;
 
+  }
+
+  private applyPendingNavigationState(): void {
+    const context = this.pendingNavigationRestore;
+    if (!context) return;
+
+    const state = context.state;
+    const academicYearExists = state.academicYearFilter === 'ALL' ||
+      this.academicYears.some(year => year.id === state.academicYearFilter);
+    const restoredClasses = state.academicYearFilter === 'ALL'
+      ? this.allClasses
+      : this.allClasses.filter(item => item.academicYearId === state.academicYearFilter);
+    const classExists = state.classFilter === 'ALL' ||
+      restoredClasses.some(item => item.id === state.classFilter);
+
+    if (!academicYearExists || !classExists) {
+      this.listNavigationContext.clear();
+      this.pendingNavigationRestore = null;
+      const currentYear = this.academicYearService.findCurrentYear(this.academicYears);
+      this.academicYearFilter = currentYear?.id ?? 'ALL';
+      this.classFilter = 'ALL';
+      this.classes = currentYear
+        ? this.allClasses.filter(item => item.academicYearId === currentYear.id)
+        : [...this.allClasses];
+      return;
+    }
+
+    this.academicYearFilter = state.academicYearFilter;
+    this.classes = restoredClasses;
+    this.classFilter = state.classFilter;
+    this.searchTerm = state.searchTerm;
+    this.statusFilter = state.statusFilter;
+    this.feeRangeFilter = state.feeRangeFilter;
+    this.sortField = state.sortField;
+    this.sortDirection = state.sortDirection;
+    this.page = state.page;
+    this.pageSize = state.pageSize;
+  }
+
+  private captureNavigationContext(focusTargetId: string): void {
+    this.listNavigationContext.capture('admin-fees', {
+      page: this.page,
+      pageSize: this.pageSize,
+      academicYearFilter: this.academicYearFilter,
+      classFilter: this.classFilter,
+      searchTerm: this.searchTerm,
+      statusFilter: this.statusFilter,
+      feeRangeFilter: this.feeRangeFilter,
+      sortField: this.sortField,
+      sortDirection: this.sortDirection
+    }, focusTargetId);
+  }
+
+  private restoreListNavigationPresentation(): void {
+    const context = this.pendingNavigationRestore;
+    if (!context) return;
+    this.pendingNavigationRestore = null;
+    this.listNavigationContext.restoreScrollAndFocus(context, 'admin-fees-list');
   }
 
 }

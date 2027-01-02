@@ -80,7 +80,7 @@
         <button *ngIf="!hasActiveFilters()" type="button" class="primary" (click)="openCreate()">Add Meeting</button>
       </div>
       <div class="table-wrap" *ngIf="state().meetings.length">
-        <table>
+        <table class="cms-data-table">
           <caption class="sr-only">{{ activeTab === 'PARENT' ? 'Parent' : 'Teacher' }} meetings</caption>
           <thead>
             <tr>
@@ -430,7 +430,7 @@
         <p class="empty-state" *ngIf="!participantsLoading && !participants.length">No participants match the current
           filters.</p>
         <div class="table-wrap" *ngIf="!participantsLoading && participants.length">
-          <table>
+          <table class="cms-data-table">
             <caption class="sr-only">Meeting participants</caption>
             <thead>
               <tr>
